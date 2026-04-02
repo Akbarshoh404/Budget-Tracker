@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(pandoc \"C:\\\\Users\\\\mrakb\\\\Downloads\\\\Flo_Budget_Tracker_MVP.docx\" -o \"C:\\\\Users\\\\mrakb\\\\Downloads\\\\flo_spec.md\")",
+      "Read(//c/Users/mrakb/Downloads/**)",
+      "Read(//c/Users/mrakb/AppData/Roaming/Claude/local-agent-mode-sessions/skills-plugin/8746e0c3-fd09-43aa-938f-cee6481ce28e/bfdad4aa-a8d6-473e-ba79-189396f9fa64/skills/docx/**)",
+      "Bash(python scripts/office/unpack.py \"C:\\\\Users\\\\mrakb\\\\Downloads\\\\Flo_Budget_Tracker_MVP.docx\" /tmp/flo_unpacked/)",
+      "Read(//tmp/flo_unpacked/word/**)",
+      "Bash(xargs cat:*)",
+      "Bash(find 'D:/Projects/Mobile Development/Pulchi' -name *.toml)"
+    ]
+  }
+}

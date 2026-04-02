@@ -1,0 +1,23 @@
+package uz.angrykitten.pulchi.data.local
+
+import androidx.room.*
+import kotlinx.coroutines.flow.Flow
+import uz.angrykitten.pulchi.domain.model.RecurringTransaction
+
+@Dao
+interface RecurringTransactionDao {
+    @Query("SELECT * FROM recurring_transactions ORDER BY nextDue ASC")
+    fun getAll(): Flow<List<RecurringTransaction>>
+
+    @Query("SELECT * FROM recurring_transactions WHERE nextDue <= :nowMs AND isPaused = 0")
+    suspend fun getDue(nowMs: Long): List<RecurringTransaction>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(r: RecurringTransaction): Long
+
+    @Update
+    suspend fun update(r: RecurringTransaction)
+
+    @Delete
+    suspend fun delete(r: RecurringTransaction)
+}

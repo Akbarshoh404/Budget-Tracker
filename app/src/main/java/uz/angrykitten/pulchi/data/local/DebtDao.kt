@@ -1,0 +1,26 @@
+package uz.angrykitten.pulchi.data.local
+
+import androidx.room.*
+import kotlinx.coroutines.flow.Flow
+import uz.angrykitten.pulchi.domain.model.Debt
+
+@Dao
+interface DebtDao {
+    @Query("SELECT * FROM debts ORDER BY dueDate ASC")
+    fun getAll(): Flow<List<Debt>>
+
+    @Query("SELECT * FROM debts WHERE id = :id")
+    suspend fun getById(id: Long): Debt?
+
+    @Query("UPDATE debts SET remainingAmount = :remaining WHERE id = :id")
+    suspend fun updateRemaining(id: Long, remaining: Double)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(debt: Debt): Long
+
+    @Update
+    suspend fun update(debt: Debt)
+
+    @Delete
+    suspend fun delete(debt: Debt)
+}

@@ -1,0 +1,23 @@
+package uz.angrykitten.pulchi.data.local
+
+import androidx.room.*
+import kotlinx.coroutines.flow.Flow
+import uz.angrykitten.pulchi.domain.model.Wallet
+
+@Dao
+interface WalletDao {
+    @Query("SELECT * FROM wallets ORDER BY name ASC")
+    fun getAll(): Flow<List<Wallet>>
+
+    @Query("SELECT * FROM wallets WHERE id = :id")
+    suspend fun getById(id: Long): Wallet?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(wallet: Wallet): Long
+
+    @Update
+    suspend fun update(wallet: Wallet)
+
+    @Delete
+    suspend fun delete(wallet: Wallet)
+}
