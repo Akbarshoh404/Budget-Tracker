@@ -25,7 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import uz.angrykitten.pulchi.ui.theme.AccentGreen
+import uz.angrykitten.pulchi.ui.theme.income
 
 @Composable
 fun SavingsRateGauge(
@@ -39,6 +39,7 @@ fun SavingsRateGauge(
     )
 
     val backgroundColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
+    val incomeColor = MaterialTheme.colorScheme.income
     val density = LocalDensity.current
 
     Column(
@@ -73,7 +74,7 @@ fun SavingsRateGauge(
                 val sweep = 270f * animatedRate
                 if (sweep > 0f) {
                     drawArc(
-                        color = AccentGreen,
+                        color = incomeColor,
                         startAngle = 225f,
                         sweepAngle = sweep,
                         useCenter = false,

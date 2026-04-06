@@ -7,10 +7,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,8 +24,8 @@ import androidx.compose.ui.unit.sp
 import uz.angrykitten.pulchi.domain.model.Category
 import uz.angrykitten.pulchi.domain.model.Transaction
 import uz.angrykitten.pulchi.domain.model.TransactionType
-import uz.angrykitten.pulchi.ui.theme.AccentGreen
-import uz.angrykitten.pulchi.ui.theme.AccentRed
+import uz.angrykitten.pulchi.ui.theme.expense
+import uz.angrykitten.pulchi.ui.theme.income
 import uz.angrykitten.pulchi.ui.util.formatCurrency
 import uz.angrykitten.pulchi.ui.util.formatShortDate
 
@@ -37,29 +37,42 @@ fun TransactionCard(
     modifier: Modifier = Modifier
 ) {
     val categoryColor = category?.let {
-        runCatching { Color(android.graphics.Color.parseColor(it.colorHex)) }.getOrDefault(MaterialTheme.colorScheme.primary)
+        runCatching { Color(android.graphics.Color.parseColor(it.colorHex)) }
+            .getOrDefault(MaterialTheme.colorScheme.primary)
     } ?: MaterialTheme.colorScheme.primary
-
-    val amountColor = if (transaction.type == TransactionType.INCOME) AccentGreen else AccentRed
-    val amountPrefix = if (transaction.type == TransactionType.INCOME) "+" else "-"
+    val amountColor = if (transaction.type == TransactionType.INCOME) {
+        MaterialTheme.colorScheme.income
+    } else {
+        MaterialTheme.colorScheme.expense
+    }
+    val amountPrefix = if (transaction.type == TransactionType.INCOME) "+" else "\u2212"
+    val subtitle = transaction.note.ifBlank { formatShortDate(transaction.date) }
 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(44.dp)
-                .clip(CircleShape)
-                .background(categoryColor.copy(alpha = 0.15f)),
+                .size(40.dp)
+                .clip(MaterialTheme.shapes.small)
+                .background(categoryColor.copy(alpha = 0.12f)),
             contentAlignment = Alignment.Center
         ) {
-            Text(text = category?.icon ?: "💸", fontSize = 20.sp)
+            Text(
+                text = category?.icon ?: "\uD83D\uDCB8",
+                fontSize = 18.sp,
+                color = categoryColor
+            )
         }
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
             Text(
                 text = category?.name ?: "Unknown",
                 style = MaterialTheme.typography.bodyLarge,
@@ -68,25 +81,18 @@ fun TransactionCard(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = if (transaction.note.isNotBlank()) transaction.note else formatShortDate(transaction.date),
-                style = MaterialTheme.typography.bodySmall,
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
-        Spacer(Modifier.width(8.dp))
-        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = "$amountPrefix${formatCurrency(transaction.amount, currencySymbol)}",
-                style = MaterialTheme.typography.headlineSmall,
-                color = amountColor
-            )
-            Text(
-                text = formatShortDate(transaction.date),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = "$amountPrefix${formatCurrency(transaction.amount, currencySymbol)}",
+            style = MaterialTheme.typography.titleMedium,
+            color = amountColor
+        )
     }
 }

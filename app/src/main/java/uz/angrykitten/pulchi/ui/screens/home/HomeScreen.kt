@@ -1,28 +1,52 @@
 package uz.angrykitten.pulchi.ui.screens.home
 
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
@@ -31,14 +55,15 @@ import uz.angrykitten.pulchi.ui.components.BudgetLimitBar
 import uz.angrykitten.pulchi.ui.components.EmptyState
 import uz.angrykitten.pulchi.ui.components.TransactionCard
 import uz.angrykitten.pulchi.ui.screens.transactions.AddEditTransactionSheet
-import uz.angrykitten.pulchi.ui.theme.AccentGreen
-import uz.angrykitten.pulchi.ui.theme.AccentRed
-import uz.angrykitten.pulchi.ui.theme.DmSerifDisplay
+import uz.angrykitten.pulchi.ui.theme.PulchiThemeDefaults
+import uz.angrykitten.pulchi.ui.theme.expense
+import uz.angrykitten.pulchi.ui.theme.income
+import uz.angrykitten.pulchi.ui.theme.pulchiPressScale
 import uz.angrykitten.pulchi.ui.util.formatCurrency
 import uz.angrykitten.pulchi.ui.util.monthName
 import java.util.Calendar
+import kotlin.math.abs
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(viewModel: HomeViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -51,28 +76,38 @@ fun HomeScreen(viewModel: HomeViewModel = hiltViewModel()) {
     val totalLimit = uiState.totalBudgetLimit
     val balance = uiState.balance
     val currency = uiState.currencySymbol
+    val dims = PulchiThemeDefaults.dimens
 
     val cal = Calendar.getInstance()
     val currentMonth = monthName(cal.get(Calendar.MONTH) + 1)
     val currentYear = cal.get(Calendar.YEAR)
 
-    // Animated balance counter
     val animatedBalance by animateFloatAsState(
         targetValue = balance.toFloat(),
-        animationSpec = tween(durationMillis = 800),
-        label = "balance"
+        animationSpec = tween(
+            durationMillis = PulchiThemeDefaults.motion.balanceCountDurationMillis,
+            easing = FastOutSlowInEasing
+        ),
+        label = "homeBalance"
     )
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
+            val interactionSource = remember { MutableInteractionSource() }
             FloatingActionButton(
                 onClick = { showAddSheet = true },
-                shape = CircleShape,
-                containerColor = AccentGreen,
-                contentColor = Color(0xFF0E0F14)
+                interactionSource = interactionSource,
+                modifier = Modifier.pulchiPressScale(interactionSource),
+                shape = MaterialTheme.shapes.extraLarge,
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = Color.White
             ) {
-                Icon(Icons.Default.Add, contentDescription = "Add transaction", modifier = Modifier.size(28.dp))
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = "Add transaction",
+                    modifier = Modifier.size(28.dp)
+                )
             }
         },
         containerColor = MaterialTheme.colorScheme.background
@@ -82,26 +117,23 @@ fun HomeScreen(viewModel: HomeViewModel = hiltViewModel()) {
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 16.dp),
+                .padding(horizontal = 20.dp, vertical = dims.spacingMD),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            // Month label
             Text(
                 text = "$currentMonth $currentYear",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            // Wallet carousel (if wallets exist)
             if (uiState.wallets.isNotEmpty()) {
                 LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(dims.spacingXS),
                     contentPadding = PaddingValues(horizontal = 0.dp)
                 ) {
-                    // "All" chip first
                     item {
                         WalletChip(
-                            icon = "💳",
+                            icon = "\uD83D\uDCB3",
                             name = "All",
                             isSelected = uiState.selectedWalletId == null,
                             onClick = { viewModel.selectWallet(null) }
@@ -118,43 +150,44 @@ fun HomeScreen(viewModel: HomeViewModel = hiltViewModel()) {
                 }
             }
 
-            // Animated balance
             Text(
-                text = formatCurrency(animatedBalance.toDouble(), currency),
-                style = TextStyle(fontFamily = DmSerifDisplay, fontSize = 40.sp),
-                color = if (balance >= 0) AccentGreen else AccentRed,
+                text = if (animatedBalance >= 0f) {
+                    "+${formatCurrency(animatedBalance.toDouble(), currency)}"
+                } else {
+                    "\u2212${formatCurrency(abs(animatedBalance.toDouble()), currency)}"
+                },
+                style = MaterialTheme.typography.displayLarge,
+                color = if (balance >= 0) MaterialTheme.colorScheme.income else MaterialTheme.colorScheme.expense,
                 modifier = Modifier.fillMaxWidth()
             )
 
-            // Income / Expense cards
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(dims.spacingSM)
+            ) {
                 MetricCard(
                     label = "Income",
                     amount = formatCurrency(income, currency),
-                    color = AccentGreen,
+                    color = MaterialTheme.colorScheme.income,
                     modifier = Modifier.weight(1f)
                 )
                 MetricCard(
                     label = "Expenses",
                     amount = formatCurrency(expenses, currency),
-                    color = AccentRed,
+                    color = MaterialTheme.colorScheme.expense,
                     modifier = Modifier.weight(1f)
                 )
             }
 
-            // Budget health bar
             if (totalLimit > 0) {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                    shape = RoundedCornerShape(16.dp)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
+                PulchiSurfaceCard {
+                    Column(modifier = Modifier.padding(dims.spacingMD)) {
                         Text(
                             text = "Monthly budget used",
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(dims.spacingSM))
                         BudgetLimitBar(
                             label = "",
                             spent = expenses,
@@ -171,22 +204,22 @@ fun HomeScreen(viewModel: HomeViewModel = hiltViewModel()) {
                 )
             }
 
-            // Recent transactions header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Recent", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
+                Text(
+                    text = "Recent",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
             }
 
             if (uiState.recentTransactions.isEmpty()) {
                 EmptyState()
             } else {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                    shape = RoundedCornerShape(16.dp)
-                ) {
+                PulchiSurfaceCard {
                     uiState.recentTransactions.forEach { tx ->
                         val category = uiState.categories.find { it.id == tx.categoryId }
                         TransactionCard(
@@ -221,15 +254,19 @@ private fun WalletChip(
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
-    val borderColor = if (isSelected) AccentGreen else MaterialTheme.colorScheme.outline
+    val dims = PulchiThemeDefaults.dimens
+    val backgroundColor = if (isSelected) {
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+    } else {
+        MaterialTheme.colorScheme.surfaceVariant
+    }
+    val borderColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(
-                if (isSelected) AccentGreen.copy(alpha = 0.1f)
-                else MaterialTheme.colorScheme.surfaceVariant
-            )
-            .border(width = 1.dp, color = borderColor, shape = RoundedCornerShape(12.dp))
+            .clip(MaterialTheme.shapes.medium)
+            .background(backgroundColor)
+            .border(dims.cardBorderWidth, borderColor, MaterialTheme.shapes.medium)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
@@ -242,22 +279,52 @@ private fun WalletChip(
             Text(
                 text = name,
                 style = MaterialTheme.typography.labelMedium,
-                color = if (isSelected) AccentGreen else MaterialTheme.colorScheme.onSurface
+                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
             )
         }
     }
 }
 
 @Composable
-private fun MetricCard(label: String, amount: String, color: Color, modifier: Modifier = Modifier) {
+private fun MetricCard(
+    label: String,
+    amount: String,
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    val dims = PulchiThemeDefaults.dimens
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        shape = RoundedCornerShape(16.dp),
+        shape = MaterialTheme.shapes.large,
+        border = BorderStroke(dims.cardBorderWidth, MaterialTheme.colorScheme.outline),
         modifier = modifier
     ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(text = label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(text = amount, style = MaterialTheme.typography.headlineSmall, color = color)
+        Column(
+            modifier = Modifier.padding(dims.spacingMD),
+            verticalArrangement = Arrangement.spacedBy(dims.spacingXXS)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = amount,
+                style = MaterialTheme.typography.titleLarge,
+                color = color
+            )
         }
+    }
+}
+
+@Composable
+private fun PulchiSurfaceCard(content: @Composable ColumnScope.() -> Unit) {
+    val dims = PulchiThemeDefaults.dimens
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        shape = MaterialTheme.shapes.large,
+        border = BorderStroke(dims.cardBorderWidth, MaterialTheme.colorScheme.outline)
+    ) {
+        Column(content = content)
     }
 }

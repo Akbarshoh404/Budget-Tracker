@@ -36,8 +36,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import uz.angrykitten.pulchi.ui.theme.AccentGreen
-import uz.angrykitten.pulchi.ui.theme.AccentRed
+import uz.angrykitten.pulchi.ui.theme.expense
+import uz.angrykitten.pulchi.ui.theme.income
 
 data class DualLinePoint(val label: String, val income: Double, val expense: Double)
 
@@ -48,6 +48,8 @@ fun DualLineChart(
     modifier: Modifier = Modifier
 ) {
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val incomeColor = MaterialTheme.colorScheme.income
+    val expenseColor = MaterialTheme.colorScheme.expense
 
     var animationPlayed by remember { mutableStateOf(false) }
     val progress by animateFloatAsState(
@@ -120,7 +122,7 @@ fun DualLineChart(
             }
             drawPath(
                 path = incomePath,
-                color = AccentGreen,
+                color = incomeColor,
                 style = Stroke(
                     width = 2.5.dp.toPx(),
                     cap = StrokeCap.Round,
@@ -131,7 +133,7 @@ fun DualLineChart(
             // Draw income dots
             animatedIncome.forEachIndexed { i, value ->
                 drawCircle(
-                    color = AccentGreen,
+                    color = incomeColor,
                     radius = 4.dp.toPx(),
                     center = Offset(xForIndex(i), yForValue(value))
                 )
@@ -147,7 +149,7 @@ fun DualLineChart(
             }
             drawPath(
                 path = expensePath,
-                color = AccentRed,
+                color = expenseColor,
                 style = Stroke(
                     width = 2.5.dp.toPx(),
                     cap = StrokeCap.Round,
@@ -158,7 +160,7 @@ fun DualLineChart(
             // Draw expense dots
             animatedExpense.forEachIndexed { i, value ->
                 drawCircle(
-                    color = AccentRed,
+                    color = expenseColor,
                     radius = 4.dp.toPx(),
                     center = Offset(xForIndex(i), yForValue(value))
                 )
@@ -191,9 +193,9 @@ fun DualLineChart(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            LegendItem(color = AccentGreen, label = "Income")
+            LegendItem(color = incomeColor, label = "Income")
             Spacer(Modifier.width(24.dp))
-            LegendItem(color = AccentRed, label = "Expenses")
+            LegendItem(color = expenseColor, label = "Expenses")
         }
     }
 }

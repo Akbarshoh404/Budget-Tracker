@@ -1,44 +1,86 @@
+@file:OptIn(
+    androidx.compose.foundation.ExperimentalFoundationApi::class,
+    androidx.compose.material3.ExperimentalMaterial3Api::class
+)
+
 package uz.angrykitten.pulchi.ui.screens.transactions
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import kotlinx.coroutines.launch
+import uz.angrykitten.pulchi.domain.model.Category
 import uz.angrykitten.pulchi.domain.model.Transaction
 import uz.angrykitten.pulchi.ui.components.EmptyState
 import uz.angrykitten.pulchi.ui.components.TransactionCard
-import uz.angrykitten.pulchi.ui.theme.AccentGreen
-import uz.angrykitten.pulchi.ui.theme.AccentRed
+import uz.angrykitten.pulchi.ui.theme.PulchiThemeDefaults
+import uz.angrykitten.pulchi.ui.theme.expense
+import uz.angrykitten.pulchi.ui.theme.income
+import uz.angrykitten.pulchi.ui.theme.pulchiDeleteExit
+import uz.angrykitten.pulchi.ui.theme.pulchiPressScale
+import uz.angrykitten.pulchi.ui.theme.pulchiStandardEnter
+import uz.angrykitten.pulchi.ui.theme.pulchiStandardExit
 import uz.angrykitten.pulchi.ui.util.formatCurrency
 import uz.angrykitten.pulchi.ui.util.formatTransactionDate
 import uz.angrykitten.pulchi.ui.util.monthName
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun TransactionsScreen(
     viewModel: TransactionsViewModel = hiltViewModel(),
@@ -53,17 +95,25 @@ fun TransactionsScreen(
 
     val groupedTransactions = uiState.transactions.groupBy { formatTransactionDate(it.date) }
     val isMultiSelectMode = uiState.selectedIds.isNotEmpty()
+    val dims = PulchiThemeDefaults.dimens
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             if (!isMultiSelectMode) {
+                val interactionSource = remember { MutableInteractionSource() }
                 FloatingActionButton(
-                    onClick = { editingTransactionId = null; showAddSheet = true },
-                    containerColor = AccentGreen,
-                    contentColor = Color(0xFF0E0F14)
+                    onClick = {
+                        editingTransactionId = null
+                        showAddSheet = true
+                    },
+                    interactionSource = interactionSource,
+                    modifier = Modifier.pulchiPressScale(interactionSource),
+                    shape = MaterialTheme.shapes.extraLarge,
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = Color.White
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = "Add")
+                    Icon(Icons.Default.Add, contentDescription = "Add transaction")
                 }
             }
         },
@@ -74,17 +124,16 @@ fun TransactionsScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            // Multi-select action bar
             AnimatedVisibility(
                 visible = isMultiSelectMode,
-                enter = slideInVertically(initialOffsetY = { -it }) + fadeIn(),
-                exit = slideOutVertically(targetOffsetY = { -it }) + fadeOut()
+                enter = pulchiStandardEnter(),
+                exit = pulchiStandardExit()
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                        .padding(horizontal = dims.spacingMD, vertical = dims.spacingXS),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -103,7 +152,7 @@ fun TransactionsScreen(
                                 }
                             }
                         }) {
-                            Icon(Icons.Default.Delete, contentDescription = "Delete selected", tint = AccentRed)
+                            Icon(Icons.Default.Delete, contentDescription = "Delete selected", tint = MaterialTheme.colorScheme.expense)
                         }
                         IconButton(onClick = { viewModel.clearSelection() }) {
                             Icon(Icons.Default.Close, contentDescription = "Clear selection", tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -116,7 +165,6 @@ fun TransactionsScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 80.dp)
             ) {
-                // Month selector
                 item {
                     MonthSelector(
                         year = uiState.selectedYear,
@@ -127,21 +175,21 @@ fun TransactionsScreen(
                     )
                 }
 
-                // Monthly summary
                 item {
                     MonthlySummaryStrip(
                         income = uiState.monthlyIncome,
                         expenses = uiState.monthlyExpenses,
                         currency = uiState.currencySymbol
                     )
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(dims.spacingXS))
                 }
 
-                // Filters
                 item {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = dims.spacingMD, vertical = dims.spacingXXS),
+                        horizontalArrangement = Arrangement.spacedBy(dims.spacingXS),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         TypeFilter.values().forEach { filter ->
@@ -149,17 +197,21 @@ fun TransactionsScreen(
                                 selected = uiState.typeFilter == filter,
                                 onClick = { viewModel.setTypeFilter(filter) },
                                 label = { Text(filter.name.lowercase().replaceFirstChar { it.uppercase() }) },
+                                shape = PulchiThemeDefaults.shapes.pill,
                                 colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = AccentGreen.copy(alpha = 0.15f),
-                                    selectedLabelColor = AccentGreen
+                                    selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                                    selectedLabelColor = MaterialTheme.colorScheme.primary,
+                                    selectedLeadingIconColor = MaterialTheme.colorScheme.primary
                                 )
                             )
                         }
-                        Spacer(Modifier.weight(1f))
+                        Spacer(modifier = Modifier.weight(1f))
                         Box {
                             OutlinedButton(
                                 onClick = { showSortMenu = true },
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                                shape = MaterialTheme.shapes.medium,
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
                             ) {
                                 Text(uiState.sortOrder.name.lowercase().replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelMedium)
                             }
@@ -170,7 +222,10 @@ fun TransactionsScreen(
                                 SortOrder.values().forEach { sort ->
                                     DropdownMenuItem(
                                         text = { Text(sort.name.lowercase().replaceFirstChar { it.uppercase() }) },
-                                        onClick = { viewModel.setSortOrder(sort); showSortMenu = false }
+                                        onClick = {
+                                            viewModel.setSortOrder(sort)
+                                            showSortMenu = false
+                                        }
                                     )
                                 }
                             }
@@ -187,7 +242,7 @@ fun TransactionsScreen(
                                 text = dateLabel,
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                                modifier = Modifier.padding(horizontal = 20.dp, vertical = dims.spacingXS)
                             )
                         }
                         items(transactions, key = { it.id }) { tx ->
@@ -228,7 +283,10 @@ fun TransactionsScreen(
     if (showAddSheet) {
         AddEditTransactionSheet(
             transactionId = editingTransactionId,
-            onDismiss = { showAddSheet = false; editingTransactionId = null },
+            onDismiss = {
+                showAddSheet = false
+                editingTransactionId = null
+            },
             onSaved = {
                 showAddSheet = false
                 editingTransactionId = null
@@ -239,11 +297,10 @@ fun TransactionsScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 private fun SwipeableTransactionRow(
     transaction: Transaction,
-    category: uz.angrykitten.pulchi.domain.model.Category?,
+    category: Category?,
     currencySymbol: String,
     isMultiSelectMode: Boolean,
     isSelected: Boolean,
@@ -253,43 +310,44 @@ private fun SwipeableTransactionRow(
     onTap: () -> Unit
 ) {
     if (isMultiSelectMode) {
-        // Multi-select mode: show checkbox, no swipe
-        val bgColor = if (isSelected) AccentGreen.copy(alpha = 0.1f) else Color.Transparent
+        val backgroundColor = if (isSelected) {
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
+        } else {
+            Color.Transparent
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 4.dp)
-                .background(bgColor, RoundedCornerShape(12.dp))
-                .combinedClickable(
-                    onClick = onToggleSelect,
-                    onLongClick = onLongPress
-                ),
+                .background(backgroundColor, MaterialTheme.shapes.medium)
+                .combinedClickable(onClick = onToggleSelect, onLongClick = onLongPress),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Checkbox(
                 checked = isSelected,
                 onCheckedChange = { onToggleSelect() },
-                colors = CheckboxDefaults.colors(checkedColor = AccentGreen),
+                colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.primary),
                 modifier = Modifier.padding(start = 8.dp)
             )
             Box(modifier = Modifier.weight(1f)) {
                 TransactionCard(
                     transaction = transaction,
                     category = category,
-                    currencySymbol = currencySymbol,
-//                    isSelected = isSelected
+                    currencySymbol = currencySymbol
                 )
             }
         }
     } else {
-        // Normal mode: swipe to delete
         val dismissState = rememberSwipeToDismissBoxState(
             confirmValueChange = { value ->
                 if (value == SwipeToDismissBoxValue.EndToStart) {
                     onDelete()
                     true
-                } else false
-            }
+                } else {
+                    false
+                }
+            },
+            positionalThreshold = { it * 0.35f }
         )
 
         SwipeToDismissBox(
@@ -299,35 +357,37 @@ private fun SwipeableTransactionRow(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(horizontal = 16.dp)
-                        .background(AccentRed.copy(alpha = 0.15f), RoundedCornerShape(12.dp)),
+                        .background(MaterialTheme.colorScheme.expense.copy(alpha = 0.15f), MaterialTheme.shapes.medium),
                     contentAlignment = Alignment.CenterEnd
                 ) {
                     Icon(
-                        Icons.Default.Delete,
+                        imageVector = Icons.Default.Delete,
                         contentDescription = "Delete",
-                        tint = AccentRed,
+                        tint = MaterialTheme.colorScheme.expense,
                         modifier = Modifier.padding(end = 20.dp)
                     )
                 }
             },
             enableDismissFromStartToEnd = false
         ) {
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp)
-                    .combinedClickable(
-                        onClick = onTap,
-                        onLongClick = onLongPress
-                    ),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                shape = RoundedCornerShape(12.dp)
+            AnimatedVisibility(
+                visible = dismissState.currentValue == SwipeToDismissBoxValue.Settled,
+                exit = pulchiDeleteExit()
             ) {
-                TransactionCard(
-                    transaction = transaction,
-                    category = category,
-                    currencySymbol = currencySymbol
-                )
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .combinedClickable(onClick = onTap, onLongClick = onLongPress),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                    shape = MaterialTheme.shapes.medium
+                ) {
+                    TransactionCard(
+                        transaction = transaction,
+                        category = category,
+                        currencySymbol = currencySymbol
+                    )
+                }
             }
         }
     }
@@ -342,7 +402,9 @@ private fun MonthSelector(
     onSearch: () -> Unit
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -351,12 +413,12 @@ private fun MonthSelector(
         }
         Text(
             text = "${monthName(month)} $year",
-            style = MaterialTheme.typography.headlineSmall,
+            style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier
                 .weight(1f)
                 .padding(horizontal = 8.dp),
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            textAlign = TextAlign.Center
         )
         IconButton(onClick = onNext) {
             Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Next month", tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -371,24 +433,39 @@ private fun MonthSelector(
 private fun MonthlySummaryStrip(income: Double, expenses: Double, currency: String) {
     val net = income - expenses
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        SummaryPill("Income", formatCurrency(income, currency), AccentGreen, Modifier.weight(1f))
-        SummaryPill("Expenses", formatCurrency(expenses, currency), AccentRed, Modifier.weight(1f))
-        SummaryPill("Net", formatCurrency(net, currency), if (net >= 0) AccentGreen else AccentRed, Modifier.weight(1f))
+        SummaryPill("Income", formatCurrency(income, currency), MaterialTheme.colorScheme.income, Modifier.weight(1f))
+        SummaryPill("Expenses", formatCurrency(expenses, currency), MaterialTheme.colorScheme.expense, Modifier.weight(1f))
+        SummaryPill(
+            "Net",
+            formatCurrency(net, currency),
+            if (net >= 0) MaterialTheme.colorScheme.income else MaterialTheme.colorScheme.expense,
+            Modifier.weight(1f)
+        )
     }
 }
 
 @Composable
-private fun SummaryPill(label: String, amount: String, color: Color, modifier: Modifier = Modifier) {
+private fun SummaryPill(
+    label: String,
+    amount: String,
+    color: Color,
+    modifier: Modifier = Modifier
+) {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        shape = RoundedCornerShape(12.dp),
+        shape = PulchiThemeDefaults.shapes.pill,
         modifier = modifier
     ) {
-        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(amount, style = MaterialTheme.typography.labelLarge, color = color)
         }
     }

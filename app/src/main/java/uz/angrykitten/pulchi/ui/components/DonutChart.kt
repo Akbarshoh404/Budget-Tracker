@@ -35,8 +35,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.background
-import androidx.compose.ui.text.rememberTextMeasurer
-import uz.angrykitten.pulchi.ui.theme.DmSerifDisplay
 
 data class DonutSegment(
     val label: String,
@@ -62,8 +60,6 @@ fun DonutChart(
         triggered = false
         triggered = true
     }
-
-    val textMeasurer = rememberTextMeasurer()
 
     Column(
         modifier = modifier,
@@ -106,7 +102,7 @@ fun DonutChart(
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     text = centerLabel,
-                    style = TextStyle(fontFamily = DmSerifDisplay, fontSize = 20.sp),
+                    style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center
                 )

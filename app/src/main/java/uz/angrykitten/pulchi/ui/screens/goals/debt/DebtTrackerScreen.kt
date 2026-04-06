@@ -24,8 +24,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import uz.angrykitten.pulchi.domain.model.Debt
-import uz.angrykitten.pulchi.ui.theme.AccentGreen
-import uz.angrykitten.pulchi.ui.theme.AccentRed
+import uz.angrykitten.pulchi.ui.theme.expense
+import uz.angrykitten.pulchi.ui.theme.pulchiOutlinedTextFieldColors
 import uz.angrykitten.pulchi.ui.util.formatCurrency
 import uz.angrykitten.pulchi.ui.util.formatShortDate
 
@@ -49,7 +49,7 @@ fun DebtTrackerScreen(
         floatingActionButton = {
             FloatingActionButton(
                 onClick = { showAddSheet = true },
-                containerColor = AccentGreen,
+                containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary
             ) {
                 Icon(Icons.Default.Add, contentDescription = "Add debt")
@@ -120,7 +120,7 @@ fun DebtTrackerScreen(
                     Text(
                         "Remaining: ${formatCurrency(debt.remainingAmount, uiState.currencySymbol)}",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = AccentRed
+                        color = MaterialTheme.colorScheme.expense
                     )
                     OutlinedTextField(
                         value = paymentText,
@@ -128,10 +128,7 @@ fun DebtTrackerScreen(
                         label = { Text("Payment amount") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = AccentGreen,
-                            cursorColor = AccentGreen
-                        )
+                        colors = pulchiOutlinedTextFieldColors()
                     )
                 }
             },
@@ -146,7 +143,7 @@ fun DebtTrackerScreen(
                         }
                     }
                     paymentDebt = null
-                }) { Text("Record", color = AccentGreen) }
+                }) { Text("Record", color = MaterialTheme.colorScheme.primary) }
             },
             dismissButton = {
                 TextButton(onClick = { paymentDebt = null }) { Text("Cancel") }
@@ -194,7 +191,7 @@ private fun DebtCard(
 ) {
     val debtColor = runCatching {
         Color(android.graphics.Color.parseColor(debt.colorHex))
-    }.getOrDefault(AccentRed)
+    }.getOrDefault(MaterialTheme.colorScheme.expense)
 
     val payoffProgress = if (debt.totalAmount > 0) {
         ((debt.totalAmount - debt.remainingAmount) / debt.totalAmount).toFloat().coerceIn(0f, 1f)
@@ -234,8 +231,8 @@ private fun DebtCard(
                         onClick = {},
                         label = { Text("${debt.interestRate}%", style = MaterialTheme.typography.labelSmall) },
                         colors = SuggestionChipDefaults.suggestionChipColors(
-                            containerColor = AccentRed.copy(alpha = 0.12f),
-                            labelColor = AccentRed
+                            containerColor = MaterialTheme.colorScheme.expense.copy(alpha = 0.12f),
+                            labelColor = MaterialTheme.colorScheme.expense
                         )
                     )
                 }
@@ -245,7 +242,7 @@ private fun DebtCard(
                 Text(
                     formatCurrency(debt.remainingAmount, currencySymbol),
                     style = MaterialTheme.typography.displaySmall,
-                    color = AccentRed
+                    color = MaterialTheme.colorScheme.expense
                 )
                 Text(
                     "of ${formatCurrency(debt.totalAmount, currencySymbol)} total",
@@ -257,7 +254,7 @@ private fun DebtCard(
             LinearProgressIndicator(
                 progress = { payoffProgress },
                 modifier = Modifier.fillMaxWidth().height(6.dp),
-                color = AccentGreen,
+                color = MaterialTheme.colorScheme.primary,
                 trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
             )
 
@@ -276,7 +273,7 @@ private fun DebtCard(
                 Button(
                     onClick = onPayment,
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(containerColor = AccentGreen),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                     shape = RoundedCornerShape(10.dp)
                 ) {
                     Text("Make Payment", color = MaterialTheme.colorScheme.onPrimary)

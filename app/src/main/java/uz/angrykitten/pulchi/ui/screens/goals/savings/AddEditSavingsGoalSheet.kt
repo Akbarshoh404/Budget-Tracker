@@ -1,5 +1,6 @@
 package uz.angrykitten.pulchi.ui.screens.goals.savings
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,8 +21,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import uz.angrykitten.pulchi.domain.model.SavingsGoal
-import uz.angrykitten.pulchi.ui.theme.AccentGreen
-import uz.angrykitten.pulchi.ui.theme.AccentRed
+import uz.angrykitten.pulchi.ui.theme.expense
+import uz.angrykitten.pulchi.ui.theme.pulchiOutlinedTextFieldColors
+import uz.angrykitten.pulchi.ui.theme.pulchiPrimaryButtonColors
 import uz.angrykitten.pulchi.ui.util.formatShortDate
 import uz.angrykitten.pulchi.ui.util.utcMidnightToLocalNoon
 
@@ -75,10 +77,7 @@ fun AddEditSavingsGoalSheet(
                     modifier = Modifier.width(76.dp),
                     label = { Text("Icon") },
                     singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = AccentGreen,
-                        cursorColor = AccentGreen
-                    )
+                    colors = pulchiOutlinedTextFieldColors()
                 )
                 OutlinedTextField(
                     value = name,
@@ -86,10 +85,7 @@ fun AddEditSavingsGoalSheet(
                     modifier = Modifier.weight(1f),
                     label = { Text("Goal name") },
                     singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = AccentGreen,
-                        cursorColor = AccentGreen
-                    )
+                    colors = pulchiOutlinedTextFieldColors()
                 )
             }
 
@@ -101,10 +97,7 @@ fun AddEditSavingsGoalSheet(
                 label = { Text("Target amount") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = AccentGreen,
-                    cursorColor = AccentGreen
-                )
+                colors = pulchiOutlinedTextFieldColors()
             )
 
             // Color picker
@@ -145,7 +138,10 @@ fun AddEditSavingsGoalSheet(
                 Switch(
                     checked = hasDeadline,
                     onCheckedChange = { hasDeadline = it },
-                    colors = SwitchDefaults.colors(checkedThumbColor = AccentGreen, checkedTrackColor = AccentGreen.copy(alpha = 0.4f))
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = MaterialTheme.colorScheme.primary,
+                        checkedTrackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
+                    )
                 )
             }
 
@@ -153,10 +149,8 @@ fun AddEditSavingsGoalSheet(
                 OutlinedButton(
                     onClick = { showDatePicker = true },
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = AccentGreen),
-                    border = ButtonDefaults.outlinedButtonBorder.copy(
-                        brush = androidx.compose.ui.graphics.SolidColor(AccentGreen)
-                    )
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
                 ) {
                     Text("Deadline: ${formatShortDate(deadlineMs)}")
                 }
@@ -181,7 +175,7 @@ fun AddEditSavingsGoalSheet(
                 },
                 enabled = name.isNotBlank() && (targetText.toDoubleOrNull() ?: 0.0) > 0,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = AccentGreen),
+                colors = pulchiPrimaryButtonColors(),
                 shape = RoundedCornerShape(14.dp)
             ) {
                 Text("Save", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onPrimary)
@@ -191,10 +185,8 @@ fun AddEditSavingsGoalSheet(
                 OutlinedButton(
                     onClick = { onDelete(goal); onDismiss() },
                     modifier = Modifier.fillMaxWidth().height(52.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = AccentRed),
-                    border = ButtonDefaults.outlinedButtonBorder.copy(
-                        brush = androidx.compose.ui.graphics.SolidColor(AccentRed)
-                    ),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.expense),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.expense),
                     shape = RoundedCornerShape(14.dp)
                 ) {
                     Text("Delete goal", style = MaterialTheme.typography.headlineSmall)
@@ -211,7 +203,7 @@ fun AddEditSavingsGoalSheet(
                 TextButton(onClick = {
                     dpState.selectedDateMillis?.let { deadlineMs = utcMidnightToLocalNoon(it) }
                     showDatePicker = false
-                }) { Text("OK", color = AccentGreen) }
+                }) { Text("OK", color = MaterialTheme.colorScheme.primary) }
             },
             dismissButton = {
                 TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }

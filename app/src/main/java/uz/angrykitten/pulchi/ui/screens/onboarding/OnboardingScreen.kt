@@ -21,7 +21,6 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
-import uz.angrykitten.pulchi.ui.theme.AccentGreen
 
 private val currencyOptions = listOf("$", "€", "£", "₸", "UZS", "₩", "¥")
 
@@ -86,7 +85,7 @@ fun OnboardingScreen(
                                 .size(if (pagerState.currentPage == index) 24.dp else 8.dp, 8.dp)
                                 .clip(CircleShape)
                                 .background(
-                                    if (pagerState.currentPage == index) AccentGreen
+                                    if (pagerState.currentPage == index) MaterialTheme.colorScheme.primary
                                     else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f)
                                 )
                         )
@@ -113,7 +112,7 @@ fun OnboardingScreen(
                         TextButton(onClick = {
                             scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
                         }) {
-                            Text("Next", color = AccentGreen, style = MaterialTheme.typography.labelLarge)
+                            Text("Next", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
                         }
                     } else {
                         Spacer(Modifier.width(64.dp))
@@ -163,7 +162,7 @@ private fun OnboardingPage0(
                 Text(
                     "Choose your currency",
                     style = MaterialTheme.typography.labelLarge,
-                    color = AccentGreen
+                    color = MaterialTheme.colorScheme.primary
                 )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(currencyOptions) { symbol ->
@@ -172,12 +171,12 @@ private fun OnboardingPage0(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(
-                                    if (selected) AccentGreen.copy(alpha = 0.15f)
+                                    if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
                                     else MaterialTheme.colorScheme.surface
                                 )
                                 .border(
                                     1.dp,
-                                    if (selected) AccentGreen else MaterialTheme.colorScheme.outline,
+                                    if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
                                     RoundedCornerShape(12.dp)
                                 )
                                 .clickable { onCurrencySelected(symbol) }
@@ -187,7 +186,7 @@ private fun OnboardingPage0(
                             Text(
                                 text = symbol,
                                 style = MaterialTheme.typography.bodyLarge,
-                                color = if (selected) AccentGreen else MaterialTheme.colorScheme.onSurface
+                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                             )
                         }
                     }
@@ -217,7 +216,7 @@ private fun OnboardingPage0(
                     Text(
                         "Day $monthStartDay",
                         style = MaterialTheme.typography.bodySmall,
-                        color = AccentGreen
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
                 Row(
@@ -228,7 +227,7 @@ private fun OnboardingPage0(
                         onClick = { if (monthStartDay > 1) onDayChanged(monthStartDay - 1) },
                         modifier = Modifier.size(36.dp)
                     ) {
-                        Text("-", style = MaterialTheme.typography.headlineMedium, color = AccentGreen)
+                        Text("-", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
                     }
                     Text(
                         "$monthStartDay",
@@ -241,7 +240,7 @@ private fun OnboardingPage0(
                         onClick = { if (monthStartDay < 28) onDayChanged(monthStartDay + 1) },
                         modifier = Modifier.size(36.dp)
                     ) {
-                        Text("+", style = MaterialTheme.typography.headlineMedium, color = AccentGreen)
+                        Text("+", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
@@ -349,7 +348,7 @@ private fun OnboardingPage2(
                     Text(
                         currencySymbol,
                         style = MaterialTheme.typography.headlineSmall,
-                        color = AccentGreen
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
@@ -366,7 +365,7 @@ private fun OnboardingPage2(
                     Text(
                         "Day $monthStartDay",
                         style = MaterialTheme.typography.headlineSmall,
-                        color = AccentGreen
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
             }
@@ -379,7 +378,7 @@ private fun OnboardingPage2(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(56.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = AccentGreen),
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
             shape = RoundedCornerShape(16.dp)
         ) {
             Text(

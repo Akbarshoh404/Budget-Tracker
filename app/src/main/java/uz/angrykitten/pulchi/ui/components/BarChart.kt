@@ -26,8 +26,8 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import uz.angrykitten.pulchi.ui.theme.AccentGreen
 import uz.angrykitten.pulchi.ui.theme.DmSans
+import uz.angrykitten.pulchi.ui.theme.income
 
 data class BarData(
     val label: String,
@@ -62,6 +62,7 @@ fun BarChart(
     val surfaceVariantColor = MaterialTheme.colorScheme.surfaceVariant
     val onSurfaceVariantColor = MaterialTheme.colorScheme.onSurfaceVariant
     val onSurfaceColor = MaterialTheme.colorScheme.onSurface
+    val incomeColor = MaterialTheme.colorScheme.income
 
     val maxAmount = data.maxOf { it.amount }.coerceAtLeast(1.0)
 
@@ -93,7 +94,7 @@ fun BarChart(
             val top = size.height - bottomPadding - barHeight
             val color = when {
                 index == selectedIndex -> onSurfaceColor
-                bar.isCurrent -> AccentGreen
+                bar.isCurrent -> incomeColor
                 else -> surfaceVariantColor
             }
 
@@ -123,7 +124,7 @@ fun BarChart(
                     "$currencySymbol${String.format("%.0f", bar.amount)}"
                 else
                     "$currencySymbol${String.format("%.0f", bar.amount)}"
-                val amountColor = if (index == selectedIndex) AccentGreen else onSurfaceVariantColor.copy(alpha = 0.7f)
+                val amountColor = if (index == selectedIndex) incomeColor else onSurfaceVariantColor.copy(alpha = 0.7f)
                 val amountLayout = textMeasurer.measure(
                     amountText,
                     style = TextStyle(fontFamily = DmSans, fontSize = 10.sp, color = amountColor)

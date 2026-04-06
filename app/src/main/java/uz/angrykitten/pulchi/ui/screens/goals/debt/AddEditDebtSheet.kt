@@ -1,5 +1,6 @@
 package uz.angrykitten.pulchi.ui.screens.goals.debt
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,8 +21,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import uz.angrykitten.pulchi.domain.model.Debt
-import uz.angrykitten.pulchi.ui.theme.AccentGreen
-import uz.angrykitten.pulchi.ui.theme.AccentRed
+import uz.angrykitten.pulchi.ui.theme.expense
+import uz.angrykitten.pulchi.ui.theme.pulchiOutlinedTextFieldColors
+import uz.angrykitten.pulchi.ui.theme.pulchiPrimaryButtonColors
 import uz.angrykitten.pulchi.ui.util.formatShortDate
 import uz.angrykitten.pulchi.ui.util.utcMidnightToLocalNoon
 
@@ -81,10 +83,7 @@ fun AddEditDebtSheet(
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("Debt name") },
                 singleLine = true,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = AccentGreen,
-                    cursorColor = AccentGreen
-                )
+                colors = pulchiOutlinedTextFieldColors()
             )
 
             OutlinedTextField(
@@ -94,10 +93,7 @@ fun AddEditDebtSheet(
                 label = { Text("Total amount") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = AccentGreen,
-                    cursorColor = AccentGreen
-                )
+                colors = pulchiOutlinedTextFieldColors()
             )
 
             OutlinedTextField(
@@ -107,10 +103,7 @@ fun AddEditDebtSheet(
                 label = { Text("Remaining amount") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = AccentGreen,
-                    cursorColor = AccentGreen
-                )
+                colors = pulchiOutlinedTextFieldColors()
             )
 
             OutlinedTextField(
@@ -120,10 +113,7 @@ fun AddEditDebtSheet(
                 label = { Text("Interest rate (%)") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = AccentGreen,
-                    cursorColor = AccentGreen
-                )
+                colors = pulchiOutlinedTextFieldColors()
             )
 
             // Color picker
@@ -165,8 +155,8 @@ fun AddEditDebtSheet(
                     checked = hasDueDate,
                     onCheckedChange = { hasDueDate = it },
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = AccentGreen,
-                        checkedTrackColor = AccentGreen.copy(alpha = 0.4f)
+                        checkedThumbColor = MaterialTheme.colorScheme.primary,
+                        checkedTrackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
                     )
                 )
             }
@@ -175,10 +165,8 @@ fun AddEditDebtSheet(
                 OutlinedButton(
                     onClick = { showDatePicker = true },
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = AccentGreen),
-                    border = ButtonDefaults.outlinedButtonBorder.copy(
-                        brush = androidx.compose.ui.graphics.SolidColor(AccentGreen)
-                    )
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
                 ) {
                     Text("Due: ${formatShortDate(dueDateMs)}")
                 }
@@ -202,7 +190,7 @@ fun AddEditDebtSheet(
                 },
                 enabled = name.isNotBlank() && (totalText.toDoubleOrNull() ?: 0.0) > 0,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = AccentGreen),
+                colors = pulchiPrimaryButtonColors(),
                 shape = RoundedCornerShape(14.dp)
             ) {
                 Text("Save", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onPrimary)
@@ -212,10 +200,8 @@ fun AddEditDebtSheet(
                 OutlinedButton(
                     onClick = { onDelete(debt); onDismiss() },
                     modifier = Modifier.fillMaxWidth().height(52.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = AccentRed),
-                    border = ButtonDefaults.outlinedButtonBorder.copy(
-                        brush = androidx.compose.ui.graphics.SolidColor(AccentRed)
-                    ),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.expense),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.expense),
                     shape = RoundedCornerShape(14.dp)
                 ) {
                     Text("Delete debt", style = MaterialTheme.typography.headlineSmall)
@@ -232,7 +218,7 @@ fun AddEditDebtSheet(
                 TextButton(onClick = {
                     dpState.selectedDateMillis?.let { dueDateMs = utcMidnightToLocalNoon(it) }
                     showDatePicker = false
-                }) { Text("OK", color = AccentGreen) }
+                }) { Text("OK", color = MaterialTheme.colorScheme.primary) }
             },
             dismissButton = {
                 TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }

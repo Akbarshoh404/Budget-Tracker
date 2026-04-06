@@ -21,7 +21,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import uz.angrykitten.pulchi.domain.model.SavingsGoal
-import uz.angrykitten.pulchi.ui.theme.AccentGreen
+import uz.angrykitten.pulchi.ui.theme.pulchiOutlinedTextFieldColors
 import uz.angrykitten.pulchi.ui.util.formatCurrency
 import uz.angrykitten.pulchi.ui.util.formatShortDate
 
@@ -46,7 +46,7 @@ fun SavingsGoalsScreen(
         floatingActionButton = {
             FloatingActionButton(
                 onClick = { showAddSheet = true },
-                containerColor = AccentGreen,
+                containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary
             ) {
                 Icon(Icons.Default.Add, contentDescription = "Add goal")
@@ -119,10 +119,7 @@ fun SavingsGoalsScreen(
                     label = { Text("Amount") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = AccentGreen,
-                        cursorColor = AccentGreen
-                    )
+                    colors = pulchiOutlinedTextFieldColors()
                 )
             },
             confirmButton = {
@@ -133,7 +130,7 @@ fun SavingsGoalsScreen(
                         scope.launch { snackbarHostState.showSnackbar("${formatCurrency(amount, uiState.currencySymbol)} deposited!") }
                     }
                     depositGoal = null
-                }) { Text("Deposit", color = AccentGreen) }
+                }) { Text("Deposit", color = MaterialTheme.colorScheme.primary) }
             },
             dismissButton = {
                 TextButton(onClick = { depositGoal = null }) { Text("Cancel") }
@@ -189,7 +186,7 @@ private fun SavingsGoalCard(
 
     val goalColor = runCatching {
         Color(android.graphics.Color.parseColor(goal.colorHex))
-    }.getOrDefault(AccentGreen)
+    }.getOrDefault(MaterialTheme.colorScheme.primary)
 
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
@@ -242,7 +239,7 @@ private fun SavingsGoalCard(
                 Button(
                     onClick = onDeposit,
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(containerColor = AccentGreen),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                     shape = RoundedCornerShape(10.dp)
                 ) {
                     Text("Deposit", color = MaterialTheme.colorScheme.onPrimary)

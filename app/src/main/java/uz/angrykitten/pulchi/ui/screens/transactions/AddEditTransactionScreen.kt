@@ -1,29 +1,59 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package uz.angrykitten.pulchi.ui.screens.transactions
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Backspace
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
@@ -31,14 +61,15 @@ import uz.angrykitten.pulchi.domain.model.Category
 import uz.angrykitten.pulchi.domain.model.Transaction
 import uz.angrykitten.pulchi.domain.model.TransactionType
 import uz.angrykitten.pulchi.ui.components.CategoryChip
-import uz.angrykitten.pulchi.ui.theme.AccentGreen
-import uz.angrykitten.pulchi.ui.theme.AccentRed
-import uz.angrykitten.pulchi.ui.theme.DmSerifDisplay
+import uz.angrykitten.pulchi.ui.theme.PulchiThemeDefaults
+import uz.angrykitten.pulchi.ui.theme.expense
+import uz.angrykitten.pulchi.ui.theme.income
+import uz.angrykitten.pulchi.ui.theme.pulchiOutlinedTextFieldColors
+import uz.angrykitten.pulchi.ui.theme.pulchiPrimaryButtonColors
 import uz.angrykitten.pulchi.ui.util.formatShortDate
 import uz.angrykitten.pulchi.ui.util.utcMidnightToLocalNoon
 import java.util.Calendar
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddEditTransactionSheet(
     transactionId: Long? = null,
@@ -49,6 +80,7 @@ fun AddEditTransactionSheet(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val dims = PulchiThemeDefaults.dimens
 
     var editingTransaction by remember { mutableStateOf<Transaction?>(null) }
     LaunchedEffect(transactionId) {
@@ -57,15 +89,16 @@ fun AddEditTransactionSheet(
         }
     }
 
-    // Form state — default date is local noon today to avoid TZ drift
     var amountText by remember { mutableStateOf("") }
     var txType by remember { mutableStateOf(TransactionType.EXPENSE) }
     var selectedCategoryId by remember { mutableStateOf<Long?>(null) }
     var selectedDateMillis by remember {
         mutableStateOf(
             Calendar.getInstance().apply {
-                set(Calendar.HOUR_OF_DAY, 12); set(Calendar.MINUTE, 0)
-                set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+                set(Calendar.HOUR_OF_DAY, 12)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
             }.timeInMillis
         )
     }
@@ -74,7 +107,6 @@ fun AddEditTransactionSheet(
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showNewCategoryDialog by remember { mutableStateOf(false) }
 
-    // Pre-fill for edit
     LaunchedEffect(editingTransaction) {
         editingTransaction?.let { tx ->
             amountText = tx.amount.toString().trimEnd('0').trimEnd('.')
@@ -87,21 +119,25 @@ fun AddEditTransactionSheet(
 
     val categories = uiState.categories.filter { it.type == txType }
     val parsedAmount = amountText.toDoubleOrNull() ?: 0.0
-    val amountColor = if (txType == TransactionType.INCOME) AccentGreen else AccentRed
+    val amountColor = if (txType == TransactionType.INCOME) MaterialTheme.colorScheme.income else MaterialTheme.colorScheme.expense
     val isValid = parsedAmount > 0 && selectedCategoryId != null
 
     val dateLabel = run {
         val today = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
         }
         val yesterday = (today.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, -1) }
-        val sel = Calendar.getInstance().apply {
+        val selectedDate = Calendar.getInstance().apply {
             timeInMillis = selectedDateMillis
-            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
         }
-        when (sel.timeInMillis) {
+        when (selectedDate.timeInMillis) {
             today.timeInMillis -> "Today"
             yesterday.timeInMillis -> "Yesterday"
             else -> formatShortDate(selectedDateMillis)
@@ -111,16 +147,15 @@ fun AddEditTransactionSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface
+        containerColor = MaterialTheme.colorScheme.surfaceVariant
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(bottom = dims.spacingXL),
+            verticalArrangement = Arrangement.spacedBy(dims.spacingMD)
         ) {
-            // Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -136,40 +171,39 @@ fun AddEditTransactionSheet(
                 }
             }
 
-            // Amount display
             Text(
-                text = if (amountText.isEmpty()) "0.00" else amountText,
-                style = TextStyle(fontFamily = DmSerifDisplay, fontSize = 48.sp, color = amountColor),
+                text = when {
+                    amountText.isEmpty() && txType == TransactionType.INCOME -> "+0.00"
+                    amountText.isEmpty() -> "\u22120.00"
+                    txType == TransactionType.INCOME -> "+$amountText"
+                    else -> "\u2212$amountText"
+                },
+                style = MaterialTheme.typography.displayLarge,
+                color = amountColor,
                 modifier = Modifier.fillMaxWidth(),
                 textAlign = TextAlign.Center
             )
 
-            // Type toggle
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .clip(MaterialTheme.shapes.large)
+                    .background(MaterialTheme.colorScheme.surface)
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 listOf(TransactionType.EXPENSE, TransactionType.INCOME).forEach { type ->
                     val isSelected = txType == type
-                    val bgColor = when {
-                        isSelected && type == TransactionType.EXPENSE -> AccentRed.copy(alpha = 0.15f)
-                        isSelected && type == TransactionType.INCOME -> AccentGreen.copy(alpha = 0.15f)
-                        else -> Color.Transparent
-                    }
-                    val textColor = when {
-                        isSelected && type == TransactionType.EXPENSE -> AccentRed
-                        isSelected && type == TransactionType.INCOME -> AccentGreen
-                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    val selectedColor = if (type == TransactionType.INCOME) {
+                        MaterialTheme.colorScheme.income
+                    } else {
+                        MaterialTheme.colorScheme.expense
                     }
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(bgColor)
+                            .clip(MaterialTheme.shapes.medium)
+                            .background(if (isSelected) selectedColor.copy(alpha = 0.12f) else Color.Transparent)
                             .clickable {
                                 txType = type
                                 selectedCategoryId = null
@@ -180,32 +214,30 @@ fun AddEditTransactionSheet(
                         Text(
                             text = type.name.lowercase().replaceFirstChar { it.uppercase() },
                             style = MaterialTheme.typography.labelLarge,
-                            color = textColor
+                            color = if (isSelected) selectedColor else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
             }
 
-            // Category picker
             Text(
                 text = "Category",
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(categories) { cat ->
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(dims.spacingXS)) {
+                items(categories) { category ->
                     CategoryChip(
-                        category = cat,
-                        selected = selectedCategoryId == cat.id,
-                        onClick = { selectedCategoryId = cat.id }
+                        category = category,
+                        selected = selectedCategoryId == category.id,
+                        onClick = { selectedCategoryId = category.id }
                     )
                 }
-                // "+ New" chip to add a custom category inline
                 item {
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .clip(MaterialTheme.shapes.medium)
+                            .background(MaterialTheme.colorScheme.surface)
                             .clickable { showNewCategoryDialog = true }
                             .padding(horizontal = 14.dp, vertical = 8.dp),
                         contentAlignment = Alignment.Center
@@ -214,55 +246,57 @@ fun AddEditTransactionSheet(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(14.dp), tint = AccentGreen)
-                            Text("New", style = MaterialTheme.typography.labelMedium, color = AccentGreen)
+                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
+                            Text("New", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                         }
                     }
                 }
             }
 
-            // Date picker button
             OutlinedButton(
                 onClick = { showDatePicker = true },
                 modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium,
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
             ) {
                 Icon(Icons.Default.CalendarToday, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(6.dp))
                 Text(dateLabel)
             }
 
-            // Note field
             OutlinedTextField(
                 value = note,
                 onValueChange = { note = it },
                 placeholder = { Text("Add a note...", color = MaterialTheme.colorScheme.onSurfaceVariant) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = AccentGreen,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                    cursorColor = AccentGreen
-                )
+                shape = MaterialTheme.shapes.medium,
+                colors = pulchiOutlinedTextFieldColors()
             )
 
-            // Keypad
             NumberKeypad(
                 onDigit = { digit ->
                     if (digit == '.' && amountText.contains('.')) return@NumberKeypad
-                    if (digit == '.' && amountText.isEmpty()) { amountText = "0."; return@NumberKeypad }
-                    if (amountText == "0" && digit != '.') { amountText = digit.toString(); return@NumberKeypad }
+                    if (digit == '.' && amountText.isEmpty()) {
+                        amountText = "0."
+                        return@NumberKeypad
+                    }
+                    if (amountText == "0" && digit != '.') {
+                        amountText = digit.toString()
+                        return@NumberKeypad
+                    }
                     if (amountText.length < 12) amountText += digit
                 },
-                onBackspace = { if (amountText.isNotEmpty()) amountText = amountText.dropLast(1) }
+                onBackspace = {
+                    if (amountText.isNotEmpty()) amountText = amountText.dropLast(1)
+                }
             )
 
-            // Save button
             Button(
                 onClick = {
                     if (!isValid) return@Button
                     scope.launch {
-                        val tx = Transaction(
+                        val transaction = Transaction(
                             id = editingTransaction?.id ?: 0,
                             amount = parsedAmount,
                             type = txType,
@@ -270,82 +304,86 @@ fun AddEditTransactionSheet(
                             note = note,
                             date = selectedDateMillis
                         )
-                        if (editingTransaction != null) viewModel.updateTransaction(tx)
-                        else viewModel.saveTransaction(tx)
+                        if (editingTransaction != null) viewModel.updateTransaction(transaction)
+                        else viewModel.saveTransaction(transaction)
                         onSaved()
                     }
                 },
-                modifier = Modifier.fillMaxWidth().height(52.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
                 enabled = isValid,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = AccentGreen,
-                    contentColor = Color(0xFF0E0F14),
-                    disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant
-                ),
-                shape = RoundedCornerShape(12.dp)
+                shape = MaterialTheme.shapes.extraLarge,
+                elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
+                colors = pulchiPrimaryButtonColors()
             ) {
                 Text("Save", style = MaterialTheme.typography.labelLarge)
             }
 
-            // Delete button — edit mode only
             if (editingTransaction != null) {
                 OutlinedButton(
                     onClick = { showDeleteDialog = true },
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = AccentRed),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, AccentRed),
-                    shape = RoundedCornerShape(12.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                    shape = MaterialTheme.shapes.extraLarge,
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.expense),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.expense)
                 ) {
                     Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text("Delete Transaction", style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
     }
 
-    // Date picker dialog
     if (showDatePicker) {
         val datePickerState = rememberDatePickerState(initialSelectedDateMillis = selectedDateMillis)
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
                 TextButton(onClick = {
-                    // Convert UTC midnight from DatePicker to local noon to prevent TZ drift
                     datePickerState.selectedDateMillis?.let {
                         selectedDateMillis = utcMidnightToLocalNoon(it)
                     }
                     showDatePicker = false
-                }) { Text("OK") }
+                }) {
+                    Text("OK", color = MaterialTheme.colorScheme.primary)
+                }
             },
             dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text("Cancel")
+                }
             }
         ) {
             DatePicker(state = datePickerState)
         }
     }
 
-    // Delete confirmation dialog
     if (showDeleteDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            containerColor = MaterialTheme.colorScheme.surface,
             title = { Text("Delete transaction?") },
             text = { Text("This action cannot be undone.", style = MaterialTheme.typography.bodyMedium) },
             confirmButton = {
                 TextButton(onClick = {
                     editingTransaction?.let { viewModel.deleteTransaction(it) { onSaved() } }
                     showDeleteDialog = false
-                }) { Text("Delete", color = AccentRed) }
+                }) {
+                    Text("Delete", color = MaterialTheme.colorScheme.expense)
+                }
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showDeleteDialog = false }) {
+                    Text("Cancel")
+                }
             }
         )
     }
 
-    // Add new category dialog
     if (showNewCategoryDialog) {
         NewCategoryDialog(
             type = txType,
@@ -367,13 +405,14 @@ private fun NewCategoryDialog(
     onDismiss: () -> Unit
 ) {
     var name by remember { mutableStateOf("") }
-    var icon by remember { mutableStateOf("📦") }
-    val defaultColor = if (type == TransactionType.INCOME) "#00E5A0" else "#9CA3AF"
-    var colorHex by remember { mutableStateOf(defaultColor) }
+    var icon by remember { mutableStateOf("\uD83D\uDCE6") }
+    var colorHex by remember {
+        mutableStateOf(if (type == TransactionType.INCOME) "#1D9E75" else "#7C6FE0")
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+        containerColor = MaterialTheme.colorScheme.surface,
         title = { Text("New ${type.name.lowercase().replaceFirstChar { it.uppercase() }} Category") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -384,7 +423,8 @@ private fun NewCategoryDialog(
                         modifier = Modifier.width(72.dp),
                         label = { Text("Icon") },
                         singleLine = true,
-                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = AccentGreen, cursorColor = AccentGreen)
+                        shape = MaterialTheme.shapes.medium,
+                        colors = pulchiOutlinedTextFieldColors()
                     )
                     OutlinedTextField(
                         value = name,
@@ -392,19 +432,24 @@ private fun NewCategoryDialog(
                         modifier = Modifier.weight(1f),
                         label = { Text("Name") },
                         singleLine = true,
-                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = AccentGreen, cursorColor = AccentGreen)
+                        shape = MaterialTheme.shapes.medium,
+                        colors = pulchiOutlinedTextFieldColors()
                     )
                 }
             }
         },
         confirmButton = {
             TextButton(
-                onClick = { if (name.isNotBlank()) onSave(name.trim(), icon.ifEmpty { "📦" }, colorHex) },
+                onClick = { if (name.isNotBlank()) onSave(name.trim(), icon.ifEmpty { "\uD83D\uDCE6" }, colorHex) },
                 enabled = name.isNotBlank()
-            ) { Text("Add", color = AccentGreen) }
+            ) {
+                Text("Add", color = MaterialTheme.colorScheme.primary)
+            }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
         }
     )
 }
@@ -419,8 +464,9 @@ private fun NumberKeypad(
         listOf('1', '2', '3'),
         listOf('4', '5', '6'),
         listOf('7', '8', '9'),
-        listOf('.', '0', '⌫')
+        listOf('.', '0', '\u232B')
     )
+
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         rows.forEach { row ->
             Row(
@@ -432,17 +478,17 @@ private fun NumberKeypad(
                         modifier = Modifier
                             .weight(1f)
                             .height(52.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .clip(MaterialTheme.shapes.medium)
+                            .background(MaterialTheme.colorScheme.surface)
                             .clickable {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                if (key == '⌫') onBackspace() else onDigit(key)
+                                if (key == '\u232B') onBackspace() else onDigit(key)
                             },
                         contentAlignment = Alignment.Center
                     ) {
-                        if (key == '⌫') {
+                        if (key == '\u232B') {
                             Icon(
-                                Icons.Default.Backspace,
+                                imageVector = Icons.Default.Backspace,
                                 contentDescription = "Backspace",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )

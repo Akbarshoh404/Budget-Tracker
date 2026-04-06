@@ -26,8 +26,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import uz.angrykitten.pulchi.domain.model.Category
 import uz.angrykitten.pulchi.domain.model.TransactionType
-import uz.angrykitten.pulchi.ui.theme.AccentGreen
-import uz.angrykitten.pulchi.ui.theme.AccentRed
+import uz.angrykitten.pulchi.ui.theme.expense
+import uz.angrykitten.pulchi.ui.theme.pulchiOutlinedTextFieldColors
 
 private val categoryColorPalette = listOf(
     "#FF6B6B", "#FF5C5C", "#F5A623", "#F59E0B",
@@ -80,7 +80,7 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
                 ) {
                     Text("Currency", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
                     Box {
-                        Text(uiState.currencySymbol, style = MaterialTheme.typography.bodyLarge, color = AccentGreen)
+                        Text(uiState.currencySymbol, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
                         DropdownMenu(expanded = showCurrencyMenu, onDismissRequest = { showCurrencyMenu = false }) {
                             currencyOptions.forEach { symbol ->
                                 DropdownMenuItem(
@@ -102,7 +102,7 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
                 ) {
                     Column {
                         Text("Month starts on", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-                        Text("Day ${uiState.monthStartDay}", style = MaterialTheme.typography.bodySmall, color = AccentGreen)
+                        Text("Day ${uiState.monthStartDay}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         TextButton(onClick = { if (uiState.monthStartDay > 1) viewModel.setMonthStartDay(uiState.monthStartDay - 1) }) { Text("-") }
@@ -128,8 +128,8 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
                                 onClick = { viewModel.setThemeMode(mode) },
                                 label = { Text(label) },
                                 colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = AccentGreen.copy(alpha = 0.15f),
-                                    selectedLabelColor = AccentGreen
+                                    selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                                    selectedLabelColor = MaterialTheme.colorScheme.primary
                                 )
                             )
                         }
@@ -163,7 +163,7 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Add expense category", color = AccentGreen)
+                    Text("Add expense category", color = MaterialTheme.colorScheme.primary)
                 }
             }
 
@@ -193,7 +193,7 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Add income category", color = AccentGreen)
+                    Text("Add income category", color = MaterialTheme.colorScheme.primary)
                 }
             }
 
@@ -217,7 +217,7 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
                         Text(
                             text = if (limit != null) "${uiState.currencySymbol}${String.format("%.0f", limit.monthlyLimit)}/mo" else "Set limit",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = if (limit != null) AccentGreen else MaterialTheme.colorScheme.onSurfaceVariant
+                            color = if (limit != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     if (index < expenseCategories.lastIndex) {
@@ -229,10 +229,10 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
             // ── Data ─────────────────────────────────────────────────────
             SettingsSection(title = "Data") {
                 TextButton(onClick = { viewModel.exportCsv(context) }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Export to CSV", color = AccentGreen)
+                    Text("Export to CSV", color = MaterialTheme.colorScheme.primary)
                 }
                 TextButton(onClick = { showClearDialog = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Clear all data", color = AccentRed)
+                    Text("Clear all data", color = MaterialTheme.colorScheme.expense)
                 }
             }
 
@@ -253,7 +253,7 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
                     label = { Text("Monthly limit") },
                     prefix = { Text(uiState.currencySymbol) },
                     singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = AccentGreen, cursorColor = AccentGreen)
+                    colors = pulchiOutlinedTextFieldColors()
                 )
             },
             confirmButton = {
@@ -267,7 +267,7 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
                 Row {
                     if (uiState.limits.any { it.categoryId == editingLimit!!.id }) {
                         TextButton(onClick = { viewModel.removeLimit(editingLimit!!.id); editingLimit = null }) {
-                            Text("Remove", color = AccentRed)
+                            Text("Remove", color = MaterialTheme.colorScheme.expense)
                         }
                     }
                     TextButton(onClick = { editingLimit = null }) { Text("Cancel") }
@@ -285,7 +285,7 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
             text = { Text("This will permanently delete all transactions and budget limits.", style = MaterialTheme.typography.bodyMedium) },
             confirmButton = {
                 TextButton(onClick = { viewModel.clearAllData { showClearDialog = false } }) {
-                    Text("Clear", color = AccentRed)
+                    Text("Clear", color = MaterialTheme.colorScheme.expense)
                 }
             },
             dismissButton = {
@@ -326,7 +326,7 @@ private fun SettingsSection(title: String, content: @Composable ColumnScope.() -
         Text(
             text = title,
             style = MaterialTheme.typography.labelLarge,
-            color = AccentGreen,
+            color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(bottom = 8.dp)
         )
         Card(
@@ -383,7 +383,7 @@ private fun CategoryRow(
                     Icon(Icons.Default.Edit, contentDescription = "Edit", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
                 }
                 IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.Default.Delete, contentDescription = "Delete", tint = AccentRed, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.expense, modifier = Modifier.size(16.dp))
                 }
             }
         }
@@ -414,7 +414,7 @@ private fun CategoryEditDialog(
                         modifier = Modifier.width(72.dp),
                         label = { Text("Icon") },
                         singleLine = true,
-                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = AccentGreen, cursorColor = AccentGreen)
+                        colors = pulchiOutlinedTextFieldColors()
                     )
                     OutlinedTextField(
                         value = name,
@@ -422,7 +422,7 @@ private fun CategoryEditDialog(
                         modifier = Modifier.weight(1f),
                         label = { Text("Name") },
                         singleLine = true,
-                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = AccentGreen, cursorColor = AccentGreen)
+                        colors = pulchiOutlinedTextFieldColors()
                     )
                 }
 
@@ -455,7 +455,7 @@ private fun CategoryEditDialog(
             TextButton(
                 onClick = { if (name.isNotBlank()) onSave(name.trim(), icon.ifEmpty { "📦" }, colorHex) },
                 enabled = name.isNotBlank()
-            ) { Text("Save", color = AccentGreen) }
+            ) { Text("Save", color = MaterialTheme.colorScheme.primary) }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Cancel") }

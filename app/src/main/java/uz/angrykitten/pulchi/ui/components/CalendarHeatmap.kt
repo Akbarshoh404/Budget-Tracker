@@ -25,8 +25,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import uz.angrykitten.pulchi.ui.theme.AccentAmber
-import uz.angrykitten.pulchi.ui.theme.AccentRed
+import uz.angrykitten.pulchi.ui.theme.expense
+import uz.angrykitten.pulchi.ui.theme.warning
 import java.util.Calendar
 
 private val DAY_HEADERS = listOf("Mo", "Tu", "We", "Th", "Fr", "Sa", "Su")
@@ -55,8 +55,8 @@ fun CalendarHeatmap(
     val (daysInMonth, startOffset) = calendarData
     val maxSpend = spendByDay.values.maxOrNull() ?: 0.0
     val cellBase = MaterialTheme.colorScheme.surfaceVariant
-    val midColor = AccentAmber
-    val maxColor = AccentRed
+    val midColor = MaterialTheme.colorScheme.warning
+    val maxColor = MaterialTheme.colorScheme.expense
 
     Column(modifier = modifier) {
         // Day-of-week header

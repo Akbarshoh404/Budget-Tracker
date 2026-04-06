@@ -1,20 +1,37 @@
 package uz.angrykitten.pulchi.ui.screens.goals
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import uz.angrykitten.pulchi.ui.theme.AccentGreen
-import uz.angrykitten.pulchi.ui.theme.AccentRed
+import uz.angrykitten.pulchi.ui.theme.expense
+import uz.angrykitten.pulchi.ui.theme.income
 import uz.angrykitten.pulchi.ui.util.formatCurrency
 
 @Composable
@@ -39,15 +56,15 @@ fun GoalsScreen(
         ) {
             Text(
                 "Goals & Plans",
-                style = MaterialTheme.typography.headlineLarge,
+                style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
 
-            // Savings Goals card
             GoalsSectionCard(
                 title = "Savings Goals",
                 subtitle = "${uiState.savingsGoals.size} goal${if (uiState.savingsGoals.size != 1) "s" else ""}",
-                onClick = onNavigateSavings
+                onClick = onNavigateSavings,
+                accentColor = MaterialTheme.colorScheme.primary
             ) {
                 val totalSaved = uiState.savingsGoals.sumOf { it.savedAmount }
                 val totalTarget = uiState.savingsGoals.sumOf { it.targetAmount }
@@ -64,31 +81,30 @@ fun GoalsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(6.dp),
-                    color = AccentGreen,
+                    color = MaterialTheme.colorScheme.income,
                     trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
                 )
             }
 
-            // Debt Tracker card
             GoalsSectionCard(
                 title = "Debt Tracker",
                 subtitle = "${uiState.debts.size} debt${if (uiState.debts.size != 1) "s" else ""}",
                 onClick = onNavigateDebt,
-                accentColor = AccentRed
+                accentColor = MaterialTheme.colorScheme.expense
             ) {
                 val totalRemaining = uiState.debts.sumOf { it.remainingAmount }
                 Text(
                     text = "${formatCurrency(totalRemaining, uiState.currencySymbol)} remaining",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = AccentRed
+                    color = MaterialTheme.colorScheme.expense
                 )
             }
 
-            // Recurring card
             GoalsSectionCard(
                 title = "Recurring",
                 subtitle = "${uiState.recurringCount} active rule${if (uiState.recurringCount != 1) "s" else ""}",
-                onClick = onNavigateRecurring
+                onClick = onNavigateRecurring,
+                accentColor = MaterialTheme.colorScheme.primary
             ) {
                 Text(
                     text = "Automatic recurring transactions",
@@ -107,7 +123,7 @@ private fun GoalsSectionCard(
     title: String,
     subtitle: String,
     onClick: () -> Unit,
-    accentColor: androidx.compose.ui.graphics.Color = AccentGreen,
+    accentColor: Color,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Card(
@@ -144,7 +160,7 @@ private fun GoalsSectionCard(
                         color = accentColor
                     )
                     Icon(
-                        Icons.Default.ChevronRight,
+                        imageVector = Icons.Default.ChevronRight,
                         contentDescription = null,
                         tint = accentColor,
                         modifier = Modifier.size(18.dp)

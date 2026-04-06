@@ -16,7 +16,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import uz.angrykitten.pulchi.domain.model.TransactionType
 import uz.angrykitten.pulchi.ui.components.TransactionCard
-import uz.angrykitten.pulchi.ui.theme.AccentGreen
 import uz.angrykitten.pulchi.ui.util.formatTransactionDate
 
 private enum class TxFilter { ALL, INCOME, EXPENSE }
@@ -64,7 +63,7 @@ fun SearchScreen(
                     }
                 },
                 trailingIcon = {
-                    Icon(Icons.Default.Search, contentDescription = null, tint = AccentGreen)
+                    Icon(Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -86,8 +85,8 @@ fun SearchScreen(
                         onClick = { activeFilter = filter },
                         label = { Text(filter.name.lowercase().replaceFirstChar { it.uppercaseChar() }) },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = AccentGreen.copy(alpha = 0.15f),
-                            selectedLabelColor = AccentGreen
+                            selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                            selectedLabelColor = MaterialTheme.colorScheme.primary
                         )
                     )
                 }
