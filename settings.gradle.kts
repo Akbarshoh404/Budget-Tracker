@@ -21,4 +21,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "Pulchi"
 include(":app")
+include(":benchmark")
  
