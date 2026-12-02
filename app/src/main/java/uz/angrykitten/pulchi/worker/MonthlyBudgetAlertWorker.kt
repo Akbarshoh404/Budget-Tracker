@@ -1,7 +1,9 @@
 package uz.angrykitten.pulchi.worker
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.Context
-import android.os.Build
+import androidx.core.app.NotificationCompat
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
@@ -12,6 +14,23 @@ import uz.angrykitten.pulchi.data.repository.BudgetRepository
 import uz.angrykitten.pulchi.domain.model.TransactionType
 import java.util.Calendar
 
+enum class BudgetAlertLevel {
+    WARNING_80,
+    EXCEEDED_100
+}
+
+object BudgetAlertEvaluator {
+    fun evaluate(spent: Double, limit: Double): BudgetAlertLevel? {
+        if (limit <= 0.0) return null
+        val ratio = spent / limit
+        return when {
+            ratio >= 1.0 -> BudgetAlertLevel.EXCEEDED_100
+            ratio > 0.8 -> BudgetAlertLevel.WARNING_80
+            else -> null
+        }
+    }
+}
+
 @HiltWorker
 class MonthlyBudgetAlertWorker @AssistedInject constructor(
     @Assisted context: Context,
@@ -20,9 +39,13 @@ class MonthlyBudgetAlertWorker @AssistedInject constructor(
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
+        if (!WorkScheduler.hasNotificationPermission(applicationContext)) {
+            return Result.success()
+        }
+
         val now = Calendar.getInstance()
         val year = now.get(Calendar.YEAR)
-        val month = now.get(Calendar.MONTH) // 0-based
+        val month = now.get(Calendar.MONTH)
 
         val monthStart = Calendar.getInstance().apply {
             set(year, month, 1, 0, 0, 0)
@@ -42,33 +65,45 @@ class MonthlyBudgetAlertWorker @AssistedInject constructor(
         val limits = repository.getAllLimits().first()
         val totalLimit = limits.sumOf { it.monthlyLimit }
 
-        if (totalLimit > 0.0 && totalExpenses > totalLimit * 0.8) {
-            showNotification(applicationContext)
+        val level = BudgetAlertEvaluator.evaluate(totalExpenses, totalLimit)
+        if (level != null) {
+            showNotification(applicationContext, level)
         }
 
         return Result.success()
     }
 
-    private fun showNotification(context: Context) {
+    private fun showNotification(context: Context, level: BudgetAlertLevel) {
         val channelId = "flo_budget"
-        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = android.app.NotificationChannel(
-                channelId,
-                "Budget Alerts",
-                android.app.NotificationManager.IMPORTANCE_DEFAULT
+        val channel = NotificationChannel(
+            channelId,
+            "Budget Alerts",
+            NotificationManager.IMPORTANCE_DEFAULT
+        )
+        nm.createNotificationChannel(channel)
+
+        val (title, body, notificationId) = when (level) {
+            BudgetAlertLevel.WARNING_80 -> Triple(
+                "Budget Alert",
+                "You've used over 80% of your monthly budget.",
+                1002
             )
-            nm.createNotificationChannel(channel)
+            BudgetAlertLevel.EXCEEDED_100 -> Triple(
+                "Monthly Budget Reached",
+                "Your spending has reached 100% of your monthly budget.",
+                1003
+            )
         }
 
-        val notification = androidx.core.app.NotificationCompat.Builder(context, channelId)
+        val notification = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(android.R.drawable.ic_dialog_alert)
-            .setContentTitle("Budget Alert")
-            .setContentText("You've used over 80% of your monthly budget.")
+            .setContentTitle(title)
+            .setContentText(body)
             .setAutoCancel(true)
             .build()
 
-        nm.notify(1002, notification)
+        nm.notify(notificationId, notification)
     }
 }

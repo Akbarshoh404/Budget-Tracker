@@ -1,7 +1,9 @@
 package uz.angrykitten.pulchi.worker
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.Context
-import android.os.Build
+import androidx.core.app.NotificationCompat
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
@@ -19,6 +21,10 @@ class DailyReminderWorker @AssistedInject constructor(
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
+        if (!WorkScheduler.hasNotificationPermission(applicationContext)) {
+            return Result.success()
+        }
+
         val todayStart = Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, 0)
             set(Calendar.MINUTE, 0)
@@ -26,7 +32,7 @@ class DailyReminderWorker @AssistedInject constructor(
             set(Calendar.MILLISECOND, 0)
         }.timeInMillis
 
-        val todayTxns = repository.searchTransactions("").first().filter { it.date >= todayStart }
+        val todayTxns = repository.getTransactionsSince(todayStart).first()
         if (todayTxns.isEmpty()) {
             showNotification(applicationContext)
         }
@@ -35,21 +41,19 @@ class DailyReminderWorker @AssistedInject constructor(
 
     private fun showNotification(context: Context) {
         val channelId = "flo_reminder"
-        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = android.app.NotificationChannel(
-                channelId,
-                "Daily Reminder",
-                android.app.NotificationManager.IMPORTANCE_DEFAULT
-            )
-            nm.createNotificationChannel(channel)
-        }
+        val channel = NotificationChannel(
+            channelId,
+            "Daily Reminder",
+            NotificationManager.IMPORTANCE_DEFAULT
+        )
+        nm.createNotificationChannel(channel)
 
-        val notification = androidx.core.app.NotificationCompat.Builder(context, channelId)
+        val notification = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("Don't forget to log today!")
-            .setContentText("You haven't recorded any transactions today.")
+            .setContentTitle("Daily check-in")
+            .setContentText("Nothing logged today. Tap to add a transaction.")
             .setAutoCancel(true)
             .build()
 
