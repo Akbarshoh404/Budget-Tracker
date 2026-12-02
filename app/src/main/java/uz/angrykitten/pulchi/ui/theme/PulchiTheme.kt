@@ -45,34 +45,37 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import uz.angrykitten.pulchi.R
 
-val PulchiPurple = Color(0xFF7C6FE0)
+val PulchiPurple = Color(0xFF8B78FF)
+val PulchiPurpleDark = Color(0xFF6A5AE0)
 val PulchiPurpleLight = Color(0xFFA78BFA)
 val PulchiPurpleBg = Color(0xFFEDE9FF)
 
-val IncomeGreen = Color(0xFF1D9E75)
-val ExpenseRed = Color(0xFFE24B4A)
-val WarningAmber = Color(0xFFEF9F27)
+val IncomeGreen = Color(0xFF1DB87E)
+val ExpenseRed = Color(0xFFEB5353)
+val WarningAmber = Color(0xFFF0A030)
 val DangerRed = Color(0xFFA32D2D)
 
-val DarkBackground = Color(0xFF0D0D12)
-val DarkCard = Color(0xFF1A1A24)
+val DarkBackground = Color(0xFF08080F)
+val DarkNav = Color(0xFF111118)
+val DarkCard = Color(0xFF1A1A28)
 val DarkSurface = Color(0xFF252535)
-val DarkBorder = Color(0xFF2E2E40)
+val DarkBorder = Color(0x0FFFFFFF) // 6% white
 
 val TextPrimary = Color(0xFFF5F5F8)
 val TextSecondary = Color(0xFF8B8BA0)
 val TextHint = Color(0xFF4E4E62)
 
-val LightBackground = Color(0xFFF8F7FF)
+val LightBackground = Color(0xFFFAFAFA)
 val LightCard = Color(0xFFFFFFFF)
-val LightSurface = Color(0xFFF0EEF9)
-val LightBorder = Color(0xFFE2DFF5)
+val LightSurface = Color(0xFFF5F5F7)
+val LightBorder = Color(0xFFE5E5EA)
+val LightNav = Color(0xFFFFFFFF)
 
-val DmSans = FontFamily(
-    Font(R.font.dm_sans_regular, weight = FontWeight.Normal),
-    Font(R.font.dm_sans_medium, weight = FontWeight.Medium),
-    Font(R.font.dm_sans_semibold, weight = FontWeight.SemiBold)
-)
+val LightTextPrimary = Color(0xFF1A1A2E)
+val LightTextSecondary = Color(0xFF6E6B82)
+val LightTextHint = Color(0xFFAEAEB2)
+
+val DmSans = FontFamily.Default
 
 val PulchiTypography = Typography(
     displayLarge = TextStyle(
@@ -88,6 +91,13 @@ val PulchiTypography = Typography(
         fontSize = 28.sp,
         lineHeight = 34.sp,
         letterSpacing = (-0.4).sp
+    ),
+    headlineLarge = TextStyle(
+        fontFamily = DmSans,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 26.sp,
+        lineHeight = 32.sp,
+        letterSpacing = (-0.3).sp
     ),
     headlineMedium = TextStyle(
         fontFamily = DmSans,
@@ -226,9 +236,9 @@ private val DarkColorScheme = darkColorScheme(
     onTertiary = Color.White,
     background = DarkBackground,
     onBackground = TextPrimary,
-    surface = DarkCard,
+    surface = DarkNav,
     onSurface = TextPrimary,
-    surfaceVariant = DarkSurface,
+    surfaceVariant = DarkCard,
     onSurfaceVariant = TextSecondary,
     outline = DarkBorder,
     outlineVariant = DarkBorder,
@@ -252,11 +262,11 @@ private val LightColorScheme = lightColorScheme(
     tertiary = IncomeGreen,
     onTertiary = Color.White,
     background = LightBackground,
-    onBackground = Color(0xFF181826),
+    onBackground = LightTextPrimary,
     surface = LightCard,
-    onSurface = Color(0xFF181826),
+    onSurface = LightTextPrimary,
     surfaceVariant = LightSurface,
-    onSurfaceVariant = Color(0xFF6E6B82),
+    onSurfaceVariant = LightTextSecondary,
     outline = LightBorder,
     outlineVariant = LightBorder,
     error = ExpenseRed,
@@ -339,10 +349,10 @@ fun pulchiOutlinedTextFieldColors() = OutlinedTextFieldDefaults.colors(
 
 @Composable
 fun pulchiPrimaryButtonColors(): ButtonColors = ButtonDefaults.buttonColors(
-    containerColor = MaterialTheme.colorScheme.primary,
+    containerColor = PulchiPurple,
     contentColor = Color.White,
-    disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-    disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+    disabledContainerColor = Color(0xFFE5E5EA),
+    disabledContentColor = Color(0xFFAEAEB2)
 )
 
 fun Modifier.pulchiPressScale(interactionSource: InteractionSource): Modifier = composed {
@@ -387,8 +397,8 @@ fun PulchiTheme(
         expense = ExpenseRed,
         warning = WarningAmber,
         danger = DangerRed,
-        hint = if (darkTheme) TextHint else TextSecondary,
-        chipPurpleBackground = PulchiPurpleBg
+        hint = if (darkTheme) TextHint else LightTextHint,
+        chipPurpleBackground = if (darkTheme) PulchiPurple.copy(alpha = 0.18f) else PulchiPurpleBg
     )
 
     androidx.compose.runtime.CompositionLocalProvider(

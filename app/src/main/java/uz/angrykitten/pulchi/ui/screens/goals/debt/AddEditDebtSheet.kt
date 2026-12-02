@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import uz.angrykitten.pulchi.domain.model.Debt
+import uz.angrykitten.pulchi.ui.theme.PulchiPurple
 import uz.angrykitten.pulchi.ui.theme.expense
 import uz.angrykitten.pulchi.ui.theme.pulchiOutlinedTextFieldColors
 import uz.angrykitten.pulchi.ui.theme.pulchiPrimaryButtonColors
@@ -155,8 +156,9 @@ fun AddEditDebtSheet(
                     checked = hasDueDate,
                     onCheckedChange = { hasDueDate = it },
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = MaterialTheme.colorScheme.primary,
-                        checkedTrackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = PulchiPurple,
+                        checkedIconColor = PulchiPurple
                     )
                 )
             }
