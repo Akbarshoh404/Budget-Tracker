@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import uz.angrykitten.pulchi.domain.model.Debt
+import uz.angrykitten.pulchi.domain.model.Money
 import uz.angrykitten.pulchi.ui.theme.PulchiPurple
 import uz.angrykitten.pulchi.ui.theme.expense
 import uz.angrykitten.pulchi.ui.theme.pulchiOutlinedTextFieldColors
@@ -44,8 +45,8 @@ fun AddEditDebtSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var name by remember { mutableStateOf(debt?.name ?: "") }
-    var totalText by remember { mutableStateOf(debt?.totalAmount?.let { if (it == 0.0) "" else it.toString() } ?: "") }
-    var remainingText by remember { mutableStateOf(debt?.remainingAmount?.let { if (it == 0.0) "" else it.toString() } ?: "") }
+    var totalText by remember { mutableStateOf(debt?.totalMoney?.toMajorDouble()?.let { if (it == 0.0) "" else it.toString() } ?: "") }
+    var remainingText by remember { mutableStateOf(debt?.remainingMoney?.toMajorDouble()?.let { if (it == 0.0) "" else it.toString() } ?: "") }
     var interestText by remember { mutableStateOf(debt?.interestRate?.let { if (it == 0.0) "" else it.toString() } ?: "") }
     var colorHex by remember { mutableStateOf(debt?.colorHex ?: "#FF5C5C") }
     var hasDueDate by remember { mutableStateOf(debt?.dueDate != null) }
@@ -179,10 +180,10 @@ fun AddEditDebtSheet(
                     val total = totalText.toDoubleOrNull() ?: 0.0
                     val remaining = remainingText.toDoubleOrNull() ?: total
                     val interest = interestText.toDoubleOrNull() ?: 0.0
-                    val newDebt = (debt ?: Debt(name = "", totalAmount = 0.0, remainingAmount = 0.0)).copy(
+                    val newDebt = (debt ?: Debt(name = "", totalAmountMinor = 0L, remainingAmountMinor = 0L)).copy(
                         name = name.trim(),
-                        totalAmount = total,
-                        remainingAmount = remaining,
+                        totalAmountMinor = Money.fromMajor(total).minorUnits,
+                        remainingAmountMinor = Money.fromMajor(remaining).minorUnits,
                         interestRate = interest,
                         colorHex = colorHex,
                         dueDate = if (hasDueDate) dueDateMs else null

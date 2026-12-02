@@ -125,7 +125,7 @@ class BudgetRepository @Inject constructor(
 
     suspend fun deleteSavingsGoal(goal: SavingsGoal) = savingsGoalDao.delete(goal)
 
-    suspend fun addToSaved(goalId: Long, amount: Double) = savingsGoalDao.addToSaved(goalId, amount)
+    suspend fun addToSaved(goalId: Long, amountMinor: Long) = savingsGoalDao.addToSaved(goalId, amountMinor)
 
     // Debts
     fun getAllDebts(): Flow<List<Debt>> = debtDao.getAll()
@@ -138,7 +138,7 @@ class BudgetRepository @Inject constructor(
 
     suspend fun deleteDebt(debt: Debt) = debtDao.delete(debt)
 
-    suspend fun updateDebtRemaining(debtId: Long, remaining: Double) = debtDao.updateRemaining(debtId, remaining)
+    suspend fun updateDebtRemaining(debtId: Long, remainingMinor: Long) = debtDao.updateRemaining(debtId, remainingMinor)
 
     // Transaction Templates
     fun getAllTemplates(): Flow<List<TransactionTemplate>> = transactionTemplateDao.getAll()

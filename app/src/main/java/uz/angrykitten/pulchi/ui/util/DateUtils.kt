@@ -1,5 +1,7 @@
 package uz.angrykitten.pulchi.ui.util
 
+import uz.angrykitten.pulchi.domain.model.Money
+import uz.angrykitten.pulchi.domain.model.MoneyFormatter
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -24,8 +26,10 @@ fun getMonthRange(year: Int, month: Int, monthStartDay: Int): Pair<Long, Long> {
 }
 
 fun formatCurrency(amount: Double, symbol: String): String {
-    return "$symbol${String.format(Locale.getDefault(), "%.2f", amount)}"
+    return MoneyFormatter.format(Money.fromMajor(amount), symbol)
 }
+
+fun formatMoney(money: Money, symbol: String): String = MoneyFormatter.format(money, symbol)
 
 fun formatTransactionDate(epochMillis: Long): String {
     val today = Calendar.getInstance().apply {

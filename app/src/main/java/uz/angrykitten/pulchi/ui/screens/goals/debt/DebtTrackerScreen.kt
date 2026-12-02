@@ -136,7 +136,7 @@ fun DebtTrackerScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "Remaining: ${formatCurrency(debt.remainingAmount, uiState.currencySymbol)}",
+                        "Remaining: ${formatCurrency(debt.remainingMoney.toMajorDouble(), uiState.currencySymbol)}",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.expense
                     )
@@ -154,7 +154,7 @@ fun DebtTrackerScreen(
                 TextButton(onClick = {
                     val payment = paymentText.toDoubleOrNull()
                     if (payment != null && payment > 0) {
-                        val newRemaining = (debt.remainingAmount - payment).coerceAtLeast(0.0)
+                        val newRemaining = (debt.remainingMoney.toMajorDouble() - payment).coerceAtLeast(0.0)
                         viewModel.updateDebtRemaining(debt.id, newRemaining)
                         scope.launch {
                             snackbarHostState.showSnackbar("Payment of ${formatCurrency(payment, uiState.currencySymbol)} recorded")
@@ -211,8 +211,8 @@ private fun DebtCard(
         Color(android.graphics.Color.parseColor(debt.colorHex))
     }.getOrDefault(MaterialTheme.colorScheme.expense)
 
-    val payoffProgress = if (debt.totalAmount > 0) {
-        ((debt.totalAmount - debt.remainingAmount) / debt.totalAmount).toFloat().coerceIn(0f, 1f)
+    val payoffProgress = if (debt.totalAmountMinor > 0) {
+        ((debt.totalAmountMinor - debt.remainingAmountMinor).toDouble() / debt.totalAmountMinor.toDouble()).toFloat().coerceIn(0f, 1f)
     } else 0f
 
     Card(
@@ -258,12 +258,12 @@ private fun DebtCard(
 
             Column {
                 Text(
-                    formatCurrency(debt.remainingAmount, currencySymbol),
+                    formatCurrency(debt.remainingMoney.toMajorDouble(), currencySymbol),
                     style = MaterialTheme.typography.displaySmall,
                     color = MaterialTheme.colorScheme.expense
                 )
                 Text(
-                    "of ${formatCurrency(debt.totalAmount, currencySymbol)} total",
+                    "of ${formatCurrency(debt.totalMoney.toMajorDouble(), currencySymbol)} total",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

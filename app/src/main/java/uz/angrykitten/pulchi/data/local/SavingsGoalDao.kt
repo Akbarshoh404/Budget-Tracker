@@ -12,8 +12,11 @@ interface SavingsGoalDao {
     @Query("SELECT * FROM savings_goals WHERE id = :id")
     suspend fun getById(id: Long): SavingsGoal?
 
-    @Query("UPDATE savings_goals SET savedAmount = savedAmount + :amount WHERE id = :id")
-    suspend fun addToSaved(id: Long, amount: Double)
+    @Query("UPDATE savings_goals SET savedAmountMinor = savedAmountMinor + :amountMinor WHERE id = :id")
+    suspend fun addToSaved(id: Long, amountMinor: Long)
+
+    @Query("UPDATE savings_goals SET celebratedMask = :mask WHERE id = :id")
+    suspend fun updateCelebratedMask(id: Long, mask: Int)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(goal: SavingsGoal): Long

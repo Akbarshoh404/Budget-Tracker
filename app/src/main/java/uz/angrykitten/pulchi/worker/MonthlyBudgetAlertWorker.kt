@@ -60,10 +60,10 @@ class MonthlyBudgetAlertWorker @AssistedInject constructor(
         val transactions = repository.getTransactionsByMonth(monthStart, monthEnd).first()
         val totalExpenses = transactions
             .filter { it.type == TransactionType.EXPENSE }
-            .sumOf { it.amount }
+            .sumOf { it.amountMinor } / 100.0
 
         val limits = repository.getAllLimits().first()
-        val totalLimit = limits.sumOf { it.monthlyLimit }
+        val totalLimit = limits.sumOf { it.monthlyLimitMinor } / 100.0
 
         val level = BudgetAlertEvaluator.evaluate(totalExpenses, totalLimit)
         if (level != null) {

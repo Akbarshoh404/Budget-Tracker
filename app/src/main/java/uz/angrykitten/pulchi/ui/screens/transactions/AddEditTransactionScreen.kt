@@ -58,6 +58,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import uz.angrykitten.pulchi.domain.model.Category
+import uz.angrykitten.pulchi.domain.model.Money
 import uz.angrykitten.pulchi.domain.model.Transaction
 import uz.angrykitten.pulchi.domain.model.TransactionType
 import uz.angrykitten.pulchi.ui.components.CategoryChip
@@ -109,7 +110,7 @@ fun AddEditTransactionSheet(
 
     LaunchedEffect(editingTransaction) {
         editingTransaction?.let { tx ->
-            amountText = tx.amount.toString().trimEnd('0').trimEnd('.')
+            amountText = tx.money.toMajorDouble().toString().trimEnd('0').trimEnd('.')
             txType = tx.type
             selectedCategoryId = tx.categoryId
             selectedDateMillis = tx.date
@@ -298,7 +299,7 @@ fun AddEditTransactionSheet(
                     scope.launch {
                         val transaction = Transaction(
                             id = editingTransaction?.id ?: 0,
-                            amount = parsedAmount,
+                            amountMinor = Money.fromMajor(parsedAmount).minorUnits,
                             type = txType,
                             categoryId = selectedCategoryId!!,
                             note = note,

@@ -90,7 +90,7 @@ fun TransactionCard(
         }
         Spacer(modifier = Modifier.width(8.dp))
         Text(
-            text = "$amountPrefix${formatCurrency(transaction.amount, currencySymbol)}",
+            text = "$amountPrefix${formatCurrency(transaction.money.toMajorDouble(), currencySymbol)}",
             style = MaterialTheme.typography.titleMedium,
             color = amountColor
         )

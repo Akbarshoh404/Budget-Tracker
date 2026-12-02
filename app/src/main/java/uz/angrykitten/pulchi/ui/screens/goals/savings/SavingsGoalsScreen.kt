@@ -198,8 +198,8 @@ private fun SavingsGoalCard(
     onDeposit: () -> Unit,
     onEdit: () -> Unit
 ) {
-    val progress = if (goal.targetAmount > 0) {
-        (goal.savedAmount / goal.targetAmount).toFloat().coerceIn(0f, 1f)
+    val progress = if (goal.targetAmountMinor > 0) {
+        (goal.savedAmountMinor.toDouble() / goal.targetAmountMinor.toDouble()).toFloat().coerceIn(0f, 1f)
     } else 0f
 
     val goalColor = runCatching {
@@ -245,7 +245,7 @@ private fun SavingsGoalCard(
             )
 
             Text(
-                "Saved: ${formatCurrency(goal.savedAmount, currencySymbol)} / ${formatCurrency(goal.targetAmount, currencySymbol)}",
+                "Saved: ${formatCurrency(goal.savedMoney.toMajorDouble(), currencySymbol)} / ${formatCurrency(goal.targetMoney.toMajorDouble(), currencySymbol)}",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

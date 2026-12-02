@@ -89,11 +89,11 @@ class TransactionsViewModel @Inject constructor(
             val sorted = when (params.sortOrder) {
                 SortOrder.NEWEST -> filtered.sortedByDescending { it.date }
                 SortOrder.OLDEST -> filtered.sortedBy { it.date }
-                SortOrder.HIGHEST -> filtered.sortedByDescending { it.amount }
-                SortOrder.LOWEST -> filtered.sortedBy { it.amount }
+                SortOrder.HIGHEST -> filtered.sortedByDescending { it.amountMinor }
+                SortOrder.LOWEST -> filtered.sortedBy { it.amountMinor }
             }
-            val income = txList.filter { it.type == TransactionType.INCOME }.sumOf { it.amount }
-            val expenses = txList.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amount }
+            val income = txList.filter { it.type == TransactionType.INCOME }.sumOf { it.amountMinor } / 100.0
+            val expenses = txList.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amountMinor } / 100.0
             TransactionsUiState(
                 currencySymbol = params.currency,
                 selectedYear = params.year,

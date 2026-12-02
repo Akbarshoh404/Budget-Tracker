@@ -20,6 +20,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import uz.angrykitten.pulchi.domain.model.Money
 import uz.angrykitten.pulchi.domain.model.SavingsGoal
 import uz.angrykitten.pulchi.ui.theme.PulchiPurple
 import uz.angrykitten.pulchi.ui.theme.expense
@@ -45,7 +46,7 @@ fun AddEditSavingsGoalSheet(
 
     var name by remember { mutableStateOf(goal?.name ?: "") }
     var icon by remember { mutableStateOf(goal?.icon ?: "\uD83C\uDFAF") }
-    var targetText by remember { mutableStateOf(goal?.targetAmount?.let { if (it == 0.0) "" else it.toString() } ?: "") }
+    var targetText by remember { mutableStateOf(goal?.targetMoney?.toMajorDouble()?.let { if (it == 0.0) "" else it.toString() } ?: "") }
     var colorHex by remember { mutableStateOf(goal?.colorHex ?: "#00E5A0") }
     var hasDeadline by remember { mutableStateOf(goal?.deadline != null) }
     var deadlineMs by remember { mutableStateOf(goal?.deadline ?: System.currentTimeMillis()) }
@@ -164,11 +165,11 @@ fun AddEditSavingsGoalSheet(
                     val amount = targetText.toDoubleOrNull() ?: 0.0
                     val newGoal = (goal ?: SavingsGoal(
                         name = "",
-                        targetAmount = 0.0
+                        targetAmountMinor = 0L
                     )).copy(
                         name = name.trim(),
                         icon = icon.ifEmpty { "\uD83C\uDFAF" },
-                        targetAmount = amount,
+                        targetAmountMinor = Money.fromMajor(amount).minorUnits,
                         colorHex = colorHex,
                         deadline = if (hasDeadline) deadlineMs else null
                     )

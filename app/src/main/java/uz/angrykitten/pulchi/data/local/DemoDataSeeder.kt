@@ -2,6 +2,7 @@ package uz.angrykitten.pulchi.data.local
 
 import kotlinx.coroutines.flow.first
 import uz.angrykitten.pulchi.data.repository.BudgetRepository
+import uz.angrykitten.pulchi.domain.model.Money
 import uz.angrykitten.pulchi.domain.model.Transaction
 import uz.angrykitten.pulchi.domain.model.TransactionType
 import javax.inject.Inject
@@ -29,7 +30,7 @@ class DemoDataSeeder @Inject constructor(private val repository: BudgetRepositor
         val salaryCat = incomeCats.first()
         repository.insertTransaction(
             Transaction(
-                amount = 3500.0,
+                amountMinor = Money.fromMajor(3500.0).minorUnits,
                 type = TransactionType.INCOME,
                 categoryId = salaryCat.id,
                 note = "Monthly salary",
@@ -60,7 +61,7 @@ class DemoDataSeeder @Inject constructor(private val repository: BudgetRepositor
                 val amount = range.start + random.nextDouble() * (range.endInclusive - range.start)
                 repository.insertTransaction(
                     Transaction(
-                        amount = String.format("%.2f", amount).toDouble(),
+                        amountMinor = Money.fromMajor(amount).minorUnits,
                         type = TransactionType.EXPENSE,
                         categoryId = cat.id,
                         note = "",

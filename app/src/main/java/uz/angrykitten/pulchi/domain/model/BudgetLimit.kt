@@ -6,5 +6,8 @@ import androidx.room.PrimaryKey
 @Entity(tableName = "budget_limits")
 data class BudgetLimit(
     @PrimaryKey val categoryId: Long,
-    val monthlyLimit: Double
-)
+    val monthlyLimitMinor: Long,
+    val rolloverEnabled: Boolean = false
+) {
+    val money: Money get() = Money(monthlyLimitMinor)
+}

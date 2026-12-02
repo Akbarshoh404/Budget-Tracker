@@ -160,7 +160,7 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel = hiltViewModel()) {
                             BudgetLimitBar(
                                 label = "${breakdown.category.icon} ${breakdown.category.name}",
                                 spent = breakdown.spent,
-                                limit = breakdown.limit.monthlyLimit,
+                                limit = breakdown.limit.money.toMajorDouble(),
                                 currencySymbol = uiState.currencySymbol
                             )
                         } else {

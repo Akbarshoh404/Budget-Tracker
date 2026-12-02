@@ -44,6 +44,6 @@ class DebtTrackerViewModel @Inject constructor(
     }
 
     fun updateDebtRemaining(debtId: Long, newRemaining: Double) = viewModelScope.launch {
-        repository.updateDebtRemaining(debtId, newRemaining)
+        repository.updateDebtRemaining(debtId, uz.angrykitten.pulchi.domain.model.Money.fromMajor(newRemaining).minorUnits)
     }
 }

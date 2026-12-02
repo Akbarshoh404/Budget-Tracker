@@ -44,6 +44,6 @@ class SavingsGoalsViewModel @Inject constructor(
     }
 
     fun addToSaved(goalId: Long, amount: Double) = viewModelScope.launch {
-        repository.addToSaved(goalId, amount)
+        repository.addToSaved(goalId, uz.angrykitten.pulchi.domain.model.Money.fromMajor(amount).minorUnits)
     }
 }

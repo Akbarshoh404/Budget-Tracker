@@ -66,8 +66,8 @@ fun GoalsScreen(
                 onClick = onNavigateSavings,
                 accentColor = MaterialTheme.colorScheme.primary
             ) {
-                val totalSaved = uiState.savingsGoals.sumOf { it.savedAmount }
-                val totalTarget = uiState.savingsGoals.sumOf { it.targetAmount }
+                val totalSaved = uiState.savingsGoals.sumOf { it.savedAmountMinor } / 100.0
+                val totalTarget = uiState.savingsGoals.sumOf { it.targetAmountMinor } / 100.0
                 val progress = if (totalTarget > 0) (totalSaved / totalTarget).toFloat().coerceIn(0f, 1f) else 0f
 
                 Text(
@@ -92,7 +92,7 @@ fun GoalsScreen(
                 onClick = onNavigateDebt,
                 accentColor = MaterialTheme.colorScheme.expense
             ) {
-                val totalRemaining = uiState.debts.sumOf { it.remainingAmount }
+                val totalRemaining = uiState.debts.sumOf { it.remainingAmountMinor } / 100.0
                 Text(
                     text = "${formatCurrency(totalRemaining, uiState.currencySymbol)} remaining",
                     style = MaterialTheme.typography.bodyMedium,

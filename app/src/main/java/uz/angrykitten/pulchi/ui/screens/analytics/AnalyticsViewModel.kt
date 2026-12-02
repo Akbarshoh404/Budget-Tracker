@@ -98,14 +98,14 @@ class AnalyticsViewModel @Inject constructor(
             ) { currentMonthTx, allRecentTx, allTwelveMonthTx, categories, limits ->
                 val expenses = currentMonthTx.filter { it.type == TransactionType.EXPENSE }
                 val income = currentMonthTx.filter { it.type == TransactionType.INCOME }
-                val totalExpenses = expenses.sumOf { it.amount }
-                val totalIncome = income.sumOf { it.amount }
+                val totalExpenses = expenses.sumOf { it.amountMinor } / 100.0
+                val totalIncome = income.sumOf { it.amountMinor } / 100.0
 
                 // Donut segments
                 val expensesByCategory = expenses.groupBy { it.categoryId }
                 val donutSegments = expensesByCategory.mapNotNull { (catId, txList) ->
                     val cat = categories.find { it.id == catId } ?: return@mapNotNull null
-                    val amount = txList.sumOf { it.amount }
+                    val amount = txList.sumOf { it.amountMinor } / 100.0
                     val pct = if (totalExpenses > 0) (amount / totalExpenses * 100).toFloat() else 0f
                     val color = runCatching { Color(android.graphics.Color.parseColor(cat.colorHex)) }
                         .getOrDefault(Color.Gray)
@@ -114,7 +114,7 @@ class AnalyticsViewModel @Inject constructor(
 
                 // Category breakdowns
                 val breakdowns = categories.filter { it.type == TransactionType.EXPENSE }.mapNotNull { cat ->
-                    val spent = expenses.filter { it.categoryId == cat.id }.sumOf { it.amount }
+                    val spent = expenses.filter { it.categoryId == cat.id }.sumOf { it.amountMinor } / 100.0
                     if (spent == 0.0 && limits.none { it.categoryId == cat.id }) return@mapNotNull null
                     val limit = limits.find { it.categoryId == cat.id }
                     val color = runCatching { Color(android.graphics.Color.parseColor(cat.colorHex)) }
@@ -175,7 +175,7 @@ class AnalyticsViewModel @Inject constructor(
             val (start, end) = getMonthRange(y, m, startDay)
             val amount = transactions
                 .filter { it.date >= start && it.date < end && it.type == TransactionType.EXPENSE }
-                .sumOf { it.amount }
+                .sumOf { it.amountMinor } / 100.0
             BarData(
                 label = shortMonthName(m),
                 amount = amount,
@@ -198,8 +198,8 @@ class AnalyticsViewModel @Inject constructor(
             val m = cal.get(Calendar.MONTH) + 1
             val (start, end) = getMonthRange(y, m, startDay)
             val monthTxs = transactions.filter { it.date >= start && it.date < end }
-            val incomeTotal = monthTxs.filter { it.type == TransactionType.INCOME }.sumOf { it.amount }
-            val expenseTotal = monthTxs.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amount }
+            val incomeTotal = monthTxs.filter { it.type == TransactionType.INCOME }.sumOf { it.amountMinor } / 100.0
+            val expenseTotal = monthTxs.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amountMinor } / 100.0
             DualLinePoint(
                 label = shortMonthName(m),
                 income = incomeTotal,
@@ -213,7 +213,7 @@ class AnalyticsViewModel @Inject constructor(
         expenses.forEach { tx ->
             val cal = Calendar.getInstance().apply { timeInMillis = tx.date }
             val day = cal.get(Calendar.DAY_OF_MONTH)
-            result[day] = (result[day] ?: 0.0) + tx.amount
+            result[day] = (result[day] ?: 0.0) + tx.money.toMajorDouble()
         }
         return result
     }

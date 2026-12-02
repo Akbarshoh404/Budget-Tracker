@@ -67,6 +67,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import uz.angrykitten.pulchi.domain.model.Category
+import uz.angrykitten.pulchi.domain.model.Money
 import uz.angrykitten.pulchi.domain.model.RecurringFrequency
 import uz.angrykitten.pulchi.domain.model.RecurringTransaction
 import uz.angrykitten.pulchi.domain.model.TransactionType
@@ -278,7 +279,7 @@ private fun RecurringItemCard(
             ) {
                 Text(
                     text = "${if (item.type == TransactionType.INCOME) "+" else "−"}$currencySymbol${
-                        String.format("%.2f", item.amount)
+                        String.format("%.2f", item.money.toMajorDouble())
                     }",
                     style = MaterialTheme.typography.titleMedium,
                     color = amountColor,
@@ -356,7 +357,7 @@ private fun AddEditRecurringSheet(
     val dims = PulchiThemeDefaults.dimens
 
     var txType by remember { mutableStateOf(item?.type ?: TransactionType.EXPENSE) }
-    var amountText by remember { mutableStateOf(item?.amount?.let {
+    var amountText by remember { mutableStateOf(item?.money?.toMajorDouble()?.let {
         it.toString().trimEnd('0').trimEnd('.')
     } ?: "") }
     var selectedCategoryId by remember { mutableStateOf(item?.categoryId) }
@@ -520,7 +521,7 @@ private fun AddEditRecurringSheet(
                         RecurringTransaction(
                             id = item?.id ?: 0,
                             categoryId = selectedCategoryId!!,
-                            amount = parsedAmount,
+                            amountMinor = Money.fromMajor(parsedAmount).minorUnits,
                             type = txType,
                             frequency = frequency,
                             startDate = startDateMillis,

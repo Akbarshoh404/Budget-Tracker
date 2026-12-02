@@ -16,9 +16,11 @@ import kotlinx.coroutines.launch
 import uz.angrykitten.pulchi.data.local.AppDatabase
 import uz.angrykitten.pulchi.data.local.BudgetLimitDao
 import uz.angrykitten.pulchi.data.local.CategoryDao
+import uz.angrykitten.pulchi.data.local.CategoryGroupDao
 import uz.angrykitten.pulchi.data.local.DebtDao
 import uz.angrykitten.pulchi.data.local.DefaultData
 import uz.angrykitten.pulchi.data.local.RecurringTransactionDao
+import uz.angrykitten.pulchi.data.local.SavedSearchDao
 import uz.angrykitten.pulchi.data.local.SavingsGoalDao
 import uz.angrykitten.pulchi.data.local.TagDao
 import uz.angrykitten.pulchi.data.local.TransactionDao
@@ -48,12 +50,13 @@ object AppModule {
     ): AppDatabase {
         var db: AppDatabase? = null
         db = Room.databaseBuilder(context, AppDatabase::class.java, AppDatabase.DATABASE_NAME)
-            .addMigrations(AppDatabase.MIGRATION_1_2)
+            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3)
             .addCallback(object : RoomDatabase.Callback() {
                 override fun onCreate(database: SupportSQLiteDatabase) {
                     super.onCreate(database)
                     scope.launch {
                         db?.categoryDao()?.insertAll(DefaultData.categories)
+                        db?.walletDao()?.insert(DefaultData.defaultWallet)
                     }
                 }
             })
@@ -66,6 +69,9 @@ object AppModule {
 
     @Provides
     fun provideCategoryDao(db: AppDatabase): CategoryDao = db.categoryDao()
+
+    @Provides
+    fun provideCategoryGroupDao(db: AppDatabase): CategoryGroupDao = db.categoryGroupDao()
 
     @Provides
     fun provideBudgetLimitDao(db: AppDatabase): BudgetLimitDao = db.budgetLimitDao()
@@ -87,4 +93,7 @@ object AppModule {
 
     @Provides
     fun provideTagDao(db: AppDatabase): TagDao = db.tagDao()
+
+    @Provides
+    fun provideSavedSearchDao(db: AppDatabase): SavedSearchDao = db.savedSearchDao()
 }

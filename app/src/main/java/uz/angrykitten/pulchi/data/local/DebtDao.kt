@@ -12,8 +12,8 @@ interface DebtDao {
     @Query("SELECT * FROM debts WHERE id = :id")
     suspend fun getById(id: Long): Debt?
 
-    @Query("UPDATE debts SET remainingAmount = :remaining WHERE id = :id")
-    suspend fun updateRemaining(id: Long, remaining: Double)
+    @Query("UPDATE debts SET remainingAmountMinor = :remainingMinor WHERE id = :id")
+    suspend fun updateRemaining(id: Long, remainingMinor: Long)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(debt: Debt): Long

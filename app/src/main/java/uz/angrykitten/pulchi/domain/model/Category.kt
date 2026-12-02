@@ -10,5 +10,7 @@ data class Category(
     val icon: String,
     val colorHex: String,
     val type: TransactionType,
-    val isDefault: Boolean = false
+    val isDefault: Boolean = false,
+    val groupId: Long? = null,
+    val iconKey: String? = null
 )

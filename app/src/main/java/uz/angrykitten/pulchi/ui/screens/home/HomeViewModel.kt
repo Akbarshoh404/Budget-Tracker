@@ -73,9 +73,9 @@ class HomeViewModel @Inject constructor(
                 } else {
                     recent
                 }
-                val income = filteredMonthTx.filter { it.type == TransactionType.INCOME }.sumOf { it.amount }
-                val expenses = filteredMonthTx.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amount }
-                val totalLimit = limits.sumOf { it.monthlyLimit }
+                val income = filteredMonthTx.filter { it.type == TransactionType.INCOME }.sumOf { it.amountMinor } / 100.0
+                val expenses = filteredMonthTx.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amountMinor } / 100.0
+                val totalLimit = limits.sumOf { it.monthlyLimitMinor } / 100.0
                 HomeUiState(
                     currencySymbol = currency,
                     monthlyIncome = income,

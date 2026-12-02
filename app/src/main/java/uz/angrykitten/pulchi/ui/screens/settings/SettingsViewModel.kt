@@ -19,6 +19,7 @@ import uz.angrykitten.pulchi.data.local.DemoDataSeeder
 import uz.angrykitten.pulchi.data.repository.BudgetRepository
 import uz.angrykitten.pulchi.domain.model.BudgetLimit
 import uz.angrykitten.pulchi.domain.model.Category
+import uz.angrykitten.pulchi.domain.model.Money
 import uz.angrykitten.pulchi.domain.model.Transaction
 import uz.angrykitten.pulchi.domain.model.TransactionType
 import uz.angrykitten.pulchi.ui.util.formatShortDate
@@ -76,7 +77,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun setLimit(categoryId: Long, amount: Double) = viewModelScope.launch {
-        repository.setLimit(BudgetLimit(categoryId, amount))
+        repository.setLimit(BudgetLimit(categoryId, Money.fromMajor(amount).minorUnits))
     }
 
     fun removeLimit(categoryId: Long) = viewModelScope.launch {
@@ -106,7 +107,7 @@ class SettingsViewModel @Inject constructor(
             transactions.forEach { tx ->
                 val cat = categories.find { it.id == tx.categoryId }?.name ?: "Unknown"
                 val date = formatShortDate(tx.date)
-                appendLine("\"$date\",${tx.type},\"$cat\",${tx.amount},\"${tx.note}\"")
+                appendLine("\"$date\",${tx.type},\"$cat\",${tx.money.toMajorDouble()},\"${tx.note}\"")
             }
         }
 

@@ -23,7 +23,7 @@ class RecurringTransactionWorker @AssistedInject constructor(
         val dueItems = repository.getDueRecurring(nowMs)
         dueItems.forEach { r ->
             val tx = Transaction(
-                amount = r.amount,
+                amountMinor = r.amountMinor,
                 type = r.type,
                 categoryId = r.categoryId,
                 note = r.note,

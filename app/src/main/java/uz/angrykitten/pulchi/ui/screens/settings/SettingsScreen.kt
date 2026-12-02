@@ -207,7 +207,7 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
                             .fillMaxWidth()
                             .clickable {
                                 editingLimit = cat
-                                limitInputText = limit?.monthlyLimit?.toString() ?: ""
+                                limitInputText = limit?.money?.toMajorDouble()?.toString() ?: ""
                             }
                             .padding(vertical = 10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -215,7 +215,7 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
                     ) {
                         Text("${cat.icon} ${cat.name}", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
                         Text(
-                            text = if (limit != null) "${uiState.currencySymbol}${String.format("%.0f", limit.monthlyLimit)}/mo" else "Set limit",
+                            text = if (limit != null) "${uiState.currencySymbol}${String.format("%.0f", limit.money.toMajorDouble())}/mo" else "Set limit",
                             style = MaterialTheme.typography.bodyMedium,
                             color = if (limit != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                         )
