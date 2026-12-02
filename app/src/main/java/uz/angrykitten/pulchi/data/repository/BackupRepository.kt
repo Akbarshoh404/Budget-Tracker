@@ -1,0 +1,28 @@
+package uz.angrykitten.pulchi.data.repository
+
+import uz.angrykitten.pulchi.data.local.AppDatabase
+import uz.angrykitten.pulchi.data.local.BudgetLimitDao
+import uz.angrykitten.pulchi.data.local.CategoryDao
+import uz.angrykitten.pulchi.data.local.DebtDao
+import uz.angrykitten.pulchi.data.local.RecurringTransactionDao
+import uz.angrykitten.pulchi.data.local.SavingsGoalDao
+import uz.angrykitten.pulchi.data.local.TagDao
+import uz.angrykitten.pulchi.data.local.TransactionDao
+import uz.angrykitten.pulchi.data.local.TransactionTemplateDao
+import uz.angrykitten.pulchi.data.local.WalletDao
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class BackupRepository @Inject constructor(
+    val database: AppDatabase,
+    val transactionDao: TransactionDao,
+    val categoryDao: CategoryDao,
+    val budgetLimitDao: BudgetLimitDao,
+    val walletDao: WalletDao,
+    val recurringDao: RecurringTransactionDao,
+    val savingsGoalDao: SavingsGoalDao,
+    val debtDao: DebtDao,
+    val templateDao: TransactionTemplateDao,
+    val tagDao: TagDao
+)

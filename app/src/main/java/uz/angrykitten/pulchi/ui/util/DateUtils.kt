@@ -70,6 +70,17 @@ fun daysInMonth(year: Int, month: Int): Int {
     return cal.getActualMaximum(Calendar.DAY_OF_MONTH)
 }
 
+fun daysRemainingInCycle(
+    year: Int,
+    month: Int,
+    monthStartDay: Int,
+    nowMillis: Long = System.currentTimeMillis()
+): Int {
+    val (_, end) = getMonthRange(year, month, monthStartDay)
+    val diffDays = ((end - nowMillis) / (1000L * 60 * 60 * 24)).toInt()
+    return diffDays.coerceAtLeast(1)
+}
+
 fun currentYearMonth(): Pair<Int, Int> {
     val cal = Calendar.getInstance()
     return Pair(cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1)

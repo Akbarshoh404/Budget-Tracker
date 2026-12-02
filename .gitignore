@@ -20,3 +20,6 @@ app/release/
 keystore.properties
 *.jks
 *.keystore
+
+.kotlin/
+.superpowers/
