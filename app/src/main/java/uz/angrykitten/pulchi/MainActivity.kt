@@ -25,6 +25,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             val themeMode = userPreferences.themeMode.collectAsStateWithLifecycle(initialValue = "dark").value
+            val hasCompletedOnboarding = userPreferences.hasCompletedOnboarding.collectAsStateWithLifecycle(initialValue = null).value
             val systemDark = isSystemInDarkTheme()
             val isDark = when (themeMode) {
                 "light" -> false
@@ -51,8 +52,10 @@ class MainActivity : ComponentActivity() {
                 )
             }
 
-            PulchiTheme(darkTheme = isDark) {
-                PulchiApp()
+            if (hasCompletedOnboarding != null) {
+                PulchiTheme(darkTheme = isDark) {
+                    PulchiApp(showOnboarding = !hasCompletedOnboarding)
+                }
             }
         }
     }

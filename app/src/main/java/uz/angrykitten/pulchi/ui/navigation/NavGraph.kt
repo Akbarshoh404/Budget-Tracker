@@ -7,7 +7,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,6 +54,7 @@ import uz.angrykitten.pulchi.ui.screens.goals.GoalsScreen
 import uz.angrykitten.pulchi.ui.screens.goals.debt.DebtTrackerScreen
 import uz.angrykitten.pulchi.ui.screens.goals.savings.SavingsGoalsScreen
 import uz.angrykitten.pulchi.ui.screens.home.HomeScreen
+import uz.angrykitten.pulchi.ui.screens.onboarding.OnboardingScreen
 import uz.angrykitten.pulchi.ui.screens.recurring.RecurringTransactionsScreen
 import uz.angrykitten.pulchi.ui.screens.search.SearchScreen
 import uz.angrykitten.pulchi.ui.screens.settings.SettingsScreen
@@ -65,9 +65,11 @@ import uz.angrykitten.pulchi.ui.theme.DarkNav
 import uz.angrykitten.pulchi.ui.theme.LightBorder
 import uz.angrykitten.pulchi.ui.theme.PulchiPurple
 import uz.angrykitten.pulchi.ui.theme.PulchiPurpleDark
+import uz.angrykitten.pulchi.ui.theme.PulchiThemeDefaults
 import uz.angrykitten.pulchi.ui.theme.TextSecondary
 
 sealed class Screen(val route: String, val label: String) {
+    object Onboarding : Screen("onboarding", "")
     object Home : Screen("home", "Home")
     object Analytics : Screen("analytics", "Stats")
     object Goals : Screen("goals", "Goals")
@@ -87,7 +89,7 @@ private val bottomNavRoutes = setOf(
 )
 
 @Composable
-fun PulchiApp() {
+fun PulchiApp(showOnboarding: Boolean = false) {
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -111,9 +113,18 @@ fun PulchiApp() {
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = Screen.Home.route,
+            startDestination = if (showOnboarding) Screen.Onboarding.route else Screen.Home.route,
             modifier = Modifier.padding(innerPadding)
         ) {
+            composable(Screen.Onboarding.route) {
+                OnboardingScreen(
+                    onComplete = {
+                        navController.navigate(Screen.Home.route) {
+                            popUpTo(Screen.Onboarding.route) { inclusive = true }
+                        }
+                    }
+                )
+            }
             composable(Screen.Home.route) {
                 HomeScreen(
                     onSeeAll = { navController.navigate(Screen.Transactions.route) }
@@ -163,7 +174,7 @@ private fun PulchiIslandNav(
 ) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
-    val isDarkTheme = isSystemInDarkTheme()
+    val isDarkTheme = PulchiThemeDefaults.isDark
 
     val navBackground = if (isDarkTheme) DarkNav else Color.White
     val activeColor = PulchiPurple

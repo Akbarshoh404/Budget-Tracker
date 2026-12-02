@@ -36,9 +36,11 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -75,7 +77,43 @@ val LightTextPrimary = Color(0xFF1A1A2E)
 val LightTextSecondary = Color(0xFF6E6B82)
 val LightTextHint = Color(0xFFAEAEB2)
 
-val DmSans = FontFamily.Default
+@OptIn(ExperimentalTextApi::class)
+val DmSans = FontFamily(
+    Font(
+        resId = R.font.dm_sans_variable,
+        weight = FontWeight.Normal,
+        variationSettings = FontVariation.Settings(FontVariation.weight(400))
+    ),
+    Font(
+        resId = R.font.dm_sans_variable,
+        weight = FontWeight.Medium,
+        variationSettings = FontVariation.Settings(FontVariation.weight(500))
+    ),
+    Font(
+        resId = R.font.dm_sans_variable,
+        weight = FontWeight.SemiBold,
+        variationSettings = FontVariation.Settings(FontVariation.weight(600))
+    )
+)
+
+@OptIn(ExperimentalTextApi::class)
+val InterNumeric = FontFamily(
+    Font(
+        resId = R.font.inter_variable,
+        weight = FontWeight.Normal,
+        variationSettings = FontVariation.Settings(FontVariation.weight(400))
+    ),
+    Font(
+        resId = R.font.inter_variable,
+        weight = FontWeight.Medium,
+        variationSettings = FontVariation.Settings(FontVariation.weight(500))
+    ),
+    Font(
+        resId = R.font.inter_variable,
+        weight = FontWeight.SemiBold,
+        variationSettings = FontVariation.Settings(FontVariation.weight(600))
+    )
+)
 
 val PulchiTypography = Typography(
     displayLarge = TextStyle(
@@ -222,6 +260,7 @@ private val LocalPulchiExtendedColors = staticCompositionLocalOf {
     )
 }
 private val LocalPulchiMotion = staticCompositionLocalOf { PulchiMotion() }
+private val LocalPulchiDarkTheme = staticCompositionLocalOf { true }
 
 private val DarkColorScheme = darkColorScheme(
     primary = PulchiPurple,
@@ -292,6 +331,11 @@ object PulchiThemeDefaults {
         @Composable
         @ReadOnlyComposable
         get() = LocalPulchiMotion.current
+
+    val isDark: Boolean
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalPulchiDarkTheme.current
 }
 
 val ColorScheme.income: Color
@@ -405,7 +449,8 @@ fun PulchiTheme(
         LocalPulchiDimens provides PulchiDimens(),
         LocalPulchiExtendedShapes provides PulchiExtendedShapes(),
         LocalPulchiExtendedColors provides extendedColors,
-        LocalPulchiMotion provides PulchiMotion()
+        LocalPulchiMotion provides PulchiMotion(),
+        LocalPulchiDarkTheme provides darkTheme
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
