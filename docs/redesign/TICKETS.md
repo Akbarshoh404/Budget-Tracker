@@ -12,7 +12,7 @@
 - [x] **PUL-03** — Add `@JvmInline value class Money(val minorUnits: Long)`, locale-aware `MoneyFormatter`, Room **v3** schema (`exportSchema = true`, `Long` minor units, `TRANSFER`, `payee`, `rolloverEnabled`, wallet fields, `celebratedMask`, debt `direction`, `CategoryGroup`, `SavedSearch`, default `"Cash"` wallet), and `MigrationTestHelper` tests (`v1→v2→v3`, `v2→v3`).
 - [x] **PUL-04** — Split `BudgetRepository` into 6 focused repositories + implement & unit-test pure domain use cases (`SafeToSpend`, `Forecast`, `DebtPayoff`, `BudgetHealth`, `Subscriptions`, `Insights`, `NetWorth`, `DateUtils` Feb-28 clamping).
 - [x] **PUL-05** — Configure `keystore.properties` release signing, enable R8 (`isMinifyEnabled = true`, `isShrinkResources = true`), add ProGuard rules, set `versionCode = 2` / `versionName = "2.0"`, and add build-failing zero-`INTERNET` permission test.
-- [~] **PUL-06** — Add `:baselineprofile` and `:benchmark` Macrobenchmark modules for cold start & list scroll metrics.
+- [x] **PUL-06** — Add `:baselineprofile` and `:benchmark` Macrobenchmark modules for cold start & list scroll metrics.
 
 ## Phase 1 — Design System, Motion & Components
 
