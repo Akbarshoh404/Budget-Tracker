@@ -1,8 +1,13 @@
 package uz.angrykitten.pulchi.ui.screens.settings
 
 import android.Manifest
+import android.app.LocaleManager
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.LocaleList
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.ui.res.stringResource
+import uz.angrykitten.pulchi.R
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -100,6 +105,7 @@ fun SettingsScreen(
     val scope = rememberCoroutineScope()
 
     var showAppearanceSheet by remember { mutableStateOf(false) }
+    var showLanguageSheet by remember { mutableStateOf(false) }
     var showCurrencySheet by remember { mutableStateOf(false) }
     var showCycleDayDialog by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
@@ -128,9 +134,9 @@ fun SettingsScreen(
         ) {
             item {
                 Column {
-                    Text("Profile & Settings", style = MaterialTheme.typography.headlineMedium, color = colors.contentPrimary)
+                    Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineMedium, color = colors.contentPrimary)
                     Text(
-                        "100% offline • No account required",
+                        stringResource(R.string.offline_badge),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.contentSecondary
                     )
@@ -142,10 +148,25 @@ fun SettingsScreen(
                 Spacer(Modifier.height(6.dp))
                 PulchiSurfaceCard(containerColor = colors.surface1) {
                     PulchiSettingsRow(
-                        title = "Appearance",
+                        title = stringResource(R.string.settings_appearance),
                         subtitle = "${uiState.themeMode.replaceFirstChar { it.uppercase() }} • ${uiState.accentPreset.displayName}",
                         icon = Icons.Rounded.Palette,
                         onClick = { showAppearanceSheet = true }
+                    )
+                    val currentTag = remember(context) {
+                        context.getSystemService(LocaleManager::class.java)?.applicationLocales?.toLanguageTags().orEmpty()
+                    }
+                    val langLabel = when {
+                        currentTag.startsWith("ru") -> stringResource(R.string.language_ru)
+                        currentTag.startsWith("uz") -> stringResource(R.string.language_uz)
+                        currentTag.startsWith("en") -> stringResource(R.string.language_en)
+                        else -> stringResource(R.string.language_system)
+                    }
+                    PulchiSettingsRow(
+                        title = stringResource(R.string.settings_language),
+                        subtitle = langLabel,
+                        icon = Icons.Rounded.Language,
+                        onClick = { showLanguageSheet = true }
                     )
                     PulchiSettingsRow(
                         title = "Privacy mode",
@@ -407,6 +428,51 @@ fun SettingsScreen(
                     Switch(checked = uiState.hapticsEnabled, onCheckedChange = viewModel::setHapticsEnabled)
                 }
 
+                Spacer(Modifier.height(16.dp))
+            }
+        }
+    }
+
+    if (showLanguageSheet) {
+        val localeManager = remember(context) { context.getSystemService(LocaleManager::class.java) }
+        val activeTag = remember(showLanguageSheet) {
+            localeManager?.applicationLocales?.toLanguageTags().orEmpty()
+        }
+        val languageChoices = listOf(
+            "" to stringResource(R.string.language_system),
+            "en" to stringResource(R.string.language_en),
+            "ru" to stringResource(R.string.language_ru),
+            "uz" to stringResource(R.string.language_uz)
+        )
+        PulchiBottomSheet(onDismissRequest = { showLanguageSheet = false }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(stringResource(R.string.settings_language), style = MaterialTheme.typography.headlineSmall, color = colors.contentPrimary)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    languageChoices.forEach { (tag, label) ->
+                        val selected = (tag.isEmpty() && activeTag.isEmpty()) ||
+                            (tag.isNotEmpty() && activeTag.startsWith(tag))
+                        PulchiChip(
+                            label = label,
+                            selected = selected,
+                            onClick = {
+                                localeManager?.applicationLocales = if (tag.isEmpty()) {
+                                    LocaleList.getEmptyLocaleList()
+                                } else {
+                                    LocaleList.forLanguageTags(tag)
+                                }
+                                showLanguageSheet = false
+                            }
+                        )
+                    }
+                }
                 Spacer(Modifier.height(16.dp))
             }
         }

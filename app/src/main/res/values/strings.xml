@@ -4,4 +4,56 @@
     <string name="shortcut_add_income">Add income</string>
     <string name="widget_description">Today\'s spend, safe-to-spend, and quick add</string>
     <string name="qs_tile_label">Pulchi +</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_stats">Stats</string>
+    <string name="nav_goals">Goals</string>
+    <string name="nav_profile">Profile</string>
+
+    <!-- Common -->
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_add">Add</string>
+    <string name="action_back">Back</string>
+    <string name="offline_badge">100% offline • No account required</string>
+
+    <!-- Home & Budgets -->
+    <string name="safe_to_spend_today">Safe to spend today</string>
+    <string name="total_balance">Total balance</string>
+    <string name="recent_transactions">Recent transactions</string>
+    <string name="see_all">See all</string>
+    <string name="budgets_title">Monthly Budgets</string>
+    <string name="wallets_title">Wallets</string>
+
+    <!-- Settings & Profile -->
+    <string name="settings_title">Profile &amp; Settings</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_language">Language</string>
+    <string name="language_system">System default</string>
+    <string name="language_en">English</string>
+    <string name="language_ru">Русский</string>
+    <string name="language_uz">O\'zbekcha</string>
+    <string name="settings_privacy_mode">Privacy mode</string>
+    <string name="settings_shake_privacy">Shake to hide balances</string>
+    <string name="settings_currency">Primary currency</string>
+    <string name="settings_security">App lock &amp; security</string>
+    <string name="settings_backup">Backup &amp; restore</string>
+    <string name="settings_csv_import">Import CSV</string>
+    <string name="settings_privacy_promise">Privacy promise</string>
+
+    <!-- Plurals -->
+    <plurals name="transactions_count">
+        <item quantity="one">%d transaction</item>
+        <item quantity="other">%d transactions</item>
+    </plurals>
+    <plurals name="goals_count">
+        <item quantity="one">%d goal</item>
+        <item quantity="other">%d goals</item>
+    </plurals>
+    <plurals name="days_left">
+        <item quantity="one">%d day left</item>
+        <item quantity="other">%d days left</item>
+    </plurals>
 </resources>

@@ -1,0 +1,65 @@
+<resources>
+    <string name="app_name">Pulchi</string>
+    <string name="shortcut_add_expense">Добавить расход</string>
+    <string name="shortcut_add_income">Добавить доход</string>
+    <string name="widget_description">Расходы за день, дневной лимит и быстрый ввод</string>
+    <string name="qs_tile_label">Pulchi +</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Главная</string>
+    <string name="nav_stats">Аналитика</string>
+    <string name="nav_goals">Цели</string>
+    <string name="nav_profile">Профиль</string>
+
+    <!-- Common -->
+    <string name="action_save">Сохранить</string>
+    <string name="action_cancel">Отмена</string>
+    <string name="action_delete">Удалить</string>
+    <string name="action_add">Добавить</string>
+    <string name="action_back">Назад</string>
+    <string name="offline_badge">100% офлайн • Без аккаунта</string>
+
+    <!-- Home & Budgets -->
+    <string name="safe_to_spend_today">Можно потратить сегодня</string>
+    <string name="total_balance">Общий баланс</string>
+    <string name="recent_transactions">Недавние операции</string>
+    <string name="see_all">Все</string>
+    <string name="budgets_title">Месячные бюджеты</string>
+    <string name="wallets_title">Кошельки</string>
+
+    <!-- Settings & Profile -->
+    <string name="settings_title">Профиль и настройки</string>
+    <string name="settings_appearance">Внешний вид</string>
+    <string name="settings_language">Язык</string>
+    <string name="language_system">Системный</string>
+    <string name="language_en">English</string>
+    <string name="language_ru">Русский</string>
+    <string name="language_uz">O\'zbekcha</string>
+    <string name="settings_privacy_mode">Режим приватности</string>
+    <string name="settings_shake_privacy">Скрывать при встряхивании</string>
+    <string name="settings_currency">Основная валюта</string>
+    <string name="settings_security">Блокировка и защита</string>
+    <string name="settings_backup">Резервная копия</string>
+    <string name="settings_csv_import">Импорт CSV</string>
+    <string name="settings_privacy_promise">Обещание приватности</string>
+
+    <!-- Plurals -->
+    <plurals name="transactions_count">
+        <item quantity="one">%d операция</item>
+        <item quantity="few">%d операции</item>
+        <item quantity="many">%d операций</item>
+        <item quantity="other">%d операций</item>
+    </plurals>
+    <plurals name="goals_count">
+        <item quantity="one">%d цель</item>
+        <item quantity="few">%d цели</item>
+        <item quantity="many">%d целей</item>
+        <item quantity="other">%d целей</item>
+    </plurals>
+    <plurals name="days_left">
+        <item quantity="one">Остался %d день</item>
+        <item quantity="few">Осталось %d дня</item>
+        <item quantity="many">Осталось %d дней</item>
+        <item quantity="other">Осталось %d дней</item>
+    </plurals>
+</resources>

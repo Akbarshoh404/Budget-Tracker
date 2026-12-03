@@ -42,7 +42,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import uz.angrykitten.pulchi.R
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
@@ -296,7 +298,7 @@ private fun PulchiIslandNav(
             verticalAlignment = Alignment.CenterVertically
         ) {
             NavIslandItem(
-                label = "Home",
+                label = stringResource(R.string.nav_home),
                 icon = NavIcon.Home,
                 isActive = currentRoute == Screen.Home.route,
                 onClick = {
@@ -312,7 +314,7 @@ private fun PulchiIslandNav(
             )
 
             NavIslandItem(
-                label = "Stats",
+                label = stringResource(R.string.nav_stats),
                 icon = NavIcon.Stats,
                 isActive = currentRoute == Screen.Analytics.route,
                 onClick = {
@@ -333,7 +335,7 @@ private fun PulchiIslandNav(
             )
 
             NavIslandItem(
-                label = "Goals",
+                label = stringResource(R.string.nav_goals),
                 icon = NavIcon.Goals,
                 isActive = currentRoute in setOf(
                     Screen.Goals.route,
@@ -354,7 +356,7 @@ private fun PulchiIslandNav(
             )
 
             NavIslandItem(
-                label = "Profile",
+                label = stringResource(R.string.nav_profile),
                 icon = NavIcon.Profile,
                 isActive = currentRoute == Screen.Settings.route,
                 onClick = {
