@@ -1,7 +1,6 @@
 package uz.angrykitten.pulchi.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,98 +15,74 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import uz.angrykitten.pulchi.ui.theme.income
+import uz.angrykitten.pulchi.ui.motion.LocalPulchiReducedMotion
+import uz.angrykitten.pulchi.ui.motion.PulchiMotionSpecs
+import uz.angrykitten.pulchi.ui.theme.PulchiTheme
 
 @Composable
 fun SavingsRateGauge(
     rate: Float,
     modifier: Modifier = Modifier
 ) {
+    val colors = PulchiTheme.colors
+    val reducedMotion = LocalPulchiReducedMotion.current
     val animatedRate by animateFloatAsState(
         targetValue = rate.coerceIn(0f, 1f),
-        animationSpec = spring(),
+        animationSpec = if (reducedMotion) PulchiMotionSpecs.enterTween(0) else PulchiMotionSpecs.gentle(),
         label = "savings_rate_gauge"
     )
-
-    val backgroundColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
-    val incomeColor = MaterialTheme.colorScheme.income
-    val density = LocalDensity.current
+    val percent = (animatedRate * 100).toInt()
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = modifier
+        modifier = modifier.semantics { contentDescription = "Savings rate $percent percent" }
     ) {
-        Box(
-            contentAlignment = Alignment.Center
-        ) {
-            Canvas(
-                modifier = Modifier.size(width = 200.dp, height = 120.dp)
-            ) {
-                val strokeWidth = 16.dp.toPx()
+        Box(contentAlignment = Alignment.Center) {
+            Canvas(modifier = Modifier.size(width = 200.dp, height = 116.dp)) {
+                val strokeWidth = 14.dp.toPx()
                 val arcPadding = strokeWidth / 2f
-                val arcLeft = arcPadding
-                val arcTop = arcPadding
-                val arcWidth = size.width - strokeWidth
-                val arcHeight = (size.height - strokeWidth) * 2f
+                val arcSize = Size(size.width - strokeWidth, (size.height - strokeWidth) * 2f)
 
-                // Background arc
                 drawArc(
-                    color = backgroundColor,
-                    startAngle = 225f,
-                    sweepAngle = -270f * -1f, // 270 degrees
+                    color = colors.surface3,
+                    startAngle = 180f,
+                    sweepAngle = 180f,
                     useCenter = false,
-                    topLeft = Offset(arcLeft, arcTop),
-                    size = Size(arcWidth, arcHeight),
+                    topLeft = Offset(arcPadding, arcPadding),
+                    size = arcSize,
                     style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
                 )
-
-                // Foreground arc
-                val sweep = 270f * animatedRate
+                val sweep = 180f * animatedRate
                 if (sweep > 0f) {
                     drawArc(
-                        color = incomeColor,
-                        startAngle = 225f,
+                        color = colors.positive,
+                        startAngle = 180f,
                         sweepAngle = sweep,
                         useCenter = false,
-                        topLeft = Offset(arcLeft, arcTop),
-                        size = Size(arcWidth, arcHeight),
+                        topLeft = Offset(arcPadding, arcPadding),
+                        size = arcSize,
                         style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
                     )
                 }
-
-                // Center percentage text
-                val percentText = "${(animatedRate * 100).toInt()}%"
-                val paint = android.graphics.Paint().apply {
-                    color = android.graphics.Color.WHITE
-                    textSize = with(density) { 32.sp.toPx() }
-                    textAlign = android.graphics.Paint.Align.CENTER
-                    isAntiAlias = true
-                    isFakeBoldText = true
-                }
-                drawContext.canvas.nativeCanvas.drawText(
-                    percentText,
-                    size.width / 2f,
-                    size.height * 0.72f,
-                    paint
-                )
             }
+            Text(
+                text = "$percent%",
+                style = MaterialTheme.typography.displayMedium,
+                color = colors.contentPrimary,
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
         }
-
-        Spacer(Modifier.height(4.dp))
-
+        Spacer(Modifier.height(6.dp))
         Text(
             text = "Savings Rate",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.contentSecondary,
             textAlign = TextAlign.Center
         )
     }

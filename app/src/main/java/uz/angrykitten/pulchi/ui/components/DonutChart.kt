@@ -1,8 +1,9 @@
 package uz.angrykitten.pulchi.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -30,11 +32,19 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.background
+import uz.angrykitten.pulchi.domain.model.Money
+import uz.angrykitten.pulchi.domain.model.MoneyFormatter
+import uz.angrykitten.pulchi.ui.motion.LocalPulchiHaptics
+import uz.angrykitten.pulchi.ui.motion.LocalPulchiReducedMotion
+import uz.angrykitten.pulchi.ui.motion.PulchiMotionSpecs
+import uz.angrykitten.pulchi.ui.theme.PulchiTheme
+import kotlin.math.atan2
+import kotlin.math.hypot
 
 data class DonutSegment(
     val label: String,
@@ -47,51 +57,94 @@ data class DonutSegment(
 fun DonutChart(
     segments: List<DonutSegment>,
     centerLabel: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    currencySymbol: String = "$"
 ) {
+    val colors = PulchiTheme.colors
+    val haptics = LocalPulchiHaptics.current
+    val reducedMotion = LocalPulchiReducedMotion.current
     var triggered by remember { mutableStateOf(false) }
+    var selectedIndex by remember(segments) { mutableIntStateOf(-1) }
+
     val progress by animateFloatAsState(
         targetValue = if (triggered) 1f else 0f,
-        animationSpec = tween(durationMillis = 1000),
+        animationSpec = if (reducedMotion) PulchiMotionSpecs.enterTween(0) else PulchiMotionSpecs.gentle(),
         label = "donut_progress"
     )
+    LaunchedEffect(Unit) { triggered = true }
 
-    LaunchedEffect(segments) {
-        triggered = false
-        triggered = true
+    val selected = segments.getOrNull(selectedIndex)
+    val a11ySummary = remember(segments, centerLabel) {
+        if (segments.isEmpty()) "No expenses"
+        else "Total $centerLabel. Top category: ${segments.first().label} ${segments.first().percentage.toInt()} percent."
     }
 
     Column(
-        modifier = modifier,
+        modifier = modifier.semantics { contentDescription = a11ySummary },
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.size(220.dp)) {
-            Canvas(modifier = Modifier.size(220.dp)) {
-                val strokeWidth = 48.dp.toPx()
-                val radius = (size.minDimension / 2f) - strokeWidth / 2f
+            Canvas(
+                modifier = Modifier
+                    .size(220.dp)
+                    .pointerInput(segments) {
+                        detectTapGestures { tap ->
+                            if (segments.isEmpty()) return@detectTapGestures
+                            val cx = size.width / 2f
+                            val cy = size.height / 2f
+                            val dx = tap.x - cx
+                            val dy = tap.y - cy
+                            val dist = hypot(dx, dy)
+                            if (dist < size.width * 0.2f || dist > size.width * 0.52f) {
+                                selectedIndex = -1
+                                return@detectTapGestures
+                            }
+                            var angle = Math.toDegrees(atan2(dy.toDouble(), dx.toDouble())).toFloat() + 90f
+                            if (angle < 0f) angle += 360f
+                            var acc = 0f
+                            val hit = segments.indexOfFirst { seg ->
+                                val sweep = (seg.percentage / 100f) * 360f
+                                val inside = angle >= acc && angle <= acc + sweep
+                                acc += sweep
+                                inside
+                            }
+                            if (hit != selectedIndex) {
+                                haptics.tick()
+                                selectedIndex = hit
+                            } else {
+                                selectedIndex = -1
+                            }
+                        }
+                    }
+            ) {
+                val baseStroke = 34.dp.toPx()
+                val radius = (size.minDimension / 2f) - baseStroke
                 val topLeft = Offset(center.x - radius, center.y - radius)
                 val arcSize = Size(radius * 2, radius * 2)
 
                 if (segments.isEmpty()) {
                     drawArc(
-                        color = Color(0xFF2A2D3A),
+                        color = colors.surface3,
                         startAngle = 0f,
                         sweepAngle = 360f,
                         useCenter = false,
-                        style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
+                        style = Stroke(width = baseStroke, cap = StrokeCap.Round),
                         topLeft = topLeft,
                         size = arcSize
                     )
                 } else {
                     var startAngle = -90f
-                    segments.forEach { segment ->
+                    segments.forEachIndexed { idx, segment ->
                         val sweep = (segment.percentage / 100f) * 360f * progress
+                        val isSel = idx == selectedIndex
+                        val alpha = if (selectedIndex == -1 || isSel) 1f else 0.35f
+                        val width = if (isSel) baseStroke + 6.dp.toPx() else baseStroke
                         drawArc(
-                            color = segment.color,
+                            color = segment.color.copy(alpha = alpha),
                             startAngle = startAngle,
-                            sweepAngle = sweep,
+                            sweepAngle = (sweep - 1.5f).coerceAtLeast(0.5f),
                             useCenter = false,
-                            style = Stroke(width = strokeWidth, cap = StrokeCap.Butt),
+                            style = Stroke(width = width, cap = StrokeCap.Butt),
                             topLeft = topLeft,
                             size = arcSize
                         )
@@ -101,15 +154,15 @@ fun DonutChart(
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    text = centerLabel,
+                    text = if (selected != null) MoneyFormatter.format(Money.fromMajor(selected.amount), currencySymbol) else centerLabel,
                     style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = colors.contentPrimary,
                     textAlign = TextAlign.Center
                 )
                 Text(
-                    text = "total spent",
+                    text = selected?.label ?: "total spent",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = colors.contentSecondary
                 )
             }
         }
@@ -117,9 +170,12 @@ fun DonutChart(
         Spacer(Modifier.height(16.dp))
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            segments.forEach { segment ->
+            segments.forEachIndexed { index, segment ->
+                val isSel = index == selectedIndex
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -133,17 +189,15 @@ fun DonutChart(
                         Spacer(Modifier.width(8.dp))
                         Text(
                             text = segment.label,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface
+                            style = if (isSel) MaterialTheme.typography.labelLarge else MaterialTheme.typography.bodyMedium,
+                            color = if (isSel) colors.accentPrimary else colors.contentPrimary
                         )
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = String.format("%.1f%%", segment.percentage),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    Text(
+                        text = String.format("%.1f%%", segment.percentage),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.contentSecondary
+                    )
                 }
             }
         }
