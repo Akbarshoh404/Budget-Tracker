@@ -143,6 +143,10 @@ class MainActivity : FragmentActivity() {
                 )
             }
 
+            val initialQuickAdd = remember(intent) {
+                intent?.getStringExtra("extra_quick_add_type") != null
+            }
+
             if (hasCompletedOnboarding != null) {
                 PulchiTheme(
                     darkTheme = isDark,
@@ -153,7 +157,10 @@ class MainActivity : FragmentActivity() {
                     privacyMode = privacyModeEnabled
                 ) {
                     Box(modifier = Modifier.fillMaxSize()) {
-                        PulchiApp(showOnboarding = !hasCompletedOnboarding)
+                        PulchiApp(
+                            showOnboarding = !hasCompletedOnboarding,
+                            initialQuickAdd = initialQuickAdd
+                        )
                         if (isLocked && hasLockConfigured) {
                             LockScreenOverlay(
                                 biometricEnabled = biometricEnabled,

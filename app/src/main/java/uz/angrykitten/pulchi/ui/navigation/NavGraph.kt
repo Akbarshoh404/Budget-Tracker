@@ -115,11 +115,14 @@ private val bottomNavRoutes = setOf(
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-fun PulchiApp(showOnboarding: Boolean = false) {
+fun PulchiApp(
+    showOnboarding: Boolean = false,
+    initialQuickAdd: Boolean = false
+) {
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    var showAddSheet by remember { mutableStateOf(false) }
+    var showAddSheet by remember(initialQuickAdd) { mutableStateOf(initialQuickAdd && !showOnboarding) }
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route

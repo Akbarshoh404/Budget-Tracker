@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="add_expense"
+        android:enabled="true"
+        android:icon="@android:drawable/ic_input_add"
+        android:shortcutShortLabel="@string/shortcut_add_expense"
+        android:shortcutLongLabel="@string/shortcut_add_expense">
+        <intent
+            android:action="uz.angrykitten.pulchi.ACTION_QUICK_ADD"
+            android:targetPackage="uz.angrykitten.pulchi"
+            android:targetClass="uz.angrykitten.pulchi.MainActivity">
+            <extra
+                android:name="extra_quick_add_type"
+                android:value="EXPENSE" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="add_income"
+        android:enabled="true"
+        android:icon="@android:drawable/ic_input_add"
+        android:shortcutShortLabel="@string/shortcut_add_income"
+        android:shortcutLongLabel="@string/shortcut_add_income">
+        <intent
+            android:action="uz.angrykitten.pulchi.ACTION_QUICK_ADD"
+            android:targetPackage="uz.angrykitten.pulchi"
+            android:targetClass="uz.angrykitten.pulchi.MainActivity">
+            <extra
+                android:name="extra_quick_add_type"
+                android:value="INCOME" />
+        </intent>
+    </shortcut>
+</shortcuts>

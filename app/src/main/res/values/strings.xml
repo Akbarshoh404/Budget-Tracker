@@ -1,3 +1,7 @@
 <resources>
     <string name="app_name">Pulchi</string>
+    <string name="shortcut_add_expense">Add expense</string>
+    <string name="shortcut_add_income">Add income</string>
+    <string name="widget_description">Today\'s spend, safe-to-spend, and quick add</string>
+    <string name="qs_tile_label">Pulchi +</string>
 </resources>
