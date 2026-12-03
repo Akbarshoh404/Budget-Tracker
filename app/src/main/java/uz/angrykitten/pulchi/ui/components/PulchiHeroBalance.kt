@@ -49,10 +49,11 @@ fun PulchiMoneyText(
     animateOdometer: Boolean = true
 ) {
     val reducedMotion = LocalPulchiReducedMotion.current
+    val effectiveMasked = privacyMasked || uz.angrykitten.pulchi.ui.theme.LocalPulchiPrivacyMode.current
     val parts = remember(money.minorUnits, currencySymbol) {
         MoneyFormatter.splitParts(money, currencySymbol)
     }
-    val accessibleText = if (privacyMasked) {
+    val accessibleText = if (effectiveMasked) {
         "Amount hidden"
     } else {
         MoneyFormatter.format(money, currencySymbol, showPlus = showPositiveSign)
@@ -74,7 +75,7 @@ fun PulchiMoneyText(
         color = color.copy(alpha = 0.68f)
     )
 
-    if (privacyMasked) {
+    if (effectiveMasked) {
         Text(
             text = "••••",
             style = style.copy(fontFamily = InterNumeric, color = color),

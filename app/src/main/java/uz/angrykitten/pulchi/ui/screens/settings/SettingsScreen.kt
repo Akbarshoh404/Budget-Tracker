@@ -159,6 +159,18 @@ fun SettingsScreen(
                             )
                         }
                     )
+                    PulchiSettingsRow(
+                        title = "Shake to hide balances",
+                        subtitle = "Shake phone to toggle •••• privacy mask",
+                        icon = Icons.Rounded.VisibilityOff,
+                        trailing = {
+                            Switch(
+                                checked = uiState.shakePrivacyEnabled,
+                                onCheckedChange = viewModel::setShakePrivacyEnabled,
+                                colors = SwitchDefaults.colors(checkedTrackColor = colors.accentPrimary)
+                            )
+                        }
+                    )
                 }
             }
 

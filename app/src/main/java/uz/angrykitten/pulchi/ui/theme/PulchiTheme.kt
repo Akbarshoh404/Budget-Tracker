@@ -459,6 +459,8 @@ fun pulchiDeleteExit(targetOffsetX: Dp = 64.dp): ExitTransition {
         slideOutHorizontally(animationSpec = tween(260, easing = EaseIn)) { offsetPx }
 }
 
+val LocalPulchiPrivacyMode = staticCompositionLocalOf { false }
+
 @Composable
 fun PulchiTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -466,6 +468,7 @@ fun PulchiTheme(
     dynamicColor: Boolean = false,
     accentPreset: PulchiAccentPreset = PulchiAccentPreset.VIOLET,
     hapticsEnabled: Boolean = true,
+    privacyMode: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
@@ -575,7 +578,8 @@ fun PulchiTheme(
         LocalPulchiMotion provides PulchiMotion(),
         LocalPulchiDarkTheme provides darkTheme,
         LocalPulchiReducedMotion provides reducedMotion,
-        LocalPulchiHaptics provides haptics
+        LocalPulchiHaptics provides haptics,
+        LocalPulchiPrivacyMode provides privacyMode
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

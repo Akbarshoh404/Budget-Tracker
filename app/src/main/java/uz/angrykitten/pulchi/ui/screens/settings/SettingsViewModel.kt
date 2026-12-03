@@ -33,6 +33,7 @@ data class SettingsUiState(
     val notificationHour: Int = 20,
     val notificationMinute: Int = 0,
     val privacyModeEnabled: Boolean = false,
+    val shakePrivacyEnabled: Boolean = false,
     val categories: List<Category> = emptyList(),
     val categoryGroups: List<CategoryGroup> = emptyList(),
     val tags: List<Tag> = emptyList()
@@ -74,7 +75,8 @@ class SettingsViewModel @Inject constructor(
         prefs.notificationsEnabled,
         prefs.notificationHour,
         prefs.notificationMinute,
-        prefs.privacyModeEnabled
+        prefs.privacyModeEnabled,
+        prefs.shakePrivacyEnabled
     ) { values ->
         GeneralPrefs(
             currency = values[0] as String,
@@ -82,7 +84,8 @@ class SettingsViewModel @Inject constructor(
             notificationsEnabled = values[2] as Boolean,
             hour = values[3] as Int,
             minute = values[4] as Int,
-            privacyMode = values[5] as Boolean
+            privacyMode = values[5] as Boolean,
+            shakePrivacy = values[6] as Boolean
         )
     }
 
@@ -106,6 +109,7 @@ class SettingsViewModel @Inject constructor(
             notificationHour = general.hour,
             notificationMinute = general.minute,
             privacyModeEnabled = general.privacyMode,
+            shakePrivacyEnabled = general.shakePrivacy,
             categories = categories,
             categoryGroups = groups,
             tags = tags
@@ -123,6 +127,7 @@ class SettingsViewModel @Inject constructor(
     fun setHomeHeroMode(mode: String) = viewModelScope.launch { prefs.setHomeHeroMode(mode) }
     fun setHapticsEnabled(v: Boolean) = viewModelScope.launch { prefs.setHapticsEnabled(v) }
     fun setPrivacyModeEnabled(v: Boolean) = viewModelScope.launch { prefs.setPrivacyModeEnabled(v) }
+    fun setShakePrivacyEnabled(v: Boolean) = viewModelScope.launch { prefs.setShakePrivacyEnabled(v) }
 
     fun setNotificationsEnabled(enabled: Boolean, hour: Int, minute: Int) = viewModelScope.launch {
         prefs.setNotificationsEnabled(enabled)
@@ -201,6 +206,7 @@ class SettingsViewModel @Inject constructor(
         val notificationsEnabled: Boolean,
         val hour: Int,
         val minute: Int,
-        val privacyMode: Boolean
+        val privacyMode: Boolean,
+        val shakePrivacy: Boolean
     )
 }

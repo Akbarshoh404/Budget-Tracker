@@ -8,17 +8,21 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.launch
 import uz.angrykitten.pulchi.data.datastore.UserPreferences
+import uz.angrykitten.pulchi.security.ShakeDetector
 import uz.angrykitten.pulchi.ui.navigation.PulchiApp
 import uz.angrykitten.pulchi.ui.screens.security.LockScreenOverlay
 import uz.angrykitten.pulchi.ui.theme.PulchiAccentPreset
@@ -64,6 +68,21 @@ class MainActivity : FragmentActivity() {
             val pinSalt = userPreferences.pinSalt.collectAsStateWithLifecycle(initialValue = null).value
             val autoLockMinutes = userPreferences.autoLockMinutes.collectAsStateWithLifecycle(initialValue = 0).value
             val flagSecureEnabled = userPreferences.flagSecureEnabled.collectAsStateWithLifecycle(initialValue = false).value
+            val privacyModeEnabled = userPreferences.privacyModeEnabled.collectAsStateWithLifecycle(initialValue = false).value
+            val shakePrivacyEnabled = userPreferences.shakePrivacyEnabled.collectAsStateWithLifecycle(initialValue = false).value
+            val scope = rememberCoroutineScope()
+
+            DisposableEffect(shakePrivacyEnabled, privacyModeEnabled) {
+                if (!shakePrivacyEnabled) {
+                    onDispose {}
+                } else {
+                    val detector = ShakeDetector(this@MainActivity) {
+                        scope.launch { userPreferences.setPrivacyModeEnabled(!privacyModeEnabled) }
+                    }
+                    detector.start()
+                    onDispose { detector.stop() }
+                }
+            }
 
             val hasLockConfigured = biometricEnabled || (!pinHash.isNullOrBlank() && !pinSalt.isNullOrBlank())
             var isLocked by remember { mutableStateOf(false) }
@@ -130,7 +149,8 @@ class MainActivity : FragmentActivity() {
                     amoled = amoled,
                     dynamicColor = dynamicColor,
                     accentPreset = PulchiAccentPreset.fromKey(accentKey),
-                    hapticsEnabled = hapticsEnabled
+                    hapticsEnabled = hapticsEnabled,
+                    privacyMode = privacyModeEnabled
                 ) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         PulchiApp(showOnboarding = !hasCompletedOnboarding)
