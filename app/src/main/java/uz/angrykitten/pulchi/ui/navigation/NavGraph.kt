@@ -64,6 +64,7 @@ import uz.angrykitten.pulchi.ui.screens.recurring.RecurringTransactionsScreen
 import uz.angrykitten.pulchi.ui.screens.search.SearchScreen
 import uz.angrykitten.pulchi.ui.screens.settings.BackupRestoreScreen
 import uz.angrykitten.pulchi.ui.screens.settings.CategoryTagManagerScreen
+import uz.angrykitten.pulchi.ui.screens.settings.CsvImportScreen
 import uz.angrykitten.pulchi.ui.screens.settings.PrivacyPromiseScreen
 import uz.angrykitten.pulchi.ui.screens.settings.SecuritySettingsScreen
 import uz.angrykitten.pulchi.ui.screens.settings.SettingsScreen
@@ -100,6 +101,7 @@ sealed class Screen(val route: String, val label: String) {
     object Settings : Screen("settings", "Profile")
     object SecuritySettings : Screen("security_settings", "Security")
     object BackupRestore : Screen("backup_restore", "Backup & Restore")
+    object CsvImport : Screen("csv_import", "Import CSV")
     object CategoryTagManager : Screen("categories_tags", "Categories & Tags")
     object PrivacyPromise : Screen("privacy_promise", "Privacy Promise")
 }
@@ -219,6 +221,7 @@ fun PulchiApp(showOnboarding: Boolean = false) {
                         onNavigateRecurring = { navController.navigate(Screen.RecurringTransactions.route) },
                         onNavigateSecurity = { navController.navigate(Screen.SecuritySettings.route) },
                         onNavigateBackup = { navController.navigate(Screen.BackupRestore.route) },
+                        onNavigateCsvImport = { navController.navigate(Screen.CsvImport.route) },
                         onNavigatePrivacyPromise = { navController.navigate(Screen.PrivacyPromise.route) }
                     )
                 }
@@ -227,6 +230,9 @@ fun PulchiApp(showOnboarding: Boolean = false) {
                 }
                 composable(Screen.BackupRestore.route) {
                     BackupRestoreScreen(onBack = { navController.popBackStack() })
+                }
+                composable(Screen.CsvImport.route) {
+                    CsvImportScreen(onBack = { navController.popBackStack() })
                 }
                 composable(Screen.CategoryTagManager.route) {
                     CategoryTagManagerScreen(onBack = { navController.popBackStack() })

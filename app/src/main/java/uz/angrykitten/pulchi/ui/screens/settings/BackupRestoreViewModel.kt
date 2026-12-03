@@ -16,9 +16,16 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uz.angrykitten.pulchi.data.backup.BackupPreview
+import uz.angrykitten.pulchi.data.backup.MonthlyPdfReportGenerator
 import uz.angrykitten.pulchi.data.backup.PulchiBackupManager
 import uz.angrykitten.pulchi.data.datastore.UserPreferences
+import uz.angrykitten.pulchi.data.repository.CategoryTagRepository
+import uz.angrykitten.pulchi.data.repository.TransactionRepository
+import uz.angrykitten.pulchi.ui.util.getMonthRange
+import uz.angrykitten.pulchi.ui.util.monthName
 import uz.angrykitten.pulchi.worker.WorkScheduler
+import kotlinx.coroutines.flow.first
+import java.util.Calendar
 import javax.inject.Inject
 
 data class BackupRestoreUiState(
@@ -34,6 +41,8 @@ data class BackupRestoreUiState(
 class BackupRestoreViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val backupManager: PulchiBackupManager,
+    private val transactionRepository: TransactionRepository,
+    private val categoryTagRepository: CategoryTagRepository,
     private val prefs: UserPreferences,
     private val workScheduler: WorkScheduler
 ) : ViewModel() {
@@ -145,5 +154,34 @@ class BackupRestoreViewModel @Inject constructor(
         prefs.setAutoBackupUri(null)
         workScheduler.cancelDailyAutoBackup()
         statusMsg.value = "Auto-backup disabled"
+    }
+
+    fun generateMonthlyPdfReport(onUriReady: (Uri) -> Unit) = viewModelScope.launch {
+        busy.value = true
+        runCatching {
+            val cal = Calendar.getInstance()
+            val year = cal.get(Calendar.YEAR)
+            val month = cal.get(Calendar.MONTH) + 1
+            val startDay = prefs.monthStartDay.first()
+            val currency = prefs.currencySymbol.first()
+            val (startMs, endMs) = getMonthRange(year, month, startDay)
+            val txs = transactionRepository.getByMonth(startMs, endMs).first()
+            val cats = categoryTagRepository.getAllCategories().first().associateBy { it.id }
+            withContext(Dispatchers.IO) {
+                MonthlyPdfReportGenerator.generateMonthlyReport(
+                    context = context,
+                    title = "${monthName(month)} $year",
+                    currencySymbol = currency,
+                    transactions = txs,
+                    categoriesById = cats
+                )
+            }
+        }.onSuccess { uri ->
+            statusMsg.value = "PDF monthly report ready"
+            onUriReady(uri)
+        }.onFailure { err ->
+            statusMsg.value = "PDF export failed: ${err.message}"
+        }
+        busy.value = false
     }
 }

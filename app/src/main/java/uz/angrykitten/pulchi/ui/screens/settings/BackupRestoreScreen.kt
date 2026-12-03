@@ -1,7 +1,9 @@
 package uz.angrykitten.pulchi.ui.screens.settings
 
+import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,6 +19,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -57,6 +60,7 @@ fun BackupRestoreScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = PulchiTheme.colors
+    val context = LocalContext.current
     var showExportPassphraseDialog by remember { mutableStateOf(false) }
     var exportPassphrase by remember { mutableStateOf("") }
     var restorePassphrase by remember { mutableStateOf("") }
@@ -135,6 +139,21 @@ fun BackupRestoreScreen(
                         subtitle = "Inspect contents and restore or merge",
                         icon = Icons.Rounded.Download,
                         onClick = { restoreLauncher.launch(arrayOf("*/*")) }
+                    )
+                    PulchiSettingsRow(
+                        title = "Export PDF monthly report",
+                        subtitle = "Generate and share this month's summary via FileProvider",
+                        icon = Icons.Rounded.PictureAsPdf,
+                        onClick = {
+                            viewModel.generateMonthlyPdfReport { uri ->
+                                val share = Intent(Intent.ACTION_SEND).apply {
+                                    type = "application/pdf"
+                                    putExtra(Intent.EXTRA_STREAM, uri)
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                                context.startActivity(Intent.createChooser(share, "Share Pulchi Monthly Report"))
+                            }
+                        }
                     )
                 }
             }
