@@ -69,10 +69,11 @@ fun PulchiMoneyText(
         else -> ""
     }
 
+    val subScale = if (style.fontSize.value >= 24f) 0.58f else 0.78f
     val subStyle = style.copy(
-        fontSize = (style.fontSize.value * 0.58f).sp,
+        fontSize = (style.fontSize.value * subScale).sp,
         fontWeight = FontWeight.Normal,
-        color = color.copy(alpha = 0.68f)
+        color = color.copy(alpha = 0.72f)
     )
 
     if (effectiveMasked) {
@@ -91,7 +92,11 @@ fun PulchiMoneyText(
         verticalAlignment = Alignment.Bottom
     ) {
         if (displaySign.isNotEmpty()) {
-            Text(text = displaySign, style = style.copy(color = color))
+            Text(
+                text = displaySign,
+                style = style.copy(color = color),
+                modifier = Modifier.alignByBaseline()
+            )
         }
         if (parts.prefixSymbol) {
             Text(
@@ -104,6 +109,7 @@ fun PulchiMoneyText(
             parts.integer.forEachIndexed { index, ch ->
                 AnimatedContent(
                     targetState = ch,
+                    modifier = Modifier.alignByBaseline(),
                     transitionSpec = {
                         val enter = slideInVertically(PulchiMotionSpecs.gentle()) { h ->
                             if (directionUp) h / 2 else -h / 2

@@ -265,6 +265,7 @@ private fun CurrencyAndCyclePage(
             )
             Spacer(Modifier.height(12.dp))
             FlowRow(
+                maxItemsInEachRow = 4,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -272,7 +273,8 @@ private fun CurrencyAndCyclePage(
                     PulchiChip(
                         label = symbol,
                         selected = currencySymbol == symbol,
-                        onClick = { onCurrencySelected(symbol) }
+                        onClick = { onCurrencySelected(symbol) },
+                        modifier = Modifier.weight(1f)
                     )
                 }
             }

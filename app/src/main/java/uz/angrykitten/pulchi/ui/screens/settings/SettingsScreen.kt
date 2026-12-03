@@ -129,7 +129,7 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 120.dp),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
@@ -146,7 +146,10 @@ fun SettingsScreen(
             item {
                 PulchiSectionHeader(title = "Appearance & Feel")
                 Spacer(Modifier.height(6.dp))
-                PulchiSurfaceCard(containerColor = colors.surface1) {
+                PulchiSurfaceCard(
+                    containerColor = colors.surface1,
+                    contentPadding = PaddingValues(vertical = 4.dp)
+                ) {
                     PulchiSettingsRow(
                         title = stringResource(R.string.settings_appearance),
                         subtitle = "${uiState.themeMode.replaceFirstChar { it.uppercase() }} • ${uiState.accentPreset.displayName}",
@@ -198,7 +201,10 @@ fun SettingsScreen(
             item {
                 PulchiSectionHeader(title = "Money & Organization")
                 Spacer(Modifier.height(6.dp))
-                PulchiSurfaceCard(containerColor = colors.surface1) {
+                PulchiSurfaceCard(
+                    containerColor = colors.surface1,
+                    contentPadding = PaddingValues(vertical = 4.dp)
+                ) {
                     PulchiSettingsRow(
                         title = "Primary currency",
                         subtitle = uiState.currencySymbol,
@@ -241,7 +247,10 @@ fun SettingsScreen(
             item {
                 PulchiSectionHeader(title = "Notifications")
                 Spacer(Modifier.height(6.dp))
-                PulchiSurfaceCard(containerColor = colors.surface1) {
+                PulchiSurfaceCard(
+                    containerColor = colors.surface1,
+                    contentPadding = PaddingValues(vertical = 4.dp)
+                ) {
                     PulchiSettingsRow(
                         title = "Daily reminder",
                         subtitle = String.format("%02d:%02d", uiState.notificationHour, uiState.notificationMinute),
@@ -272,7 +281,10 @@ fun SettingsScreen(
             item {
                 PulchiSectionHeader(title = "Security & Data")
                 Spacer(Modifier.height(6.dp))
-                PulchiSurfaceCard(containerColor = colors.surface1) {
+                PulchiSurfaceCard(
+                    containerColor = colors.surface1,
+                    contentPadding = PaddingValues(vertical = 4.dp)
+                ) {
                     PulchiSettingsRow(
                         title = "App lock & security",
                         subtitle = "Biometrics, PIN lock & screenshot protection",
@@ -303,7 +315,10 @@ fun SettingsScreen(
             item {
                 PulchiSectionHeader(title = "Utilities")
                 Spacer(Modifier.height(6.dp))
-                PulchiSurfaceCard(containerColor = colors.surface1) {
+                PulchiSurfaceCard(
+                    containerColor = colors.surface1,
+                    contentPadding = PaddingValues(vertical = 4.dp)
+                ) {
                     PulchiSettingsRow(
                         title = "Load sample data",
                         subtitle = "Populate demo transactions if ledger is empty",

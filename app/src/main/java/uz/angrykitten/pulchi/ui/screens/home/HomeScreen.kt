@@ -90,8 +90,8 @@ fun HomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            contentPadding = PaddingValues(horizontal = spacing.xl, vertical = spacing.md),
-            verticalArrangement = Arrangement.spacedBy(spacing.lg)
+            contentPadding = PaddingValues(start = spacing.xl, end = spacing.xl, top = spacing.sm, bottom = spacing.md),
+            verticalArrangement = Arrangement.spacedBy(spacing.md)
         ) {
             // Top Header
             item(key = "header") {
@@ -272,7 +272,7 @@ fun HomeScreen(
                                 borderColor = if (isSelected) colors.accentPrimary else colors.borderHairline,
                                 onClick = { viewModel.selectWallet(summary.wallet.id) },
                                 modifier = Modifier
-                                    .width(156.dp)
+                                    .width(if (uiState.walletSummaries.size == 1) 196.dp else 156.dp)
                                     .graphicsLayer {
                                         val offset = walletListState.firstVisibleItemScrollOffset
                                         rotationY = (offset * 0.008f).coerceIn(-3f, 3f)

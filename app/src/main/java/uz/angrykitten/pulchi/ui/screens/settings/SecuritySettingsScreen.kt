@@ -83,7 +83,7 @@ fun SecuritySettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 100.dp),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
@@ -106,7 +106,10 @@ fun SecuritySettingsScreen(
             item {
                 PulchiSectionHeader(title = "Authentication")
                 Spacer(Modifier.height(6.dp))
-                PulchiSurfaceCard(containerColor = colors.surface1) {
+                PulchiSurfaceCard(
+                    containerColor = colors.surface1,
+                    contentPadding = PaddingValues(vertical = 4.dp)
+                ) {
                     PulchiSettingsRow(
                         title = "Biometric / device unlock",
                         subtitle = if (canBiometric) "Fingerprint, face, or device PIN" else "No biometric hardware enrolled",
@@ -169,7 +172,10 @@ fun SecuritySettingsScreen(
             item {
                 PulchiSectionHeader(title = "Screen Protection")
                 Spacer(Modifier.height(6.dp))
-                PulchiSurfaceCard(containerColor = colors.surface1) {
+                PulchiSurfaceCard(
+                    containerColor = colors.surface1,
+                    contentPadding = PaddingValues(vertical = 4.dp)
+                ) {
                     PulchiSettingsRow(
                         title = "Block screenshots & Recents preview",
                         subtitle = "Sets Android FLAG_SECURE on app window",

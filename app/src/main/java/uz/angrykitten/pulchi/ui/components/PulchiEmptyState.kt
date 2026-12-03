@@ -36,12 +36,12 @@ fun PulchiEmptyState(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 32.dp, vertical = 40.dp),
+            .padding(horizontal = 24.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
         // Minimal geometric wallet/ledger line illustration
-        Canvas(modifier = Modifier.size(64.dp)) {
+        Canvas(modifier = Modifier.size(52.dp)) {
             val stroke = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round)
             drawRoundRect(
                 color = colors.contentTertiary.copy(alpha = 0.55f),
@@ -63,14 +63,14 @@ fun PulchiEmptyState(
                 center = Offset(size.width * 0.72f, size.height * 0.5f)
             )
         }
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(12.dp))
         Text(
             text = title,
             style = MaterialTheme.typography.headlineSmall,
             color = colors.contentPrimary,
             textAlign = TextAlign.Center
         )
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = subtitle,
             style = MaterialTheme.typography.bodyMedium,
@@ -78,7 +78,7 @@ fun PulchiEmptyState(
             textAlign = TextAlign.Center
         )
         if (actionLabel != null && onAction != null) {
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(12.dp))
             Button(
                 onClick = onAction,
                 colors = pulchiPrimaryButtonColors(),

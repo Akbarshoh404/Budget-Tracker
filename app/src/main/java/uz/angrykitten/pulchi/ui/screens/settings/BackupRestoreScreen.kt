@@ -96,7 +96,7 @@ fun BackupRestoreScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 100.dp),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
@@ -127,7 +127,10 @@ fun BackupRestoreScreen(
             item {
                 PulchiSectionHeader(title = "Manual .pulchi Archive")
                 Spacer(Modifier.height(6.dp))
-                PulchiSurfaceCard(containerColor = colors.surface1) {
+                PulchiSurfaceCard(
+                    containerColor = colors.surface1,
+                    contentPadding = PaddingValues(vertical = 4.dp)
+                ) {
                     PulchiSettingsRow(
                         title = "Export .pulchi backup",
                         subtitle = "Zipped JSON archive with optional AES-256-GCM passphrase",
@@ -225,7 +228,10 @@ fun BackupRestoreScreen(
             item {
                 PulchiSectionHeader(title = "SAF Auto-Backup")
                 Spacer(Modifier.height(6.dp))
-                PulchiSurfaceCard(containerColor = colors.surface1) {
+                PulchiSurfaceCard(
+                    containerColor = colors.surface1,
+                    contentPadding = PaddingValues(vertical = 4.dp)
+                ) {
                     PulchiSettingsRow(
                         title = if (uiState.autoBackupUri != null) "Change auto-backup folder" else "Choose auto-backup folder",
                         subtitle = if (uiState.autoBackupUri != null) {
