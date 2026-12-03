@@ -64,6 +64,7 @@ import uz.angrykitten.pulchi.ui.screens.recurring.RecurringTransactionsScreen
 import uz.angrykitten.pulchi.ui.screens.search.SearchScreen
 import uz.angrykitten.pulchi.ui.screens.settings.CategoryTagManagerScreen
 import uz.angrykitten.pulchi.ui.screens.settings.PrivacyPromiseScreen
+import uz.angrykitten.pulchi.ui.screens.settings.SecuritySettingsScreen
 import uz.angrykitten.pulchi.ui.screens.settings.SettingsScreen
 import uz.angrykitten.pulchi.ui.screens.transactions.AddEditTransactionSheet
 import uz.angrykitten.pulchi.ui.screens.transactions.TransactionDetailScreen
@@ -96,6 +97,7 @@ sealed class Screen(val route: String, val label: String) {
     object Wallets : Screen("wallets", "Wallets")
     object Search : Screen("search", "Search")
     object Settings : Screen("settings", "Profile")
+    object SecuritySettings : Screen("security_settings", "Security")
     object CategoryTagManager : Screen("categories_tags", "Categories & Tags")
     object PrivacyPromise : Screen("privacy_promise", "Privacy Promise")
 }
@@ -213,8 +215,12 @@ fun PulchiApp(showOnboarding: Boolean = false) {
                         onNavigateWallets = { navController.navigate(Screen.Wallets.route) },
                         onNavigateCategoriesTags = { navController.navigate(Screen.CategoryTagManager.route) },
                         onNavigateRecurring = { navController.navigate(Screen.RecurringTransactions.route) },
+                        onNavigateSecurity = { navController.navigate(Screen.SecuritySettings.route) },
                         onNavigatePrivacyPromise = { navController.navigate(Screen.PrivacyPromise.route) }
                     )
+                }
+                composable(Screen.SecuritySettings.route) {
+                    SecuritySettingsScreen(onBack = { navController.popBackStack() })
                 }
                 composable(Screen.CategoryTagManager.route) {
                     CategoryTagManagerScreen(onBack = { navController.popBackStack() })
