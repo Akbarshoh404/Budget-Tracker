@@ -1,10 +1,10 @@
 package uz.angrykitten.pulchi.ui.theme
 
+import android.os.Build
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.EaseIn
 import androidx.compose.animation.core.EaseOut
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -26,16 +26,25 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -46,7 +55,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import uz.angrykitten.pulchi.R
+import uz.angrykitten.pulchi.ui.motion.LocalPulchiHaptics
+import uz.angrykitten.pulchi.ui.motion.LocalPulchiReducedMotion
+import uz.angrykitten.pulchi.ui.motion.PulchiHaptics
+import uz.angrykitten.pulchi.ui.motion.PulchiMotionSpecs
+import uz.angrykitten.pulchi.ui.motion.rememberPulchiReducedMotion
 
+// Legacy primitive aliases preserved for incremental migration
 val PulchiPurple = Color(0xFF8B78FF)
 val PulchiPurpleDark = Color(0xFF6A5AE0)
 val PulchiPurpleLight = Color(0xFFA78BFA)
@@ -61,21 +76,21 @@ val DarkBackground = Color(0xFF08080F)
 val DarkNav = Color(0xFF111118)
 val DarkCard = Color(0xFF1A1A28)
 val DarkSurface = Color(0xFF252535)
-val DarkBorder = Color(0x0FFFFFFF) // 6% white
+val DarkBorder = Color(0x14FFFFFF)
 
 val TextPrimary = Color(0xFFF5F5F8)
-val TextSecondary = Color(0xFF8B8BA0)
-val TextHint = Color(0xFF4E4E62)
+val TextSecondary = Color(0xFF9494A8)
+val TextHint = Color(0xFF6E6E84)
 
-val LightBackground = Color(0xFFFAFAFA)
+val LightBackground = Color(0xFFF7F6F3)
 val LightCard = Color(0xFFFFFFFF)
-val LightSurface = Color(0xFFF5F5F7)
-val LightBorder = Color(0xFFE5E5EA)
+val LightSurface = Color(0xFFF0EEE9)
+val LightBorder = Color(0xFFE2DFD7)
 val LightNav = Color(0xFFFFFFFF)
 
-val LightTextPrimary = Color(0xFF1A1A2E)
-val LightTextSecondary = Color(0xFF6E6B82)
-val LightTextHint = Color(0xFFAEAEB2)
+val LightTextPrimary = Color(0xFF161622)
+val LightTextSecondary = Color(0xFF5C596E)
+val LightTextHint = Color(0xFF9E9AAE)
 
 @OptIn(ExperimentalTextApi::class)
 val DmSans = FontFamily(
@@ -117,42 +132,53 @@ val InterNumeric = FontFamily(
 
 val PulchiTypography = Typography(
     displayLarge = TextStyle(
-        fontFamily = DmSans,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 32.sp,
-        lineHeight = 38.sp,
-        letterSpacing = (-0.5).sp
+        fontFamily = InterNumeric,
+        fontWeight = FontWeight.Medium,
+        fontSize = 38.sp,
+        lineHeight = 44.sp,
+        letterSpacing = (-0.8).sp,
+        fontFeatureSettings = "tnum, lnum"
     ),
     displayMedium = TextStyle(
-        fontFamily = DmSans,
-        fontWeight = FontWeight.SemiBold,
+        fontFamily = InterNumeric,
+        fontWeight = FontWeight.Medium,
         fontSize = 28.sp,
         lineHeight = 34.sp,
-        letterSpacing = (-0.4).sp
+        letterSpacing = (-0.5).sp,
+        fontFeatureSettings = "tnum, lnum"
+    ),
+    displaySmall = TextStyle(
+        fontFamily = InterNumeric,
+        fontWeight = FontWeight.Medium,
+        fontSize = 24.sp,
+        lineHeight = 30.sp,
+        letterSpacing = (-0.4).sp,
+        fontFeatureSettings = "tnum, lnum"
     ),
     headlineLarge = TextStyle(
-        fontFamily = DmSans,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 26.sp,
-        lineHeight = 32.sp,
-        letterSpacing = (-0.3).sp
-    ),
-    headlineMedium = TextStyle(
         fontFamily = DmSans,
         fontWeight = FontWeight.SemiBold,
         fontSize = 24.sp,
         lineHeight = 30.sp,
         letterSpacing = (-0.3).sp
     ),
+    headlineMedium = TextStyle(
+        fontFamily = DmSans,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 22.sp,
+        lineHeight = 28.sp,
+        letterSpacing = (-0.3).sp
+    ),
     headlineSmall = TextStyle(
         fontFamily = DmSans,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 20.sp,
-        lineHeight = 26.sp
+        fontSize = 18.sp,
+        lineHeight = 24.sp,
+        letterSpacing = (-0.2).sp
     ),
     titleLarge = TextStyle(
         fontFamily = DmSans,
-        fontWeight = FontWeight.Medium,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 18.sp,
         lineHeight = 24.sp
     ),
@@ -184,20 +210,22 @@ val PulchiTypography = Typography(
         fontFamily = DmSans,
         fontWeight = FontWeight.Medium,
         fontSize = 13.sp,
-        lineHeight = 18.sp
+        lineHeight = 18.sp,
+        letterSpacing = 0.1.sp
     ),
     labelMedium = TextStyle(
         fontFamily = DmSans,
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
-        lineHeight = 16.sp
+        lineHeight = 16.sp,
+        letterSpacing = 0.1.sp
     ),
     labelSmall = TextStyle(
         fontFamily = DmSans,
         fontWeight = FontWeight.Normal,
         fontSize = 11.sp,
         lineHeight = 16.sp,
-        letterSpacing = 0.05.sp
+        letterSpacing = 0.2.sp
     )
 )
 
@@ -239,14 +267,18 @@ data class PulchiExtendedColors(
 
 @Immutable
 data class PulchiMotion(
-    val standardEnterDurationMillis: Int = 280,
-    val standardExitDurationMillis: Int = 220,
+    val standardEnterDurationMillis: Int = 240,
+    val standardExitDurationMillis: Int = 180,
     val budgetProgressDurationMillis: Int = 400,
-    val balanceCountDurationMillis: Int = 600,
-    val fabPressStiffness: Float = 400f,
-    val transactionDeleteDurationMillis: Int = 300
+    val balanceCountDurationMillis: Int = 550,
+    val fabPressStiffness: Float = 600f,
+    val transactionDeleteDurationMillis: Int = 260
 )
 
+private val LocalPulchiSemanticColors = staticCompositionLocalOf {
+    darkSemanticColors(PulchiAccentPreset.VIOLET, amoled = false)
+}
+private val LocalPulchiSpacing = staticCompositionLocalOf { PulchiSpacing() }
 private val LocalPulchiDimens = staticCompositionLocalOf { PulchiDimens() }
 private val LocalPulchiExtendedShapes = staticCompositionLocalOf { PulchiExtendedShapes() }
 private val LocalPulchiExtendedColors = staticCompositionLocalOf {
@@ -262,59 +294,22 @@ private val LocalPulchiExtendedColors = staticCompositionLocalOf {
 private val LocalPulchiMotion = staticCompositionLocalOf { PulchiMotion() }
 private val LocalPulchiDarkTheme = staticCompositionLocalOf { true }
 
-private val DarkColorScheme = darkColorScheme(
-    primary = PulchiPurple,
-    onPrimary = Color.White,
-    primaryContainer = DarkSurface,
-    onPrimaryContainer = TextPrimary,
-    secondary = PulchiPurpleLight,
-    onSecondary = DarkBackground,
-    secondaryContainer = DarkSurface,
-    onSecondaryContainer = TextPrimary,
-    tertiary = IncomeGreen,
-    onTertiary = Color.White,
-    background = DarkBackground,
-    onBackground = TextPrimary,
-    surface = DarkNav,
-    onSurface = TextPrimary,
-    surfaceVariant = DarkCard,
-    onSurfaceVariant = TextSecondary,
-    outline = DarkBorder,
-    outlineVariant = DarkBorder,
-    error = ExpenseRed,
-    onError = Color.White,
-    errorContainer = DangerRed,
-    onErrorContainer = TextPrimary,
-    scrim = Color.Black.copy(alpha = 0.7f),
-    surfaceTint = Color.Transparent
-)
+object PulchiTheme {
+    val colors: PulchiSemanticColors
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalPulchiSemanticColors.current
 
-private val LightColorScheme = lightColorScheme(
-    primary = PulchiPurple,
-    onPrimary = Color.White,
-    primaryContainer = PulchiPurpleBg,
-    onPrimaryContainer = PulchiPurple,
-    secondary = PulchiPurpleLight,
-    onSecondary = Color.White,
-    secondaryContainer = PulchiPurpleBg,
-    onSecondaryContainer = PulchiPurple,
-    tertiary = IncomeGreen,
-    onTertiary = Color.White,
-    background = LightBackground,
-    onBackground = LightTextPrimary,
-    surface = LightCard,
-    onSurface = LightTextPrimary,
-    surfaceVariant = LightSurface,
-    onSurfaceVariant = LightTextSecondary,
-    outline = LightBorder,
-    outlineVariant = LightBorder,
-    error = ExpenseRed,
-    onError = Color.White,
-    errorContainer = ExpenseRed.copy(alpha = 0.12f),
-    onErrorContainer = DangerRed,
-    scrim = Color.Black.copy(alpha = 0.35f),
-    surfaceTint = Color.Transparent
-)
+    val spacing: PulchiSpacing
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalPulchiSpacing.current
+
+    val isDark: Boolean
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalPulchiDarkTheme.current
+}
 
 object PulchiThemeDefaults {
     val dimens: PulchiDimens
@@ -376,81 +371,211 @@ fun pulchiBudgetProgressColor(progress: Float): Color = when {
 
 @Composable
 fun pulchiOutlinedTextFieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedContainerColor = MaterialTheme.colorScheme.surface,
-    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-    disabledContainerColor = MaterialTheme.colorScheme.surface,
-    focusedBorderColor = MaterialTheme.colorScheme.primary,
-    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-    disabledBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
-    focusedTextColor = MaterialTheme.colorScheme.onSurface,
-    unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
-    cursorColor = MaterialTheme.colorScheme.primary,
-    focusedLabelColor = MaterialTheme.colorScheme.primary,
-    unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-    focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
-    unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant
+    focusedContainerColor = PulchiTheme.colors.surface2,
+    unfocusedContainerColor = PulchiTheme.colors.surface2,
+    disabledContainerColor = PulchiTheme.colors.surface1,
+    focusedBorderColor = PulchiTheme.colors.accentPrimary,
+    unfocusedBorderColor = PulchiTheme.colors.borderHairline,
+    disabledBorderColor = PulchiTheme.colors.borderHairline.copy(alpha = 0.5f),
+    focusedTextColor = PulchiTheme.colors.contentPrimary,
+    unfocusedTextColor = PulchiTheme.colors.contentPrimary,
+    cursorColor = PulchiTheme.colors.accentPrimary,
+    focusedLabelColor = PulchiTheme.colors.accentPrimary,
+    unfocusedLabelColor = PulchiTheme.colors.contentSecondary,
+    focusedPlaceholderColor = PulchiTheme.colors.contentTertiary,
+    unfocusedPlaceholderColor = PulchiTheme.colors.contentTertiary
 )
 
 @Composable
 fun pulchiPrimaryButtonColors(): ButtonColors = ButtonDefaults.buttonColors(
-    containerColor = PulchiPurple,
+    containerColor = PulchiTheme.colors.accentButtonFill,
     contentColor = Color.White,
-    disabledContainerColor = Color(0xFFE5E5EA),
-    disabledContentColor = Color(0xFFAEAEB2)
+    disabledContainerColor = PulchiTheme.colors.surface3,
+    disabledContentColor = PulchiTheme.colors.contentDisabled
 )
 
-fun Modifier.pulchiPressScale(interactionSource: InteractionSource): Modifier = composed {
+fun Modifier.pulchiPressScale(interactionSource: InteractionSource, targetScale: Float = 0.95f): Modifier = composed {
     val isPressed = interactionSource.collectIsPressedAsState().value
+    val reducedMotion = LocalPulchiReducedMotion.current
     val scale = animateFloatAsState(
-        targetValue = if (isPressed) 0.93f else 1f,
-        animationSpec = spring(stiffness = PulchiThemeDefaults.motion.fabPressStiffness, dampingRatio = Spring.DampingRatioMediumBouncy),
+        targetValue = if (isPressed && !reducedMotion) targetScale else 1f,
+        animationSpec = PulchiMotionSpecs.snappy(),
         label = "pulchiPressScale"
     )
-    scale(scale.value)
+    graphicsLayer {
+        scaleX = scale.value
+        scaleY = scale.value
+    }
+}
+
+fun Modifier.pulchiTopHighlight(color: Color): Modifier = drawBehind {
+    drawLine(
+        brush = Brush.horizontalGradient(
+            listOf(Color.Transparent, color, Color.Transparent)
+        ),
+        start = Offset(0f, 0.5f),
+        end = Offset(size.width, 0.5f),
+        strokeWidth = 1.dp.toPx()
+    )
+}
+
+fun Modifier.pulchiAmbientGlow(glowColor: Color, peakAlpha: Float = 0.08f): Modifier = drawBehind {
+    val radius = maxOf(size.width, size.height) * 0.72f
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(glowColor.copy(alpha = peakAlpha), Color.Transparent),
+            center = center,
+            radius = radius
+        ),
+        radius = radius,
+        center = center
+    )
 }
 
 @Composable
-fun pulchiStandardEnter(initialOffsetY: Dp = 24.dp): EnterTransition {
+fun pulchiStandardEnter(initialOffsetY: Dp = 20.dp): EnterTransition {
+    val reduced = LocalPulchiReducedMotion.current
+    if (reduced) return fadeIn(tween(150))
     val offsetPx = with(LocalDensity.current) { initialOffsetY.roundToPx() }
-    return fadeIn(animationSpec = tween(280, easing = EaseOut)) +
-        slideInVertically(animationSpec = tween(280, easing = EaseOut)) { offsetPx }
+    return fadeIn(animationSpec = tween(240, easing = EaseOut)) +
+        slideInVertically(animationSpec = tween(240, easing = EaseOut)) { offsetPx }
 }
 
 @Composable
-fun pulchiStandardExit(targetOffsetY: Dp = 24.dp): ExitTransition {
+fun pulchiStandardExit(targetOffsetY: Dp = 20.dp): ExitTransition {
+    val reduced = LocalPulchiReducedMotion.current
+    if (reduced) return fadeOut(tween(120))
     val offsetPx = with(LocalDensity.current) { targetOffsetY.roundToPx() }
-    return fadeOut(animationSpec = tween(220, easing = EaseIn)) +
-        slideOutVertically(animationSpec = tween(220, easing = EaseIn)) { offsetPx }
+    return fadeOut(animationSpec = tween(180, easing = EaseIn)) +
+        slideOutVertically(animationSpec = tween(180, easing = EaseIn)) { offsetPx }
 }
 
 @Composable
 fun pulchiDeleteExit(targetOffsetX: Dp = 64.dp): ExitTransition {
+    val reduced = LocalPulchiReducedMotion.current
+    if (reduced) return fadeOut(tween(120))
     val offsetPx = with(LocalDensity.current) { targetOffsetX.roundToPx() }
-    return fadeOut(animationSpec = tween(300, easing = EaseIn)) +
-        slideOutHorizontally(animationSpec = tween(300, easing = EaseIn)) { offsetPx }
+    return fadeOut(animationSpec = tween(260, easing = EaseIn)) +
+        slideOutHorizontally(animationSpec = tween(260, easing = EaseIn)) { offsetPx }
 }
 
 @Composable
 fun PulchiTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    amoled: Boolean = false,
+    dynamicColor: Boolean = false,
+    accentPreset: PulchiAccentPreset = PulchiAccentPreset.VIOLET,
+    hapticsEnabled: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
+    val context = LocalContext.current
+    val view = LocalView.current
+    val reducedMotion = rememberPulchiReducedMotion()
+
+    val baseSemantic = if (darkTheme) {
+        darkSemanticColors(accentPreset, amoled)
+    } else {
+        lightSemanticColors(accentPreset)
+    }
+
+    val colorScheme = if (dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val dyn = if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        dyn.copy(
+            background = if (darkTheme && amoled) Color.Black else dyn.background,
+            error = baseSemantic.negative,
+            tertiary = baseSemantic.positive
+        )
+    } else {
+        if (darkTheme) {
+            darkColorScheme(
+                primary = baseSemantic.accentPrimary,
+                onPrimary = Color.White,
+                primaryContainer = baseSemantic.surface3,
+                onPrimaryContainer = baseSemantic.contentPrimary,
+                secondary = baseSemantic.accentPrimary.copy(alpha = 0.85f),
+                onSecondary = baseSemantic.surface0,
+                secondaryContainer = baseSemantic.surface3,
+                onSecondaryContainer = baseSemantic.contentPrimary,
+                tertiary = baseSemantic.positive,
+                onTertiary = Color.White,
+                background = baseSemantic.surface0,
+                onBackground = baseSemantic.contentPrimary,
+                surface = baseSemantic.surface1,
+                onSurface = baseSemantic.contentPrimary,
+                surfaceVariant = baseSemantic.surface2,
+                onSurfaceVariant = baseSemantic.contentSecondary,
+                outline = baseSemantic.borderHairline,
+                outlineVariant = baseSemantic.borderStrong,
+                error = baseSemantic.negative,
+                onError = Color.White,
+                errorContainer = baseSemantic.danger,
+                onErrorContainer = baseSemantic.contentPrimary,
+                scrim = baseSemantic.scrim,
+                surfaceTint = Color.Transparent
+            )
+        } else {
+            lightColorScheme(
+                primary = baseSemantic.accentPrimary,
+                onPrimary = Color.White,
+                primaryContainer = baseSemantic.accentSubtle,
+                onPrimaryContainer = baseSemantic.accentPrimary,
+                secondary = baseSemantic.accentPrimary.copy(alpha = 0.85f),
+                onSecondary = Color.White,
+                secondaryContainer = baseSemantic.accentSubtle,
+                onSecondaryContainer = baseSemantic.accentPrimary,
+                tertiary = baseSemantic.positive,
+                onTertiary = Color.White,
+                background = baseSemantic.surface0,
+                onBackground = baseSemantic.contentPrimary,
+                surface = baseSemantic.surface1,
+                onSurface = baseSemantic.contentPrimary,
+                surfaceVariant = baseSemantic.surface2,
+                onSurfaceVariant = baseSemantic.contentSecondary,
+                outline = baseSemantic.borderHairline,
+                outlineVariant = baseSemantic.borderStrong,
+                error = baseSemantic.negative,
+                onError = Color.White,
+                errorContainer = baseSemantic.negativeSubtle,
+                onErrorContainer = baseSemantic.danger,
+                scrim = baseSemantic.scrim,
+                surfaceTint = Color.Transparent
+            )
+        }
+    }
+
+    val semantic = if (dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        baseSemantic.copy(
+            accentPrimary = colorScheme.primary,
+            accentButtonFill = colorScheme.primary,
+            accentSubtle = colorScheme.primaryContainer
+        )
+    } else {
+        baseSemantic
+    }
+
     val extendedColors = PulchiExtendedColors(
-        income = IncomeGreen,
-        expense = ExpenseRed,
-        warning = WarningAmber,
-        danger = DangerRed,
-        hint = if (darkTheme) TextHint else LightTextHint,
-        chipPurpleBackground = if (darkTheme) PulchiPurple.copy(alpha = 0.18f) else PulchiPurpleBg
+        income = semantic.positive,
+        expense = semantic.negative,
+        warning = semantic.warning,
+        danger = semantic.danger,
+        hint = semantic.contentTertiary,
+        chipPurpleBackground = semantic.accentSubtle
     )
 
-    androidx.compose.runtime.CompositionLocalProvider(
+    val haptics = remember(view, context, hapticsEnabled) {
+        PulchiHaptics(view = view, context = context, enabled = hapticsEnabled)
+    }
+
+    CompositionLocalProvider(
+        LocalPulchiSemanticColors provides semantic,
+        LocalPulchiSpacing provides PulchiSpacing(),
         LocalPulchiDimens provides PulchiDimens(),
         LocalPulchiExtendedShapes provides PulchiExtendedShapes(),
         LocalPulchiExtendedColors provides extendedColors,
         LocalPulchiMotion provides PulchiMotion(),
-        LocalPulchiDarkTheme provides darkTheme
+        LocalPulchiDarkTheme provides darkTheme,
+        LocalPulchiReducedMotion provides reducedMotion,
+        LocalPulchiHaptics provides haptics
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

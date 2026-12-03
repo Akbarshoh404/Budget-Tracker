@@ -1,0 +1,177 @@
+package uz.angrykitten.pulchi.ui.theme
+
+import androidx.compose.runtime.Immutable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+enum class PulchiAccentPreset(
+    val displayName: String,
+    val darkPrimary: Color,
+    val lightPrimary: Color,
+    val darkButtonFill: Color,
+    val lightButtonFill: Color,
+    val darkSubtle: Color,
+    val lightSubtle: Color
+) {
+    VIOLET(
+        displayName = "Pulchi Violet",
+        darkPrimary = Color(0xFF8B78FF),
+        lightPrimary = Color(0xFF6753E0),
+        darkButtonFill = Color(0xFF6A5AE0),
+        lightButtonFill = Color(0xFF5A46D1),
+        darkSubtle = Color(0x268B78FF),
+        lightSubtle = Color(0x1A6753E0)
+    ),
+    EMERALD(
+        displayName = "Emerald Mint",
+        darkPrimary = Color(0xFF1DB87E),
+        lightPrimary = Color(0xFF0D8558),
+        darkButtonFill = Color(0xFF139464),
+        lightButtonFill = Color(0xFF0B734C),
+        darkSubtle = Color(0x241DB87E),
+        lightSubtle = Color(0x1A0D8558)
+    ),
+    CHAMPAGNE(
+        displayName = "Champagne Gold",
+        darkPrimary = Color(0xFFD4A853),
+        lightPrimary = Color(0xFF9E731F),
+        darkButtonFill = Color(0xFF9E731F),
+        lightButtonFill = Color(0xFF876015),
+        darkSubtle = Color(0x24D4A853),
+        lightSubtle = Color(0x1A9E731F)
+    ),
+    COBALT(
+        displayName = "Cobalt Ink",
+        darkPrimary = Color(0xFF5B88FF),
+        lightPrimary = Color(0xFF355FE0),
+        darkButtonFill = Color(0xFF3B66E0),
+        lightButtonFill = Color(0xFF2B51C7),
+        darkSubtle = Color(0x245B88FF),
+        lightSubtle = Color(0x1A355FE0)
+    ),
+    ROSE(
+        displayName = "Rose Quartz",
+        darkPrimary = Color(0xFFE26D8A),
+        lightPrimary = Color(0xFFB83E5D),
+        darkButtonFill = Color(0xFFB83E5D),
+        lightButtonFill = Color(0xFF9E304C),
+        darkSubtle = Color(0x24E26D8A),
+        lightSubtle = Color(0x1AB83E5D)
+    ),
+    SILVER(
+        displayName = "Monochrome Silver",
+        darkPrimary = Color(0xFFB8BDCC),
+        lightPrimary = Color(0xFF3E4252),
+        darkButtonFill = Color(0xFF4B5063),
+        lightButtonFill = Color(0xFF2D313E),
+        darkSubtle = Color(0x24B8BDCC),
+        lightSubtle = Color(0x1A3E4252)
+    );
+
+    companion object {
+        fun fromKey(key: String): PulchiAccentPreset =
+            entries.firstOrNull { it.name.equals(key, ignoreCase = true) } ?: VIOLET
+    }
+}
+
+@Immutable
+data class PulchiSemanticColors(
+    val isDark: Boolean,
+    val isAmoled: Boolean,
+    val surface0: Color,
+    val surface1: Color,
+    val surface2: Color,
+    val surface3: Color,
+    val surface4: Color,
+    val contentPrimary: Color,
+    val contentSecondary: Color,
+    val contentTertiary: Color,
+    val contentDisabled: Color,
+    val accentPrimary: Color,
+    val accentButtonFill: Color,
+    val accentSubtle: Color,
+    val positive: Color,
+    val positiveSubtle: Color,
+    val negative: Color,
+    val negativeSubtle: Color,
+    val warning: Color,
+    val warningSubtle: Color,
+    val danger: Color,
+    val borderHairline: Color,
+    val borderStrong: Color,
+    val topHighlight: Color,
+    val scrim: Color
+)
+
+@Immutable
+data class PulchiSpacing(
+    val xxs: Dp = 2.dp,
+    val xs: Dp = 4.dp,
+    val sm: Dp = 8.dp,
+    val md: Dp = 12.dp,
+    val lg: Dp = 16.dp,
+    val xl: Dp = 20.dp,
+    val xxl: Dp = 24.dp,
+    val section: Dp = 32.dp,
+    val hero: Dp = 40.dp,
+    val bottomClearance: Dp = 56.dp
+)
+
+fun darkSemanticColors(accent: PulchiAccentPreset, amoled: Boolean): PulchiSemanticColors =
+    PulchiSemanticColors(
+        isDark = true,
+        isAmoled = amoled,
+        surface0 = if (amoled) Color(0xFF000000) else Color(0xFF08080F),
+        surface1 = if (amoled) Color(0xFF09090D) else Color(0xFF111118),
+        surface2 = if (amoled) Color(0xFF12121A) else Color(0xFF1A1A28),
+        surface3 = if (amoled) Color(0xFF1C1C26) else Color(0xFF252535),
+        surface4 = if (amoled) Color(0xFF262634) else Color(0xFF303044),
+        contentPrimary = Color(0xFFF5F5F8),
+        contentSecondary = if (amoled) Color(0xFF9A9AAE) else Color(0xFF9494A8),
+        contentTertiary = if (amoled) Color(0xFF74748A) else Color(0xFF6E6E84),
+        contentDisabled = Color(0xFF4A4A5E),
+        accentPrimary = accent.darkPrimary,
+        accentButtonFill = accent.darkButtonFill,
+        accentSubtle = accent.darkSubtle,
+        positive = Color(0xFF1DB87E),
+        positiveSubtle = Color(0x1F1DB87E),
+        negative = Color(0xFFEB5353),
+        negativeSubtle = Color(0x1FEB5353),
+        warning = Color(0xFFF0A030),
+        warningSubtle = Color(0x1FF0A030),
+        danger = Color(0xFFA32D2D),
+        borderHairline = if (amoled) Color(0x1AFFFFFF) else Color(0x14FFFFFF),
+        borderStrong = if (amoled) Color(0x33FFFFFF) else Color(0x29FFFFFF),
+        topHighlight = Color(0x12FFFFFF),
+        scrim = if (amoled) Color(0xCC000000) else Color(0xB3040408)
+    )
+
+fun lightSemanticColors(accent: PulchiAccentPreset): PulchiSemanticColors =
+    PulchiSemanticColors(
+        isDark = false,
+        isAmoled = false,
+        surface0 = Color(0xFFF7F6F3),
+        surface1 = Color(0xFFFFFFFF),
+        surface2 = Color(0xFFF0EEE9),
+        surface3 = Color(0xFFE7E4DD),
+        surface4 = Color(0xFFDDD9D0),
+        contentPrimary = Color(0xFF161622),
+        contentSecondary = Color(0xFF5C596E),
+        contentTertiary = Color(0xFF6D697E),
+        contentDisabled = Color(0xFF9E9AAE),
+        accentPrimary = accent.lightPrimary,
+        accentButtonFill = accent.lightButtonFill,
+        accentSubtle = accent.lightSubtle,
+        positive = Color(0xFF0D8558),
+        positiveSubtle = Color(0x1A0D8558),
+        negative = Color(0xFFC63333),
+        negativeSubtle = Color(0x17C63333),
+        warning = Color(0xFFA86200),
+        warningSubtle = Color(0x17A86200),
+        danger = Color(0xFF991F1F),
+        borderHairline = Color(0xFFE2DFD7),
+        borderStrong = Color(0xFFCCC7BC),
+        topHighlight = Color(0xB3FFFFFF),
+        scrim = Color(0x59161622)
+    )
