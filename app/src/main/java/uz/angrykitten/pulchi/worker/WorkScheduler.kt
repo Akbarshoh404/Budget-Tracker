@@ -54,10 +54,24 @@ class WorkScheduler @Inject constructor(
         WorkManager.getInstance(context).cancelUniqueWork(DAILY_REMINDER_WORK_NAME)
     }
 
+    fun scheduleDailyAutoBackup() {
+        val request = PeriodicWorkRequestBuilder<AutoBackupWorker>(1, TimeUnit.DAYS).build()
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+            AUTO_BACKUP_WORK_NAME,
+            ExistingPeriodicWorkPolicy.KEEP,
+            request
+        )
+    }
+
+    fun cancelDailyAutoBackup() {
+        WorkManager.getInstance(context).cancelUniqueWork(AUTO_BACKUP_WORK_NAME)
+    }
+
     companion object {
         const val RECURRING_WORK_NAME = "pulchi_recurring_transactions"
         const val BUDGET_ALERT_WORK_NAME = "pulchi_monthly_budget_alert"
         const val DAILY_REMINDER_WORK_NAME = "pulchi_daily_reminder"
+        const val AUTO_BACKUP_WORK_NAME = "pulchi_auto_backup"
 
         fun hasNotificationPermission(context: Context): Boolean {
             return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
