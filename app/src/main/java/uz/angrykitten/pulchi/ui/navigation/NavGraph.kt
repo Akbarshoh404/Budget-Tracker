@@ -1,12 +1,35 @@
 package uz.angrykitten.pulchi.ui.navigation
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.statusBarsPadding
+import uz.angrykitten.pulchi.ui.glass.PulchiBackdrop
+import uz.angrykitten.pulchi.ui.glass.GlassShapes
+import uz.angrykitten.pulchi.ui.glass.glass
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -156,29 +179,36 @@ fun PulchiApp(
     val currentRoute = navBackStackEntry?.destination?.route
     val showBottomBar = currentRoute in bottomNavRoutes
 
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        bottomBar = {
-            if (showBottomBar) {
-                PulchiIslandNav(
-                    navController = navController,
-                    onFabClick = { showAddSheet = true }
-                )
+    PulchiBackdrop(
+        overlay = {
+            Column(
+                modifier = Modifier.align(Alignment.BottomCenter),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                SnackbarHost(snackbarHostState)
+                AnimatedVisibility(
+                    visible = showBottomBar,
+                    enter = slideInVertically(spring(dampingRatio = 0.8f, stiffness = 380f)) { it } + fadeIn(),
+                    exit = slideOutVertically(tween(180)) { it } + fadeOut(tween(140))
+                ) {
+                    PulchiIslandNav(
+                        navController = navController,
+                        onFabClick = { showAddSheet = true }
+                    )
+                }
             }
-        },
-        containerColor = PulchiTheme.colors.surface0
-    ) { innerPadding ->
-        val enterAnim = pulchiStandardEnter()
-        val exitAnim = pulchiStandardExit()
+        }
+    ) {
+        val innerPadding = PaddingValues(0.dp)
         SharedTransitionLayout {
             NavHost(
                 navController = navController,
                 startDestination = if (showOnboarding) Screen.Onboarding.route else Screen.Home.route,
                 modifier = Modifier.padding(innerPadding),
-                enterTransition = { enterAnim },
-                exitTransition = { exitAnim },
-                popEnterTransition = { enterAnim },
-                popExitTransition = { exitAnim }
+                enterTransition = { pulchiEnter(initialState.destination.route, targetState.destination.route, push = true) },
+                exitTransition = { pulchiExit(initialState.destination.route, targetState.destination.route, push = true) },
+                popEnterTransition = { pulchiEnter(initialState.destination.route, targetState.destination.route, push = false) },
+                popExitTransition = { pulchiExit(initialState.destination.route, targetState.destination.route, push = false) }
             ) {
                 composable(Screen.Onboarding.route) {
                     OnboardingScreen(
@@ -287,6 +317,45 @@ fun PulchiApp(
     }
 }
 
+// ───────────────────────── Screen transitions (iOS push / pop + tab crossfade) ─────────────────────────
+
+private val IosEase = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
+private const val PushMs = 420
+
+private fun isTab(route: String?) = route in bottomNavRoutes
+
+private fun pulchiEnter(from: String?, to: String?, push: Boolean): EnterTransition {
+    if (isTab(from) && isTab(to)) {
+        return fadeIn(tween(260, delayMillis = 70, easing = IosEase)) +
+            scaleIn(tween(320, easing = IosEase), initialScale = 0.965f)
+    }
+    return if (push) {
+        slideInHorizontally(tween(PushMs, easing = IosEase)) { (it * 0.92f).toInt() } +
+            fadeIn(tween(220, easing = IosEase))
+    } else {
+        slideInHorizontally(tween(PushMs, easing = IosEase)) { -(it * 0.22f).toInt() } +
+            fadeIn(tween(300, delayMillis = 60, easing = IosEase)) +
+            scaleIn(tween(PushMs, easing = IosEase), initialScale = 0.97f)
+    }
+}
+
+private fun pulchiExit(from: String?, to: String?, push: Boolean): ExitTransition {
+    if (isTab(from) && isTab(to)) {
+        return fadeOut(tween(140)) + scaleOut(tween(200), targetScale = 1.02f)
+    }
+    return if (push) {
+        // Page underneath drifts left with parallax and dims out
+        slideOutHorizontally(tween(PushMs, easing = IosEase)) { -(it * 0.22f).toInt() } +
+            fadeOut(tween(260, easing = IosEase)) +
+            scaleOut(tween(PushMs, easing = IosEase), targetScale = 0.97f)
+    } else {
+        slideOutHorizontally(tween(PushMs, easing = IosEase)) { (it * 0.92f).toInt() } +
+            fadeOut(tween(260, delayMillis = 80, easing = IosEase))
+    }
+}
+
+// ───────────────────────── Liquid-glass tab bar ─────────────────────────
+
 private data class NavTabSpec(
     val route: String,
     val label: String,
@@ -342,283 +411,153 @@ private fun PulchiIslandNav(
 
     val activeIndex = tabs.indexOfFirst { currentRoute in it.matchRoutes }.coerceAtLeast(0)
 
+    fun go(idx: Int) {
+        if (idx == activeIndex) return
+        haptics.tick()
+        navController.navigate(tabs[idx].route) {
+            popUpTo(Screen.Home.route) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
+    // Compact centered capsule: the selected tab blooms open to show its label,
+    // the quick-add orb sits in the middle of the bar.
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color.Transparent,
-                        colors.surface0.copy(alpha = 0.85f),
-                        colors.surface0
-                    )
-                )
-            )
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        contentAlignment = Alignment.BottomCenter
+            .padding(bottom = 12.dp, top = 6.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Surface(
+        Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(66.dp)
-                .shadow(
-                    elevation = if (colors.isDark) 14.dp else 8.dp,
-                    shape = RoundedCornerShape(32.dp),
-                    ambientColor = colors.accentPrimary.copy(alpha = 0.14f),
-                    spotColor = Color.Black.copy(alpha = 0.4f)
-                )
-                .pulchiTopHighlight(colors.topHighlight),
-            shape = RoundedCornerShape(32.dp),
-            color = colors.surface1.copy(alpha = 0.96f),
-            border = BorderStroke(1.dp, colors.borderHairline)
+                .glass(shape = GlassShapes.capsule, blur = true, elevation = 22.dp)
+                .padding(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            BoxWithConstraints(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 6.dp, vertical = 6.dp)
-            ) {
-                val fabSlotWidth = 62.dp
-                val totalWidthPx = with(density) { maxWidth.toPx() }
-                val fabSlotPx = with(density) { fabSlotWidth.toPx() }
-                val tabWidthPx = ((totalWidthPx - fabSlotPx) / 4f).coerceAtLeast(1f)
-                val tabWidthDp = with(density) { tabWidthPx.toDp() }
-
-                fun slotStartPx(index: Int): Float =
-                    if (index < 2) tabWidthPx * index else tabWidthPx * index + fabSlotPx
-
-                val initialStart = slotStartPx(activeIndex)
-                val pillStartPx = remember { Animatable(initialStart) }
-                val pillEndPx = remember { Animatable(initialStart + tabWidthPx) }
-
-                LaunchedEffect(activeIndex, totalWidthPx) {
-                    val targetStart = slotStartPx(activeIndex)
-                    val targetEnd = targetStart + tabWidthPx
-                    if (reducedMotion) {
-                        pillStartPx.snapTo(targetStart)
-                        pillEndPx.snapTo(targetEnd)
-                    } else {
-                        val movingRight = targetStart > pillStartPx.value
-                        val fastSpec = spring<Float>(dampingRatio = 0.78f, stiffness = 520f)
-                        val trailSpec = spring<Float>(dampingRatio = 0.80f, stiffness = 270f)
-                        if (movingRight) {
-                            launch { pillEndPx.animateTo(targetEnd, fastSpec) }
-                            launch { pillStartPx.animateTo(targetStart, trailSpec) }
-                        } else {
-                            launch { pillStartPx.animateTo(targetStart, fastSpec) }
-                            launch { pillEndPx.animateTo(targetEnd, trailSpec) }
-                        }
-                    }
+            tabs.forEachIndexed { idx, tab ->
+                if (idx == 2) {
+                    QuickAddOrb(reducedMotion = reducedMotion, onClick = onFabClick)
                 }
-
-                // Liquid-stretching active indicator pill
-                val pillWidthDp = with(density) {
-                    (pillEndPx.value - pillStartPx.value).coerceAtLeast(tabWidthPx * 0.6f).toDp()
-                }
-                Box(
-                    modifier = Modifier
-                        .offset { IntOffset(pillStartPx.value.toInt(), 0) }
-                        .width(pillWidthDp)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    colors.accentSubtle.copy(alpha = 0.95f),
-                                    colors.accentSubtle.copy(alpha = 0.55f)
-                                )
-                            )
-                        )
-                        .border(1.dp, colors.accentPrimary.copy(alpha = 0.24f), RoundedCornerShape(24.dp))
+                BloomNavTab(
+                    tab = tab,
+                    isSelected = idx == activeIndex,
+                    reducedMotion = reducedMotion,
+                    onClick = { go(idx) }
                 )
-
-                Row(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // Tabs 0 & 1
-                    for (idx in 0..1) {
-                        FluidNavTab(
-                            tab = tabs[idx],
-                            isSelected = idx == activeIndex,
-                            reducedMotion = reducedMotion,
-                            modifier = Modifier.width(tabWidthDp).fillMaxHeight(),
-                            onClick = {
-                                if (idx != activeIndex) {
-                                    haptics.tick()
-                                    navController.navigate(tabs[idx].route) {
-                                        popUpTo(Screen.Home.route) { saveState = true }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                }
-                            }
-                        )
-                    }
-
-                    // Center Integrated Quick-Add Squircle
-                    Box(
-                        modifier = Modifier.width(fabSlotWidth).fillMaxHeight(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        val fabInteraction = remember { MutableInteractionSource() }
-                        val fabPressed by fabInteraction.collectIsPressedAsState()
-                        val fabScale by animateFloatAsState(
-                            targetValue = if (fabPressed) 0.86f else 1f,
-                            animationSpec = if (reducedMotion) tween(0) else spring(
-                                dampingRatio = Spring.DampingRatioMediumBouncy,
-                                stiffness = 420f
-                            ),
-                            label = "centerFabScale"
-                        )
-                        val fabRotation by animateFloatAsState(
-                            targetValue = if (fabPressed) 90f else 0f,
-                            animationSpec = if (reducedMotion) tween(0) else spring(
-                                dampingRatio = 0.7f,
-                                stiffness = 380f
-                            ),
-                            label = "centerFabRot"
-                        )
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .graphicsLayer {
-                                    scaleX = fabScale
-                                    scaleY = fabScale
-                                }
-                                .shadow(
-                                    elevation = 8.dp,
-                                    shape = RoundedCornerShape(18.dp),
-                                    ambientColor = colors.accentPrimary.copy(alpha = 0.55f),
-                                    spotColor = colors.accentPrimary.copy(alpha = 0.55f)
-                                )
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(
-                                    Brush.linearGradient(
-                                        colors = listOf(colors.accentPrimary, colors.accentButtonFill)
-                                    )
-                                )
-                                .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(18.dp))
-                                .clickable(
-                                    interactionSource = fabInteraction,
-                                    indication = null
-                                ) {
-                                    haptics.confirm()
-                                    onFabClick()
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Add,
-                                contentDescription = "Add transaction",
-                                tint = Color.White,
-                                modifier = Modifier
-                                    .size(25.dp)
-                                    .graphicsLayer { rotationZ = fabRotation }
-                            )
-                        }
-                    }
-
-                    // Tabs 2 & 3
-                    for (idx in 2..3) {
-                        FluidNavTab(
-                            tab = tabs[idx],
-                            isSelected = idx == activeIndex,
-                            reducedMotion = reducedMotion,
-                            modifier = Modifier.width(tabWidthDp).fillMaxHeight(),
-                            onClick = {
-                                if (idx != activeIndex) {
-                                    haptics.tick()
-                                    navController.navigate(tabs[idx].route) {
-                                        popUpTo(Screen.Home.route) { saveState = true }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                }
-                            }
-                        )
-                    }
-                }
             }
         }
     }
 }
 
 @Composable
-private fun FluidNavTab(
+private fun QuickAddOrb(reducedMotion: Boolean, onClick: () -> Unit) {
+    val colors = PulchiTheme.colors
+    val haptics = LocalPulchiHaptics.current
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.86f else 1f,
+        animationSpec = if (reducedMotion) tween(0) else spring(Spring.DampingRatioMediumBouncy, 420f),
+        label = "orbScale"
+    )
+    val rot by animateFloatAsState(
+        targetValue = if (pressed) 90f else 0f,
+        animationSpec = if (reducedMotion) tween(0) else spring(0.7f, 380f),
+        label = "orbRot"
+    )
+    Box(
+        modifier = Modifier
+            .padding(horizontal = 4.dp)
+            .size(56.dp)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .clip(CircleShape)
+            .background(Brush.linearGradient(listOf(colors.accentPrimary, colors.accentButtonFill)))
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color.White.copy(alpha = 0.34f), Color.Transparent, Color.White.copy(alpha = 0.06f))
+                )
+            )
+            .border(
+                1.dp,
+                Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.7f), Color.White.copy(alpha = 0.1f))),
+                CircleShape
+            )
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClickLabel = "Add transaction") {
+                haptics.confirm()
+                onClick()
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            Icons.Rounded.Add,
+            contentDescription = "Add transaction",
+            tint = Color.White,
+            modifier = Modifier.size(28.dp).graphicsLayer { rotationZ = rot }
+        )
+    }
+}
+
+@Composable
+private fun BloomNavTab(
     tab: NavTabSpec,
     isSelected: Boolean,
     reducedMotion: Boolean,
-    modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     val colors = PulchiTheme.colors
-    val interactionSource = remember { MutableInteractionSource() }
-
+    val interaction = remember { MutableInteractionSource() }
+    val labelPx = tab.label.length * 7.5f + 8f
+    val width by animateDpAsState(
+        targetValue = if (isSelected) (52f + labelPx).dp else 52.dp,
+        animationSpec = if (reducedMotion) tween(0) else spring(dampingRatio = 0.72f, stiffness = 420f),
+        label = "tabWidth_${tab.route}"
+    )
+    val lensAlpha by animateFloatAsState(
+        targetValue = if (isSelected) 1f else 0f,
+        animationSpec = if (reducedMotion) tween(0) else tween(240),
+        label = "lensAlpha_${tab.route}"
+    )
     val tint by animateColorAsState(
-        targetValue = if (isSelected) colors.accentPrimary else colors.contentTertiary,
-        animationSpec = if (reducedMotion) tween(0) else tween(200),
+        targetValue = if (isSelected) colors.accentPrimary else colors.contentSecondary,
+        animationSpec = tween(200),
         label = "tabTint_${tab.route}"
     )
-    val iconScale by animateFloatAsState(
-        targetValue = if (isSelected) 1.14f else 0.96f,
-        animationSpec = if (reducedMotion) tween(0) else spring(
-            dampingRatio = 0.55f,
-            stiffness = 420f
-        ),
-        label = "tabIconScale_${tab.route}"
-    )
-    val liftPx by animateFloatAsState(
-        targetValue = if (isSelected) -3f else 0f,
-        animationSpec = if (reducedMotion) tween(0) else spring(
-            dampingRatio = 0.65f,
-            stiffness = 380f
-        ),
-        label = "tabLift_${tab.route}"
-    )
-
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(24.dp))
-            .pulchiPressScale(interactionSource, 0.92f)
-            .semantics {
-                role = Role.Tab
-                selected = isSelected
-            }
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick
-            ),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+    Box(
+        modifier = Modifier
+            .width(width)
+            .height(56.dp)
+            .pulchiPressScale(interaction, 0.9f)
+            .semantics { role = Role.Tab; selected = isSelected }
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center
     ) {
-        Crossfade(
-            targetState = isSelected,
-            animationSpec = if (reducedMotion) tween(0) else tween(180),
-            label = "tabIcon_${tab.route}"
-        ) { active ->
+        Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = lensAlpha }
+                .glass(shape = GlassShapes.capsule, strong = true, tint = colors.accentSubtle, elevation = 0.dp)
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
-                imageVector = if (active) tab.activeIcon else tab.inactiveIcon,
+                imageVector = if (isSelected) tab.activeIcon else tab.inactiveIcon,
                 contentDescription = tab.label,
                 tint = tint,
-                modifier = Modifier
-                    .size(21.dp)
-                    .graphicsLayer {
-                        scaleX = iconScale
-                        scaleY = iconScale
-                        translationY = liftPx
-                    }
+                modifier = Modifier.size(24.dp)
             )
+            if (isSelected) {
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = tab.label,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = tint,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
         }
-        Spacer(Modifier.height(2.dp))
-        Text(
-            text = tab.label,
-            fontSize = 10.sp,
-            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-            color = tint,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
     }
 }

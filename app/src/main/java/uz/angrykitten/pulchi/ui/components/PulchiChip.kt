@@ -12,7 +12,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,16 +44,15 @@ fun PulchiChip(
     val haptics = LocalPulchiHaptics.current
     val interactionSource = remember { MutableInteractionSource() }
 
-    val bg = when {
-        !enabled -> colors.surface1
-        selected -> accentColor.copy(alpha = 0.16f)
-        else -> colors.surface2
-    }
-    val border = when {
-        !enabled -> colors.borderHairline
-        selected -> accentColor.copy(alpha = 0.7f)
-        else -> colors.borderHairline
-    }
+    val bg by animateColorAsState(
+        when {
+            !enabled -> colors.glassFill.copy(alpha = 0.4f)
+            selected -> accentColor.copy(alpha = 0.22f)
+            else -> colors.glassFill
+        },
+        label = "chipBg"
+    )
+    val border = if (selected) accentColor.copy(alpha = 0.55f) else colors.glassRimBottom
     val textColor = when {
         !enabled -> colors.contentDisabled
         selected -> accentColor
@@ -66,11 +67,11 @@ fun PulchiChip(
         enabled = enabled,
         interactionSource = interactionSource,
         color = bg,
-        border = BorderStroke(if (selected) 1.dp else 0.5.dp, border),
-        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(if (selected) 1.dp else 0.75.dp, border),
+        shape = RoundedCornerShape(50),
         modifier = modifier
             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-            .pulchiPressScale(interactionSource, 0.96f)
+            .pulchiPressScale(interactionSource, 0.94f)
             .semantics {
                 this.selected = selected
                 this.role = Role.Checkbox

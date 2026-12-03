@@ -28,7 +28,7 @@ fun PulchiSectionHeader(
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.headlineSmall,
+            style = MaterialTheme.typography.headlineMedium,
             color = colors.contentPrimary
         )
         if (actionLabel != null && onActionClick != null) {

@@ -93,25 +93,6 @@ val LightTextSecondary = Color(0xFF5C596E)
 val LightTextHint = Color(0xFF9E9AAE)
 
 @OptIn(ExperimentalTextApi::class)
-val DmSans = FontFamily(
-    Font(
-        resId = R.font.dm_sans_variable,
-        weight = FontWeight.Normal,
-        variationSettings = FontVariation.Settings(FontVariation.weight(400))
-    ),
-    Font(
-        resId = R.font.dm_sans_variable,
-        weight = FontWeight.Medium,
-        variationSettings = FontVariation.Settings(FontVariation.weight(500))
-    ),
-    Font(
-        resId = R.font.dm_sans_variable,
-        weight = FontWeight.SemiBold,
-        variationSettings = FontVariation.Settings(FontVariation.weight(600))
-    )
-)
-
-@OptIn(ExperimentalTextApi::class)
 val InterNumeric = FontFamily(
     Font(
         resId = R.font.inter_variable,
@@ -127,16 +108,24 @@ val InterNumeric = FontFamily(
         resId = R.font.inter_variable,
         weight = FontWeight.SemiBold,
         variationSettings = FontVariation.Settings(FontVariation.weight(600))
+    ),
+    Font(
+        resId = R.font.inter_variable,
+        weight = FontWeight.Bold,
+        variationSettings = FontVariation.Settings(FontVariation.weight(700))
     )
 )
+
+/** Display/body family. Inter is the closest bundled stand-in for SF Pro. */
+val DmSans: FontFamily get() = InterNumeric
 
 val PulchiTypography = Typography(
     displayLarge = TextStyle(
         fontFamily = InterNumeric,
-        fontWeight = FontWeight.Medium,
-        fontSize = 38.sp,
-        lineHeight = 44.sp,
-        letterSpacing = (-0.8).sp,
+        fontWeight = FontWeight.Bold,
+        fontSize = 44.sp,
+        lineHeight = 50.sp,
+        letterSpacing = (-1.4).sp,
         fontFeatureSettings = "tnum, lnum"
     ),
     displayMedium = TextStyle(
@@ -157,10 +146,10 @@ val PulchiTypography = Typography(
     ),
     headlineLarge = TextStyle(
         fontFamily = DmSans,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 24.sp,
-        lineHeight = 30.sp,
-        letterSpacing = (-0.3).sp
+        fontWeight = FontWeight.Bold,
+        fontSize = 32.sp,
+        lineHeight = 38.sp,
+        letterSpacing = (-0.9).sp
     ),
     headlineMedium = TextStyle(
         fontFamily = DmSans,
@@ -230,11 +219,11 @@ val PulchiTypography = Typography(
 )
 
 val PulchiShapes = Shapes(
-    extraSmall = RoundedCornerShape(6.dp),
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(14.dp),
-    large = RoundedCornerShape(18.dp),
-    extraLarge = RoundedCornerShape(24.dp)
+    extraSmall = RoundedCornerShape(10.dp),
+    small = RoundedCornerShape(14.dp),
+    medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(28.dp),
+    extraLarge = RoundedCornerShape(36.dp)
 )
 
 @Immutable
@@ -371,11 +360,11 @@ fun pulchiBudgetProgressColor(progress: Float): Color = when {
 
 @Composable
 fun pulchiOutlinedTextFieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedContainerColor = PulchiTheme.colors.surface2,
-    unfocusedContainerColor = PulchiTheme.colors.surface2,
-    disabledContainerColor = PulchiTheme.colors.surface1,
-    focusedBorderColor = PulchiTheme.colors.accentPrimary,
-    unfocusedBorderColor = PulchiTheme.colors.borderHairline,
+    focusedContainerColor = PulchiTheme.colors.glassFillStrong,
+    unfocusedContainerColor = PulchiTheme.colors.glassFill,
+    disabledContainerColor = PulchiTheme.colors.glassFill.copy(alpha = 0.5f),
+    focusedBorderColor = PulchiTheme.colors.accentPrimary.copy(alpha = 0.85f),
+    unfocusedBorderColor = PulchiTheme.colors.glassRimBottom,
     disabledBorderColor = PulchiTheme.colors.borderHairline.copy(alpha = 0.5f),
     focusedTextColor = PulchiTheme.colors.contentPrimary,
     unfocusedTextColor = PulchiTheme.colors.contentPrimary,
@@ -390,7 +379,7 @@ fun pulchiOutlinedTextFieldColors() = OutlinedTextFieldDefaults.colors(
 fun pulchiPrimaryButtonColors(): ButtonColors = ButtonDefaults.buttonColors(
     containerColor = PulchiTheme.colors.accentButtonFill,
     contentColor = Color.White,
-    disabledContainerColor = PulchiTheme.colors.surface3,
+    disabledContainerColor = PulchiTheme.colors.glassFill,
     disabledContentColor = PulchiTheme.colors.contentDisabled
 )
 
@@ -399,7 +388,7 @@ fun Modifier.pulchiPressScale(interactionSource: InteractionSource, targetScale:
     val reducedMotion = LocalPulchiReducedMotion.current
     val scale = animateFloatAsState(
         targetValue = if (isPressed && !reducedMotion) targetScale else 1f,
-        animationSpec = PulchiMotionSpecs.snappy(),
+        animationSpec = spring(dampingRatio = 0.62f, stiffness = 520f),
         label = "pulchiPressScale"
     )
     graphicsLayer {
@@ -582,7 +571,11 @@ fun PulchiTheme(
         LocalPulchiPrivacyMode provides privacyMode
     ) {
         MaterialTheme(
-            colorScheme = colorScheme,
+            colorScheme = colorScheme.copy(
+                surfaceContainerHighest = Color(0x52787880),
+                surfaceContainerHigh = semantic.glassFillStrong,
+                surfaceContainer = semantic.glassFill
+            ),
             typography = PulchiTypography,
             shapes = PulchiShapes,
             content = content

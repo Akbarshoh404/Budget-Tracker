@@ -78,7 +78,7 @@ fun WalletsScreen(
     var showAddSheet by remember { mutableStateOf(false) }
 
     Scaffold(
-        containerColor = colors.surface0,
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         floatingActionButton = {
             FloatingActionButton(
                 onClick = { showAddSheet = true },

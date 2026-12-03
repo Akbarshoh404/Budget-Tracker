@@ -1,6 +1,7 @@
 package uz.angrykitten.pulchi.ui.components
 
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import uz.angrykitten.pulchi.ui.motion.LocalPulchiHaptics
 import uz.angrykitten.pulchi.ui.motion.LocalPulchiReducedMotion
 import uz.angrykitten.pulchi.ui.motion.PulchiMotionSpecs
+import uz.angrykitten.pulchi.ui.glass.glass
 import uz.angrykitten.pulchi.ui.theme.PulchiTheme
 
 @Composable
@@ -51,15 +53,13 @@ fun <T> PulchiSegmentedControl(
         modifier = modifier
             .fillMaxWidth()
             .height(48.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(colors.surface1)
-            .border(0.5.dp, colors.borderHairline, RoundedCornerShape(14.dp))
+            .glass(shape = RoundedCornerShape(50), elevation = 0.dp)
             .padding(4.dp)
     ) {
         val segmentWidth = maxWidth / options.size
         val indicatorOffset by animateDpAsState(
             targetValue = segmentWidth * selectedIndex,
-            animationSpec = if (reducedMotion) PulchiMotionSpecs.enterTween(0) else PulchiMotionSpecs.snappy(),
+            animationSpec = if (reducedMotion) PulchiMotionSpecs.enterTween(0) else spring(dampingRatio = 0.72f, stiffness = 480f),
             label = "segmentOffset"
         )
 
@@ -68,8 +68,7 @@ fun <T> PulchiSegmentedControl(
                 .offset(x = indicatorOffset)
                 .width(segmentWidth)
                 .fillMaxHeight()
-                .clip(RoundedCornerShape(10.dp))
-                .background(colors.surface3)
+                .glass(shape = RoundedCornerShape(50), strong = true, tint = colors.accentSubtle, elevation = 4.dp)
         )
 
         Row(modifier = Modifier.fillMaxWidth().fillMaxHeight()) {
@@ -79,7 +78,7 @@ fun <T> PulchiSegmentedControl(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(50))
                         .semantics {
                             selected = isSelected
                         }

@@ -127,7 +127,7 @@ fun GoalsScreen(
     }
 
     Scaffold(
-        containerColor = colors.surface0
+        containerColor = androidx.compose.ui.graphics.Color.Transparent
     ) { padding ->
         Box(
             modifier = Modifier

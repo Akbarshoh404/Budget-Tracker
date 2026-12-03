@@ -123,7 +123,7 @@ fun SettingsScreen(
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        containerColor = colors.surface0
+        containerColor = androidx.compose.ui.graphics.Color.Transparent
     ) { padding ->
         LazyColumn(
             modifier = Modifier

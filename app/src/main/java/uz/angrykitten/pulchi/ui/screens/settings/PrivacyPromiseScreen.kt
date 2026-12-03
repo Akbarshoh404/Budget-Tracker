@@ -33,7 +33,7 @@ import uz.angrykitten.pulchi.ui.theme.PulchiTheme
 @Composable
 fun PrivacyPromiseScreen(onBack: () -> Unit) {
     val colors = PulchiTheme.colors
-    Scaffold(containerColor = colors.surface0) { padding ->
+    Scaffold(containerColor = androidx.compose.ui.graphics.Color.Transparent) { padding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()

@@ -84,7 +84,7 @@ fun CategoryTagManagerScreen(
     var showTagDialog by remember { mutableStateOf(false) }
 
     Scaffold(
-        containerColor = colors.surface0
+        containerColor = androidx.compose.ui.graphics.Color.Transparent
     ) { padding ->
         LazyColumn(
             modifier = Modifier

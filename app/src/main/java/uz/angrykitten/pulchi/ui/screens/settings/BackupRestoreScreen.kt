@@ -91,7 +91,7 @@ fun BackupRestoreScreen(
         }
     }
 
-    Scaffold(containerColor = colors.surface0) { padding ->
+    Scaffold(containerColor = androidx.compose.ui.graphics.Color.Transparent) { padding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()

@@ -76,7 +76,7 @@ fun BudgetsScreen(
         BudgetHealthTier.CRITICAL -> colors.negative
     }
 
-    Scaffold(containerColor = colors.surface0) { padding ->
+    Scaffold(containerColor = androidx.compose.ui.graphics.Color.Transparent) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),

@@ -74,7 +74,7 @@ fun TransactionDetailScreen(
     val wallet = uiState.wallets.find { it.id == tx?.walletId }
     val targetWallet = uiState.wallets.find { it.id == tx?.transferTargetWalletId }
 
-    Scaffold(containerColor = colors.surface0) { padding ->
+    Scaffold(containerColor = androidx.compose.ui.graphics.Color.Transparent) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()

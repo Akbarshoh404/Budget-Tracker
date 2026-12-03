@@ -1,6 +1,8 @@
 package uz.angrykitten.pulchi.ui.screens.home
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -32,6 +34,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -42,6 +47,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import uz.angrykitten.pulchi.domain.model.Money
 import uz.angrykitten.pulchi.domain.model.MoneyFormatter
 import uz.angrykitten.pulchi.domain.usecase.InsightKind
+import uz.angrykitten.pulchi.ui.components.GlassIconButton
+import uz.angrykitten.pulchi.ui.components.StaggerIn
 import uz.angrykitten.pulchi.ui.components.PulchiBudgetBar
 import uz.angrykitten.pulchi.ui.components.PulchiEmptyState
 import uz.angrykitten.pulchi.ui.components.PulchiHeroBalance
@@ -86,54 +93,65 @@ fun HomeScreen(
 
     val walletListState = rememberLazyListState()
 
-    Scaffold(containerColor = colors.surface0) { padding ->
+    // Entrance choreography plays once per session, never on scroll-back or tab revisit.
+    var introPlayed by rememberSaveable { mutableStateOf(false) }
+    val playIntro = !introPlayed
+    LaunchedEffect(Unit) {
+        delay(900)
+        introPlayed = true
+    }
+    val hour = cal.get(Calendar.HOUR_OF_DAY)
+    val greeting = when {
+        hour < 5 -> "Late night"
+        hour < 12 -> "Good morning"
+        hour < 18 -> "Good afternoon"
+        else -> "Good evening"
+    }
+
+    Scaffold(containerColor = androidx.compose.ui.graphics.Color.Transparent) { padding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            contentPadding = PaddingValues(start = spacing.xl, end = spacing.xl, top = spacing.sm, bottom = spacing.md),
-            verticalArrangement = Arrangement.spacedBy(spacing.md)
+            contentPadding = PaddingValues(start = spacing.xl, end = spacing.xl, top = spacing.lg, bottom = spacing.md),
+            verticalArrangement = Arrangement.spacedBy(spacing.lg)
         ) {
-            // Top Header
+            // Top Header — iOS large title with glass toolbar buttons
             item(key = "header") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text(
-                            text = "Pulchi",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = colors.contentPrimary
-                        )
-                        Text(
-                            text = "$cycleTitle · ${uiState.safeToSpend.daysRemaining}d left",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.contentSecondary
-                        )
-                    }
-                    Row {
-                        IconButton(
-                            onClick = {
-                                haptics.tick()
-                                viewModel.togglePrivacyMode()
-                            },
-                            modifier = Modifier.defaultMinSize(48.dp, 48.dp)
-                        ) {
-                            Icon(
-                                imageVector = if (uiState.privacyMasked) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                contentDescription = if (uiState.privacyMasked) "Show amounts" else "Hide amounts",
-                                tint = colors.contentSecondary
+                StaggerIn(index = 0, enabled = playIntro) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = greeting,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = colors.contentSecondary
+                            )
+                            Text(
+                                text = "Overview",
+                                style = MaterialTheme.typography.headlineLarge,
+                                color = colors.contentPrimary
+                            )
+                            Text(
+                                text = "$cycleTitle · ${uiState.safeToSpend.daysRemaining}d left",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.contentTertiary
                             )
                         }
-                        IconButton(
-                            onClick = onNavigateSearch,
-                            modifier = Modifier.defaultMinSize(48.dp, 48.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Search,
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            GlassIconButton(
+                                icon = if (uiState.privacyMasked) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                contentDescription = if (uiState.privacyMasked) "Show amounts" else "Hide amounts",
+                                onClick = { viewModel.togglePrivacyMode() },
+                                tint = colors.contentSecondary
+                            )
+                            GlassIconButton(
+                                icon = Icons.Default.Search,
                                 contentDescription = "Search transactions",
+                                onClick = onNavigateSearch,
                                 tint = colors.contentSecondary
                             )
                         }
@@ -156,9 +174,14 @@ fun HomeScreen(
                     "Income minus expenses this cycle"
                 }
 
+                StaggerIn(index = 1, enabled = playIntro) {
                 PulchiSurfaceCard(
-                    containerColor = colors.surface1,
-                    onClick = { showFormulaDetails = !showFormulaDetails }
+                    containerColor = colors.accentSubtle,
+                    strong = true,
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(34.dp),
+                    contentPadding = PaddingValues(24.dp),
+                    onClick = { showFormulaDetails = !showFormulaDetails },
+                    modifier = Modifier.animateContentSize(spring(dampingRatio = 0.8f, stiffness = 400f))
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -210,10 +233,12 @@ fun HomeScreen(
                         }
                     }
                 }
+                }
             }
 
             // Stat Pills (Income / Expenses)
             item(key = "stats_pills") {
+                StaggerIn(index = 2, enabled = playIntro) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(spacing.sm)
@@ -235,11 +260,13 @@ fun HomeScreen(
                         modifier = Modifier.weight(1f)
                     )
                 }
+                }
             }
 
             // Budget Summary Card (1-tap to BudgetsScreen)
             if (uiState.totalBudgetLimitMinor > 0L) {
                 item(key = "budget_card") {
+                    StaggerIn(index = 3, enabled = playIntro) {
                     PulchiSurfaceCard(onClick = onNavigateBudgets) {
                         PulchiBudgetBar(
                             label = "Monthly budget",
@@ -248,6 +275,7 @@ fun HomeScreen(
                             currencySymbol = uiState.currencySymbol,
                             privacyMasked = uiState.privacyMasked
                         )
+                    }
                     }
                 }
             }
@@ -273,10 +301,9 @@ fun HomeScreen(
                                 borderColor = if (isSelected) colors.accentPrimary else colors.borderHairline,
                                 onClick = { viewModel.selectWallet(summary.wallet.id) },
                                 modifier = Modifier
-                                    .width(if (uiState.walletSummaries.size == 1) 196.dp else 156.dp)
+                                    .width(if (uiState.walletSummaries.size == 1) 208.dp else 168.dp)
                                     .graphicsLayer {
-                                        val offset = walletListState.firstVisibleItemScrollOffset
-                                        rotationY = (offset * 0.008f).coerceIn(-3f, 3f)
+
                                     }
                             ) {
                                 Icon(

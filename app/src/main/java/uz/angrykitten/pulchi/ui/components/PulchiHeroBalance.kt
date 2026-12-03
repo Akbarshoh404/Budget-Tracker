@@ -172,8 +172,8 @@ fun PulchiHeroBalance(
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = colors.contentSecondary
+            style = MaterialTheme.typography.titleMedium,
+            color = colors.contentPrimary.copy(alpha = 0.78f)
         )
         PulchiMoneyText(
             money = money,
@@ -187,7 +187,7 @@ fun PulchiHeroBalance(
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = colors.contentTertiary
+                color = colors.contentPrimary.copy(alpha = 0.62f)
             )
         }
     }

@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import uz.angrykitten.pulchi.domain.model.Money
+import uz.angrykitten.pulchi.ui.glass.glass
 import uz.angrykitten.pulchi.ui.theme.PulchiTheme
 
 @Composable
@@ -37,13 +38,12 @@ fun PulchiStatPill(
     val bg: Color = if (isPositive) colors.positiveSubtle else colors.negativeSubtle
 
     Surface(
-        modifier = modifier,
-        color = bg,
-        border = BorderStroke(0.5.dp, tint.copy(alpha = 0.25f)),
-        shape = RoundedCornerShape(14.dp)
+        modifier = modifier.glass(shape = RoundedCornerShape(22.dp), tint = bg, elevation = 8.dp),
+        color = Color.Transparent,
+        shape = RoundedCornerShape(22.dp)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {

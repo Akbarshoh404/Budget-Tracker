@@ -73,6 +73,7 @@ import uz.angrykitten.pulchi.ui.components.PulchiSurfaceCard
 import uz.angrykitten.pulchi.ui.components.PulchiToastHost
 import uz.angrykitten.pulchi.ui.components.PulchiTransactionRow
 import uz.angrykitten.pulchi.ui.motion.LocalPulchiHaptics
+import uz.angrykitten.pulchi.ui.glass.glassBar
 import uz.angrykitten.pulchi.ui.theme.PulchiTheme
 import uz.angrykitten.pulchi.ui.theme.pulchiStandardEnter
 import uz.angrykitten.pulchi.ui.theme.pulchiStandardExit
@@ -115,7 +116,7 @@ fun TransactionsScreen(
                 }
             }
         },
-        containerColor = colors.surface0
+        containerColor = androidx.compose.ui.graphics.Color.Transparent
     ) { padding ->
         Column(
             modifier = Modifier
@@ -170,7 +171,7 @@ fun TransactionsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(colors.surface0)
+                            .glassBar()
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween

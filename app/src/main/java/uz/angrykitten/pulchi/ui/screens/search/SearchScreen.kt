@@ -63,7 +63,7 @@ fun SearchScreen(
     }
 
     Scaffold(
-        containerColor = colors.surface0
+        containerColor = androidx.compose.ui.graphics.Color.Transparent
     ) { padding ->
         Column(
             modifier = Modifier

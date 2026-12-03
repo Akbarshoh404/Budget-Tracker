@@ -127,6 +127,9 @@ dependencies {
 
     // Coil image loading
     implementation(libs.coil.compose)
+
+    // Backdrop blur for liquid-glass chrome
+    implementation(libs.haze)
     implementation(libs.androidx.profileinstaller)
 
     testImplementation(libs.junit)

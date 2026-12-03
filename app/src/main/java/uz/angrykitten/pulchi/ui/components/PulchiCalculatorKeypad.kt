@@ -1,6 +1,7 @@
 package uz.angrykitten.pulchi.ui.components
 
 import androidx.compose.foundation.background
+import uz.angrykitten.pulchi.ui.glass.glass
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -186,9 +187,13 @@ private fun KeypadButton(
             .defaultMinSize(minWidth = 48.dp, minHeight = 52.dp)
             .height(52.dp)
             .pulchiPressScale(interactionSource, 0.93f)
-            .clip(RoundedCornerShape(14.dp))
-            .background(bg)
-            .border(0.5.dp, colors.borderHairline, RoundedCornerShape(14.dp))
+            .glass(
+                shape = RoundedCornerShape(22.dp),
+                strong = !isOperator && !isEquals,
+                tint = if (isEquals || isOperator) bg else androidx.compose.ui.graphics.Color.Unspecified,
+                elevation = 0.dp
+            )
+            .clip(RoundedCornerShape(22.dp))
             .semantics {
                 contentDescription = when (label) {
                     "⌫" -> "Backspace"

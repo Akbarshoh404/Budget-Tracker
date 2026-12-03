@@ -101,7 +101,17 @@ data class PulchiSemanticColors(
     val borderHairline: Color,
     val borderStrong: Color,
     val topHighlight: Color,
-    val scrim: Color
+    val scrim: Color,
+    // Liquid-glass layer
+    val glassFill: Color = Color.Unspecified,
+    val glassFillStrong: Color = Color.Unspecified,
+    val glassTint: Color = Color.Unspecified,
+    val glassRimTop: Color = Color.Unspecified,
+    val glassRimBottom: Color = Color.Unspecified,
+    val glassShadow: Color = Color.Unspecified,
+    val auroraA: Color = Color.Unspecified,
+    val auroraB: Color = Color.Unspecified,
+    val auroraC: Color = Color.Unspecified
 )
 
 @Immutable
@@ -115,14 +125,14 @@ data class PulchiSpacing(
     val xxl: Dp = 24.dp,
     val section: Dp = 32.dp,
     val hero: Dp = 40.dp,
-    val bottomClearance: Dp = 56.dp
+    val bottomClearance: Dp = 96.dp
 )
 
 fun darkSemanticColors(accent: PulchiAccentPreset, amoled: Boolean): PulchiSemanticColors =
     PulchiSemanticColors(
         isDark = true,
         isAmoled = amoled,
-        surface0 = if (amoled) Color(0xFF000000) else Color(0xFF08080F),
+        surface0 = if (amoled) Color(0xFF000000) else Color(0xFF05050B),
         surface1 = if (amoled) Color(0xFF09090D) else Color(0xFF111118),
         surface2 = if (amoled) Color(0xFF12121A) else Color(0xFF1A1A28),
         surface3 = if (amoled) Color(0xFF1C1C26) else Color(0xFF252535),
@@ -144,14 +154,23 @@ fun darkSemanticColors(accent: PulchiAccentPreset, amoled: Boolean): PulchiSeman
         borderHairline = if (amoled) Color(0x1AFFFFFF) else Color(0x14FFFFFF),
         borderStrong = if (amoled) Color(0x33FFFFFF) else Color(0x29FFFFFF),
         topHighlight = Color(0x12FFFFFF),
-        scrim = if (amoled) Color(0xCC000000) else Color(0xB3040408)
+        scrim = if (amoled) Color(0xCC000000) else Color(0xB3040408),
+        glassFill = Color(0x14FFFFFF),
+        glassFillStrong = Color(0x24FFFFFF),
+        glassTint = Color(0xFF0B0B14).copy(alpha = if (amoled) 0.45f else 0.38f),
+        glassRimTop = Color(0x66FFFFFF),
+        glassRimBottom = Color(0x0FFFFFFF),
+        glassShadow = Color(0x66000000),
+        auroraA = accent.darkPrimary.copy(alpha = if (amoled) 0.20f else 0.30f),
+        auroraB = Color(0xFF2E7BFF).copy(alpha = if (amoled) 0.12f else 0.20f),
+        auroraC = Color(0xFFE26DD0).copy(alpha = if (amoled) 0.08f else 0.14f)
     )
 
 fun lightSemanticColors(accent: PulchiAccentPreset): PulchiSemanticColors =
     PulchiSemanticColors(
         isDark = false,
         isAmoled = false,
-        surface0 = Color(0xFFF7F6F3),
+        surface0 = Color(0xFFF2F2F7),
         surface1 = Color(0xFFFFFFFF),
         surface2 = Color(0xFFF0EEE9),
         surface3 = Color(0xFFE7E4DD),
@@ -173,5 +192,14 @@ fun lightSemanticColors(accent: PulchiAccentPreset): PulchiSemanticColors =
         borderHairline = Color(0xFFE2DFD7),
         borderStrong = Color(0xFFCCC7BC),
         topHighlight = Color(0xB3FFFFFF),
-        scrim = Color(0x59161622)
+        scrim = Color(0x59161622),
+        glassFill = Color(0x8CFFFFFF),
+        glassFillStrong = Color(0xBFFFFFFF),
+        glassTint = Color(0xFFFFFFFF).copy(alpha = 0.30f),
+        glassRimTop = Color(0xFFFFFFFF),
+        glassRimBottom = Color(0x33FFFFFF),
+        glassShadow = Color(0x2E1F1B3A),
+        auroraA = accent.lightPrimary.copy(alpha = 0.26f),
+        auroraB = Color(0xFF3B9BFF).copy(alpha = 0.22f),
+        auroraC = Color(0xFFFF8FB8).copy(alpha = 0.20f)
     )

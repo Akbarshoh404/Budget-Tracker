@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import uz.angrykitten.pulchi.ui.glass.GlassShapes
 import uz.angrykitten.pulchi.ui.theme.PulchiTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -33,15 +34,16 @@ fun PulchiBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
-        containerColor = colors.surface1,
+        containerColor = colors.surface1.copy(alpha = 0.985f),
         scrimColor = colors.scrim,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        shape = GlassShapes.sheet,
+        tonalElevation = 0.dp,
         dragHandle = {
             Box(
                 modifier = Modifier
-                    .padding(top = 12.dp, bottom = 6.dp)
-                    .width(36.dp)
-                    .height(4.dp)
+                    .padding(top = 10.dp, bottom = 8.dp)
+                    .width(40.dp)
+                    .height(5.dp)
                     .clip(RoundedCornerShape(50))
                     .background(colors.borderStrong)
             )
@@ -62,7 +64,7 @@ fun PulchiDialog(
     val colors = PulchiTheme.colors
     AlertDialog(
         onDismissRequest = onDismissRequest,
-        containerColor = colors.surface2,
+        containerColor = colors.surface1.copy(alpha = 0.96f),
         titleContentColor = colors.contentPrimary,
         textContentColor = colors.contentSecondary,
         shape = MaterialTheme.shapes.xlCompat(),
