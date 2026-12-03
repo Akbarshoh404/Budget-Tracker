@@ -1,291 +1,439 @@
 package uz.angrykitten.pulchi.ui.screens.home
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import uz.angrykitten.pulchi.ui.components.BudgetLimitBar
-import uz.angrykitten.pulchi.ui.components.EmptyState
-import uz.angrykitten.pulchi.ui.components.TransactionCard
-import uz.angrykitten.pulchi.ui.theme.PulchiThemeDefaults
-import uz.angrykitten.pulchi.ui.theme.expense
-import uz.angrykitten.pulchi.ui.theme.income
-import uz.angrykitten.pulchi.ui.util.formatCurrency
+import uz.angrykitten.pulchi.domain.model.Money
+import uz.angrykitten.pulchi.domain.model.MoneyFormatter
+import uz.angrykitten.pulchi.domain.usecase.InsightKind
+import uz.angrykitten.pulchi.ui.components.PulchiBudgetBar
+import uz.angrykitten.pulchi.ui.components.PulchiEmptyState
+import uz.angrykitten.pulchi.ui.components.PulchiHeroBalance
+import uz.angrykitten.pulchi.ui.components.PulchiMoneyText
+import uz.angrykitten.pulchi.ui.components.PulchiProgressRing
+import uz.angrykitten.pulchi.ui.components.PulchiSectionHeader
+import uz.angrykitten.pulchi.ui.components.PulchiStatPill
+import uz.angrykitten.pulchi.ui.components.PulchiSurfaceCard
+import uz.angrykitten.pulchi.ui.components.PulchiTransactionRow
+import uz.angrykitten.pulchi.ui.motion.LocalPulchiHaptics
+import uz.angrykitten.pulchi.ui.theme.PulchiTheme
+import uz.angrykitten.pulchi.ui.theme.pulchiBudgetProgressColor
+import uz.angrykitten.pulchi.ui.util.formatShortDate
+import uz.angrykitten.pulchi.ui.util.formatTransactionDate
 import uz.angrykitten.pulchi.ui.util.monthName
 import java.util.Calendar
-import kotlin.math.abs
+import kotlin.math.roundToInt
 
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel(),
-    onSeeAll: () -> Unit = {}
+    onSeeAll: () -> Unit = {},
+    onNavigateSearch: () -> Unit = {},
+    onNavigateBudgets: () -> Unit = {},
+    onNavigateWallets: () -> Unit = {},
+    onOpenTransaction: (Long) -> Unit = {},
+    onQuickAdd: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val income = uiState.monthlyIncome
-    val expenses = uiState.monthlyExpenses
-    val totalLimit = uiState.totalBudgetLimit
-    val balance = uiState.balance
-    val currency = uiState.currencySymbol
-    val dims = PulchiThemeDefaults.dimens
+    val colors = PulchiTheme.colors
+    val spacing = PulchiTheme.spacing
+    val haptics = LocalPulchiHaptics.current
+    var showFormulaDetails by remember { mutableStateOf(false) }
 
     val cal = Calendar.getInstance()
-    val currentMonth = monthName(cal.get(Calendar.MONTH) + 1)
-    val currentYear = cal.get(Calendar.YEAR)
+    val cycleTitle = "${monthName(cal.get(Calendar.MONTH) + 1)} ${cal.get(Calendar.YEAR)}"
 
-    val animatedBalance by animateFloatAsState(
-        targetValue = balance.toFloat(),
-        animationSpec = tween(
-            durationMillis = PulchiThemeDefaults.motion.balanceCountDurationMillis,
-            easing = FastOutSlowInEasing
-        ),
-        label = "homeBalance"
-    )
+    val budgetProgress = if (uiState.totalBudgetLimitMinor > 0L) {
+        (uiState.monthlyExpensesMinor.toFloat() / uiState.totalBudgetLimitMinor.toFloat()).coerceIn(0f, 1f)
+    } else 0f
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background
-    ) { padding ->
-        Column(
+    val walletListState = rememberLazyListState()
+
+    Scaffold(containerColor = colors.surface0) { padding ->
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = dims.spacingMD),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+                .padding(padding),
+            contentPadding = PaddingValues(horizontal = spacing.xl, vertical = spacing.md),
+            verticalArrangement = Arrangement.spacedBy(spacing.lg)
         ) {
-            Text(
-                text = "$currentMonth $currentYear",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            if (uiState.wallets.isNotEmpty()) {
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(dims.spacingXS),
-                    contentPadding = PaddingValues(horizontal = 0.dp)
+            // Top Header
+            item(key = "header") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    item {
-                        WalletChip(
-                            icon = "\uD83D\uDCB3",
-                            name = "All",
-                            isSelected = uiState.selectedWalletId == null,
-                            onClick = { viewModel.selectWallet(null) }
-                        )
-                    }
-                    items(uiState.wallets) { wallet ->
-                        WalletChip(
-                            icon = wallet.icon,
-                            name = wallet.name,
-                            isSelected = uiState.selectedWalletId == wallet.id,
-                            onClick = { viewModel.selectWallet(wallet.id) }
-                        )
-                    }
-                }
-            }
-
-            Text(
-                text = if (animatedBalance >= 0f) {
-                    "+${formatCurrency(animatedBalance.toDouble(), currency)}"
-                } else {
-                    "\u2212${formatCurrency(abs(animatedBalance.toDouble()), currency)}"
-                },
-                style = MaterialTheme.typography.displayLarge,
-                color = if (balance >= 0) MaterialTheme.colorScheme.income else MaterialTheme.colorScheme.expense,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(dims.spacingSM)
-            ) {
-                MetricCard(
-                    label = "Income",
-                    amount = formatCurrency(income, currency),
-                    color = MaterialTheme.colorScheme.income,
-                    modifier = Modifier.weight(1f)
-                )
-                MetricCard(
-                    label = "Expenses",
-                    amount = formatCurrency(expenses, currency),
-                    color = MaterialTheme.colorScheme.expense,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            if (totalLimit > 0) {
-                PulchiSurfaceCard {
-                    Column(modifier = Modifier.padding(dims.spacingMD)) {
+                    Column {
                         Text(
-                            text = "Monthly budget used",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = "Pulchi",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = colors.contentPrimary
                         )
-                        Spacer(modifier = Modifier.height(dims.spacingSM))
-                        BudgetLimitBar(
-                            label = "",
-                            spent = expenses,
-                            limit = totalLimit,
-                            currencySymbol = currency
+                        Text(
+                            text = "$cycleTitle · ${uiState.safeToSpend.daysRemaining}d left",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.contentSecondary
                         )
                     }
+                    Row {
+                        IconButton(
+                            onClick = {
+                                haptics.tick()
+                                viewModel.togglePrivacyMode()
+                            },
+                            modifier = Modifier.defaultMinSize(48.dp, 48.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (uiState.privacyMasked) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                contentDescription = if (uiState.privacyMasked) "Show amounts" else "Hide amounts",
+                                tint = colors.contentSecondary
+                            )
+                        }
+                        IconButton(
+                            onClick = onNavigateSearch,
+                            modifier = Modifier.defaultMinSize(48.dp, 48.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Search,
+                                contentDescription = "Search transactions",
+                                tint = colors.contentSecondary
+                            )
+                        }
+                    }
                 }
-            } else {
-                Text(
-                    text = "Set budget limits in Settings to track spending",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Recent",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                androidx.compose.material3.TextButton(onClick = onSeeAll) {
-                    Text(
-                        text = "See all",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary
+            // Hero Card: Safe to spend today / Balance + Cycle Ring
+            item(key = "hero") {
+                val isSafeHero = uiState.heroMode == "safe_to_spend"
+                val heroMoney = if (isSafeHero) uiState.safeToSpend.dailySafeMoney else uiState.balanceMoney
+                val heroLabel = if (isSafeHero) "Safe to spend today" else "Monthly balance"
+                val heroSubtitle = if (isSafeHero) {
+                    if (uiState.safeToSpend.hasConfiguredBudgets) {
+                        "${MoneyFormatter.format(uiState.safeToSpend.remainingBudgetMoney, uiState.currencySymbol)} left across ${uiState.safeToSpend.daysRemaining} days"
+                    } else {
+                        "Based on cycle income · Tap for breakdown"
+                    }
+                } else {
+                    "Income minus expenses this cycle"
+                }
+
+                PulchiSurfaceCard(
+                    containerColor = colors.surface1,
+                    onClick = { showFormulaDetails = !showFormulaDetails }
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        PulchiHeroBalance(
+                            label = heroLabel,
+                            money = heroMoney,
+                            currencySymbol = uiState.currencySymbol,
+                            subtitle = if (uiState.privacyMasked) "Privacy mode active" else heroSubtitle,
+                            privacyMasked = uiState.privacyMasked,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (uiState.totalBudgetLimitMinor > 0L) {
+                            Spacer(Modifier.width(12.dp))
+                            PulchiProgressRing(
+                                progress = budgetProgress,
+                                size = 72.dp,
+                                strokeWidth = 6.dp,
+                                ringColor = pulchiBudgetProgressColor(budgetProgress)
+                            ) {
+                                Text(
+                                    text = "${(budgetProgress * 100).roundToInt()}%",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = colors.contentPrimary
+                                )
+                            }
+                        }
+                    }
+
+                    AnimatedVisibility(visible = showFormulaDetails) {
+                        Column(
+                            modifier = Modifier.padding(top = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            HorizontalDivider(color = colors.borderHairline)
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = "Safe to spend = (Budget − Cycle expenses) ÷ Days left",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.contentSecondary
+                            )
+                            Text(
+                                text = "Tap Budgets below to customize category limits and rollover.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.contentTertiary
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Stat Pills (Income / Expenses)
+            item(key = "stats_pills") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+                ) {
+                    PulchiStatPill(
+                        label = "In",
+                        money = uiState.incomeMoney,
+                        currencySymbol = uiState.currencySymbol,
+                        isPositive = true,
+                        privacyMasked = uiState.privacyMasked,
+                        modifier = Modifier.weight(1f)
+                    )
+                    PulchiStatPill(
+                        label = "Out",
+                        money = uiState.expensesMoney,
+                        currencySymbol = uiState.currencySymbol,
+                        isPositive = false,
+                        privacyMasked = uiState.privacyMasked,
+                        modifier = Modifier.weight(1f)
                     )
                 }
             }
 
-            if (uiState.recentTransactions.isEmpty()) {
-                EmptyState()
-            } else {
-                PulchiSurfaceCard {
-                    uiState.recentTransactions.forEach { tx ->
-                        val category = uiState.categories.find { it.id == tx.categoryId }
-                        TransactionCard(
-                            transaction = tx,
-                            category = category,
-                            currencySymbol = currency
+            // Budget Summary Card (1-tap to BudgetsScreen)
+            if (uiState.totalBudgetLimitMinor > 0L) {
+                item(key = "budget_card") {
+                    PulchiSurfaceCard(onClick = onNavigateBudgets) {
+                        PulchiBudgetBar(
+                            label = "Monthly budget",
+                            spent = uiState.expensesMoney,
+                            limit = Money(uiState.totalBudgetLimitMinor),
+                            currencySymbol = uiState.currencySymbol,
+                            privacyMasked = uiState.privacyMasked
                         )
                     }
                 }
             }
+
+            // Wallets Carousel
+            if (uiState.walletSummaries.isNotEmpty()) {
+                item(key = "wallets_header") {
+                    PulchiSectionHeader(
+                        title = "Wallets",
+                        actionLabel = "Manage",
+                        onActionClick = onNavigateWallets
+                    )
+                }
+                item(key = "wallets_carousel") {
+                    LazyRow(
+                        state = walletListState,
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+                    ) {
+                        items(uiState.walletSummaries, key = { it.wallet.id }) { summary ->
+                            val isSelected = uiState.selectedWalletId == summary.wallet.id
+                            PulchiSurfaceCard(
+                                containerColor = if (isSelected) colors.accentSubtle else colors.surface2,
+                                borderColor = if (isSelected) colors.accentPrimary else colors.borderHairline,
+                                onClick = { viewModel.selectWallet(summary.wallet.id) },
+                                modifier = Modifier
+                                    .width(156.dp)
+                                    .graphicsLayer {
+                                        val offset = walletListState.firstVisibleItemScrollOffset
+                                        rotationY = (offset * 0.008f).coerceIn(-3f, 3f)
+                                    }
+                            ) {
+                                Text(summary.wallet.icon, style = MaterialTheme.typography.titleLarge)
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    text = summary.wallet.name,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = colors.contentSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                PulchiMoneyText(
+                                    money = Money(summary.currentBalanceMinor),
+                                    currencySymbol = summary.wallet.currency,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = colors.contentPrimary,
+                                    privacyMasked = uiState.privacyMasked,
+                                    animateOdometer = false
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Insights Strip
+            if (uiState.insights.isNotEmpty()) {
+                item(key = "insights_strip") {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                        items(uiState.insights, key = { "${it.kind}_${it.primaryArg}" }) { insight ->
+                            val text = when (insight.kind) {
+                                InsightKind.CATEGORY_SPIKE -> "${insight.primaryArg} is ${insight.percentOrMultiplier}% higher than last cycle."
+                                InsightKind.WEEKEND_RATIO -> "Weekends average ${insight.percentOrMultiplier / 10.0}× weekday spending."
+                                InsightKind.SUBSCRIPTION_COUNT -> "${insight.percentOrMultiplier} active recurring rules scheduled."
+                            }
+                            PulchiSurfaceCard(
+                                containerColor = colors.surface1,
+                                modifier = Modifier.width(240.dp)
+                            ) {
+                                Text(
+                                    text = "Insight",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.accentPrimary
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = text,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.contentPrimary
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Upcoming Bills Preview
+            if (uiState.upcomingBills.isNotEmpty()) {
+                item(key = "upcoming_bills") {
+                    PulchiSurfaceCard(containerColor = colors.surface1) {
+                        Text(
+                            text = "Upcoming recurring",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colors.contentSecondary
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        uiState.upcomingBills.forEachIndexed { idx, bill ->
+                            val cat = uiState.categories.find { it.id == bill.categoryId }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "${cat?.icon ?: "🔁"} ${bill.note.ifBlank { cat?.name ?: "Recurring" }}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = colors.contentPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = "${formatShortDate(bill.nextDue)} · ${if (uiState.privacyMasked) "••••" else MoneyFormatter.format(bill.money, uiState.currencySymbol)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.contentSecondary
+                                )
+                            }
+                            if (idx < uiState.upcomingBills.lastIndex) {
+                                HorizontalDivider(color = colors.borderHairline)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Recent Transactions Section
+            item(key = "recent_header") {
+                PulchiSectionHeader(
+                    title = "Recent activity",
+                    actionLabel = if (uiState.recentTransactions.isNotEmpty()) "See all" else null,
+                    onActionClick = onSeeAll
+                )
+            }
+
+            if (uiState.recentTransactions.isEmpty()) {
+                item(key = "empty_recent") {
+                    PulchiEmptyState(
+                        title = "Nothing logged yet",
+                        subtitle = "Tap + to add your first expense.",
+                        actionLabel = "Add transaction",
+                        onAction = onQuickAdd
+                    )
+                }
+            } else {
+                val grouped = uiState.recentTransactions.groupBy { formatTransactionDate(it.date) }
+                grouped.forEach { (dateLabel, list) ->
+                    item(key = "date_$dateLabel") {
+                        Text(
+                            text = dateLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.contentTertiary,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                    }
+                    item(key = "group_$dateLabel") {
+                        PulchiSurfaceCard(
+                            containerColor = colors.surface1,
+                            contentPadding = PaddingValues(vertical = 4.dp)
+                        ) {
+                            list.forEachIndexed { idx, tx ->
+                                val cat = uiState.categories.find { it.id == tx.categoryId }
+                                val wallet = uiState.walletSummaries.find { it.wallet.id == tx.walletId }?.wallet
+                                PulchiTransactionRow(
+                                    transaction = tx,
+                                    category = cat,
+                                    currencySymbol = wallet?.currency ?: uiState.currencySymbol,
+                                    walletName = wallet?.name,
+                                    privacyMasked = uiState.privacyMasked,
+                                    onClick = { onOpenTransaction(tx.id) }
+                                )
+                                if (idx < list.lastIndex) {
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(horizontal = 16.dp),
+                                        color = colors.borderHairline
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            item(key = "bottom_spacer") {
+                Spacer(Modifier.height(spacing.bottomClearance + 24.dp))
+            }
         }
-    }
-
-}
-
-@Composable
-private fun WalletChip(
-    icon: String,
-    name: String,
-    isSelected: Boolean,
-    onClick: () -> Unit
-) {
-    val dims = PulchiThemeDefaults.dimens
-    val backgroundColor = if (isSelected) {
-        MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-    } else {
-        MaterialTheme.colorScheme.surfaceVariant
-    }
-    val borderColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-
-    Box(
-        modifier = Modifier
-            .clip(MaterialTheme.shapes.medium)
-            .background(backgroundColor)
-            .border(dims.cardBorderWidth, borderColor, MaterialTheme.shapes.medium)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Text(text = icon, style = MaterialTheme.typography.bodyMedium)
-            Text(
-                text = name,
-                style = MaterialTheme.typography.labelMedium,
-                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-            )
-        }
-    }
-}
-
-@Composable
-private fun MetricCard(
-    label: String,
-    amount: String,
-    color: Color,
-    modifier: Modifier = Modifier
-) {
-    val dims = PulchiThemeDefaults.dimens
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        shape = MaterialTheme.shapes.large,
-        border = BorderStroke(dims.cardBorderWidth, MaterialTheme.colorScheme.outline),
-        modifier = modifier
-    ) {
-        Column(
-            modifier = Modifier.padding(dims.spacingMD),
-            verticalArrangement = Arrangement.spacedBy(dims.spacingXXS)
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                text = amount,
-                style = MaterialTheme.typography.titleLarge,
-                color = color
-            )
-        }
-    }
-}
-
-@Composable
-private fun PulchiSurfaceCard(content: @Composable ColumnScope.() -> Unit) {
-    val dims = PulchiThemeDefaults.dimens
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        shape = MaterialTheme.shapes.large,
-        border = BorderStroke(dims.cardBorderWidth, MaterialTheme.colorScheme.outline)
-    ) {
-        Column(content = content)
     }
 }
