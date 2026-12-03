@@ -2,33 +2,40 @@ package uz.angrykitten.pulchi.ui.navigation
 
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,11 +46,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import uz.angrykitten.pulchi.R
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -74,16 +87,14 @@ import uz.angrykitten.pulchi.ui.screens.transactions.AddEditTransactionSheet
 import uz.angrykitten.pulchi.ui.screens.transactions.TransactionDetailScreen
 import uz.angrykitten.pulchi.ui.screens.transactions.TransactionsScreen
 import uz.angrykitten.pulchi.ui.screens.wallets.WalletsScreen
-import uz.angrykitten.pulchi.ui.theme.DarkBorder
-import uz.angrykitten.pulchi.ui.theme.DarkNav
-import uz.angrykitten.pulchi.ui.theme.LightBorder
-import uz.angrykitten.pulchi.ui.theme.PulchiPurple
-import uz.angrykitten.pulchi.ui.theme.PulchiPurpleDark
+import uz.angrykitten.pulchi.ui.motion.LocalPulchiHaptics
+import uz.angrykitten.pulchi.ui.motion.LocalPulchiReducedMotion
+import uz.angrykitten.pulchi.ui.motion.PulchiMotionSpecs
 import uz.angrykitten.pulchi.ui.theme.PulchiTheme
-import uz.angrykitten.pulchi.ui.theme.PulchiThemeDefaults
-import uz.angrykitten.pulchi.ui.theme.TextSecondary
+import uz.angrykitten.pulchi.ui.theme.pulchiPressScale
 import uz.angrykitten.pulchi.ui.theme.pulchiStandardEnter
 import uz.angrykitten.pulchi.ui.theme.pulchiStandardExit
+import uz.angrykitten.pulchi.ui.theme.pulchiTopHighlight
 
 sealed class Screen(val route: String, val label: String) {
     object Onboarding : Screen("onboarding", "")
@@ -261,6 +272,13 @@ fun PulchiApp(
     }
 }
 
+private data class NavTabSpec(
+    val route: String,
+    val label: String,
+    val icon: ImageVector,
+    val matchRoutes: Set<String> = setOf(route)
+)
+
 @Composable
 private fun PulchiIslandNav(
     navController: NavHostController,
@@ -268,310 +286,190 @@ private fun PulchiIslandNav(
 ) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
-    val isDarkTheme = PulchiThemeDefaults.isDark
+    val colors = PulchiTheme.colors
+    val haptics = LocalPulchiHaptics.current
+    val reducedMotion = LocalPulchiReducedMotion.current
 
-    val navBackground = if (isDarkTheme) DarkNav else Color.White
-    val activeColor = PulchiPurple
-    val inactiveColor = if (isDarkTheme) Color.White.copy(alpha = 0.3f) else TextSecondary
+    val tabs = listOf(
+        NavTabSpec(
+            route = Screen.Home.route,
+            label = stringResource(R.string.nav_home),
+            icon = Icons.Rounded.Home
+        ),
+        NavTabSpec(
+            route = Screen.Analytics.route,
+            label = stringResource(R.string.nav_stats),
+            icon = Icons.Rounded.BarChart
+        ),
+        NavTabSpec(
+            route = Screen.Goals.route,
+            label = stringResource(R.string.nav_goals),
+            icon = Icons.Rounded.Flag,
+            matchRoutes = setOf(
+                Screen.Goals.route,
+                Screen.SavingsGoals.route,
+                Screen.DebtTracker.route,
+                Screen.RecurringTransactions.route
+            )
+        ),
+        NavTabSpec(
+            route = Screen.Settings.route,
+            label = stringResource(R.string.nav_profile),
+            icon = Icons.Rounded.Person
+        )
+    )
 
-    // Outer box fills full width with the app background color so the area between
-    // the island pill and the system navigation bar matches the screen background.
+    val activeIndex = tabs.indexOfFirst { currentRoute in it.matchRoutes }.coerceAtLeast(0)
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.background)
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        colors.surface0.copy(alpha = 0.88f),
+                        colors.surface0
+                    )
+                )
+            )
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.BottomCenter
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(navBackground)
-                .then(
-                    if (isDarkTheme) Modifier.background(DarkBorder.copy(alpha = 0.06f))
-                    else Modifier.background(LightBorder.copy(alpha = 0.8f), RoundedCornerShape(20.dp))
-                )
-                .padding(horizontal = 6.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            NavIslandItem(
-                label = stringResource(R.string.nav_home),
-                icon = NavIcon.Home,
-                isActive = currentRoute == Screen.Home.route,
-                onClick = {
-                    navController.navigate(Screen.Home.route) {
-                        popUpTo(Screen.Home.route) { saveState = true }
-                        launchSingleTop = true
-                        restoreState = true
+            // Left: Sculpted floating 4-tab capsule with sliding indicator
+            Surface(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(60.dp)
+                    .shadow(
+                        elevation = if (colors.isDark) 10.dp else 6.dp,
+                        shape = RoundedCornerShape(30.dp),
+                        ambientColor = Color.Black.copy(alpha = 0.35f),
+                        spotColor = Color.Black.copy(alpha = 0.35f)
+                    )
+                    .pulchiTopHighlight(colors.topHighlight),
+                shape = RoundedCornerShape(30.dp),
+                color = colors.surface1,
+                border = BorderStroke(1.dp, colors.borderHairline)
+            ) {
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(4.dp)
+                ) {
+                    val tabWidth = maxWidth / tabs.size
+                    val indicatorOffset by animateDpAsState(
+                        targetValue = tabWidth * activeIndex,
+                        animationSpec = if (reducedMotion) {
+                            PulchiMotionSpecs.enterTween(0)
+                        } else {
+                            PulchiMotionSpecs.snappy()
+                        },
+                        label = "navPillOffset"
+                    )
+
+                    // Sliding active pill
+                    Box(
+                        modifier = Modifier
+                            .offset(x = indicatorOffset)
+                            .width(tabWidth)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(26.dp))
+                            .background(colors.accentSubtle)
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        tabs.forEachIndexed { idx, tab ->
+                            val selected = idx == activeIndex
+                            val interactionSource = remember { MutableInteractionSource() }
+                            val tint by animateColorAsState(
+                                targetValue = if (selected) colors.accentPrimary else colors.contentTertiary,
+                                label = "navItemTint_$idx"
+                            )
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .clip(RoundedCornerShape(26.dp))
+                                    .pulchiPressScale(interactionSource, 0.94f)
+                                    .semantics {
+                                        role = Role.Tab
+                                        this.selected = selected
+                                    }
+                                    .clickable(
+                                        interactionSource = interactionSource,
+                                        indication = null
+                                    ) {
+                                        if (!selected) {
+                                            haptics.tick()
+                                            navController.navigate(tab.route) {
+                                                popUpTo(Screen.Home.route) { saveState = true }
+                                                launchSingleTop = true
+                                                restoreState = true
+                                            }
+                                        }
+                                    },
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    imageVector = tab.icon,
+                                    contentDescription = tab.label,
+                                    tint = tint,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Text(
+                                    text = tab.label,
+                                    fontSize = 10.sp,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = tint,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
                     }
-                },
-                modifier = Modifier.weight(1f),
-                activeColor = activeColor,
-                inactiveColor = inactiveColor
-            )
+                }
+            }
 
-            NavIslandItem(
-                label = stringResource(R.string.nav_stats),
-                icon = NavIcon.Stats,
-                isActive = currentRoute == Screen.Analytics.route,
-                onClick = {
-                    navController.navigate(Screen.Analytics.route) {
-                        popUpTo(Screen.Home.route) { saveState = true }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
-                },
-                modifier = Modifier.weight(1f),
-                activeColor = activeColor,
-                inactiveColor = inactiveColor
-            )
-
-            IslandFab(
-                onClick = onFabClick,
-                modifier = Modifier.padding(horizontal = 4.dp)
-            )
-
-            NavIslandItem(
-                label = stringResource(R.string.nav_goals),
-                icon = NavIcon.Goals,
-                isActive = currentRoute in setOf(
-                    Screen.Goals.route,
-                    Screen.SavingsGoals.route,
-                    Screen.DebtTracker.route,
-                    Screen.RecurringTransactions.route
-                ),
-                onClick = {
-                    navController.navigate(Screen.Goals.route) {
-                        popUpTo(Screen.Home.route) { saveState = true }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
-                },
-                modifier = Modifier.weight(1f),
-                activeColor = activeColor,
-                inactiveColor = inactiveColor
-            )
-
-            NavIslandItem(
-                label = stringResource(R.string.nav_profile),
-                icon = NavIcon.Profile,
-                isActive = currentRoute == Screen.Settings.route,
-                onClick = {
-                    navController.navigate(Screen.Settings.route) {
-                        popUpTo(Screen.Home.route) { saveState = true }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
-                },
-                modifier = Modifier.weight(1f),
-                activeColor = activeColor,
-                inactiveColor = inactiveColor
-            )
-        }
-    }
-}
-
-@Composable
-private fun NavIslandItem(
-    label: String,
-    icon: NavIcon,
-    isActive: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    activeColor: Color = PulchiPurple,
-    inactiveColor: Color = Color.White.copy(alpha = 0.3f)
-) {
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (isActive) PulchiPurple.copy(alpha = 0.15f) else Color.Transparent)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClick
-            )
-            .padding(vertical = 6.dp, horizontal = 2.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(3.dp)
-    ) {
-        NavIconContent(icon = icon, tint = if (isActive) activeColor else inactiveColor)
-        Text(
-            text = label,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = if (isActive) activeColor else inactiveColor,
-            letterSpacing = 0.02.sp
-        )
-        if (isActive) {
+            // Right: Detached circular Quick-Add action button
+            val fabInteraction = remember { MutableInteractionSource() }
             Box(
                 modifier = Modifier
-                    .size(4.dp)
-                    .background(activeColor, CircleShape)
-            )
-        } else {
-            Spacer(modifier = Modifier.height(4.dp))
-        }
-    }
-}
-
-@Composable
-private fun IslandFab(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.92f else 1f,
-        animationSpec = spring(stiffness = 400f, dampingRatio = Spring.DampingRatioMediumBouncy),
-        label = "fabScale"
-    )
-
-    Box(
-        modifier = modifier
-            .scale(scale)
-            .size(44.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(PulchiPurple, PulchiPurpleDark),
-                    start = androidx.compose.ui.geometry.Offset(0f, 0f),
-                    end = androidx.compose.ui.geometry.Offset(44f, 44f)
-                )
-            )
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = Icons.Default.Add,
-            contentDescription = "Add transaction",
-            tint = Color.White,
-            modifier = Modifier.size(24.dp)
-        )
-    }
-}
-
-private sealed interface NavIcon {
-    object Home : NavIcon
-    object Stats : NavIcon
-    object Goals : NavIcon
-    object Profile : NavIcon
-}
-
-@Composable
-private fun NavIconContent(icon: NavIcon, tint: Color) {
-    when (icon) {
-        NavIcon.Home -> {
-            androidx.compose.foundation.Canvas(modifier = Modifier.size(20.dp)) {
-                val s = size
-                val c = tint.copy(alpha = if (tint.alpha > 0.5f) 1f else tint.alpha)
-                drawRoundRect(
-                    color = c,
-                    topLeft = androidx.compose.ui.geometry.Offset(s.width * 0.15f, s.height * 0.15f),
-                    size = androidx.compose.ui.geometry.Size(s.width * 0.3f, s.height * 0.3f),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(s.width * 0.1f)
-                )
-                drawRoundRect(
-                    color = c.copy(alpha = c.alpha * 0.4f),
-                    topLeft = androidx.compose.ui.geometry.Offset(s.width * 0.55f, s.height * 0.15f),
-                    size = androidx.compose.ui.geometry.Size(s.width * 0.3f, s.height * 0.3f),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(s.width * 0.1f)
-                )
-                drawRoundRect(
-                    color = c.copy(alpha = c.alpha * 0.4f),
-                    topLeft = androidx.compose.ui.geometry.Offset(s.width * 0.15f, s.height * 0.55f),
-                    size = androidx.compose.ui.geometry.Size(s.width * 0.3f, s.height * 0.3f),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(s.width * 0.1f)
-                )
-                drawRoundRect(
-                    color = c.copy(alpha = c.alpha * 0.4f),
-                    topLeft = androidx.compose.ui.geometry.Offset(s.width * 0.55f, s.height * 0.55f),
-                    size = androidx.compose.ui.geometry.Size(s.width * 0.3f, s.height * 0.3f),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(s.width * 0.1f)
-                )
-            }
-        }
-        NavIcon.Stats -> {
-            androidx.compose.foundation.Canvas(modifier = Modifier.size(20.dp)) {
-                val s = size
-                val path = androidx.compose.ui.graphics.Path().apply {
-                    moveTo(s.width * 0.15f, s.height * 0.7f)
-                    lineTo(s.width * 0.35f, s.height * 0.45f)
-                    lineTo(s.width * 0.5f, s.height * 0.6f)
-                    lineTo(s.width * 0.65f, s.height * 0.35f)
-                    lineTo(s.width * 0.85f, s.height * 0.65f)
-                }
-                drawPath(
-                    path = path,
-                    color = tint,
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(
-                        width = 1.5.dp.toPx(),
-                        cap = androidx.compose.ui.graphics.StrokeCap.Round,
-                        join = androidx.compose.ui.graphics.StrokeJoin.Round
+                    .size(56.dp)
+                    .shadow(
+                        elevation = 10.dp,
+                        shape = CircleShape,
+                        ambientColor = colors.accentPrimary.copy(alpha = 0.4f),
+                        spotColor = colors.accentPrimary.copy(alpha = 0.4f)
                     )
-                )
-            }
-        }
-        NavIcon.Goals -> {
-            androidx.compose.foundation.Canvas(modifier = Modifier.size(20.dp)) {
-                val s = size
-                val cx = s.width / 2
-                val cy = s.height / 2
-                val r = s.width * 0.3f
-                drawCircle(
-                    color = tint,
-                    radius = r,
-                    center = androidx.compose.ui.geometry.Offset(cx, cy),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx())
-                )
-                val path = androidx.compose.ui.graphics.Path().apply {
-                    moveTo(cx, cy - r * 0.6f)
-                    lineTo(cx, cy)
-                    lineTo(cx + r * 0.5f, cy + r * 0.3f)
-                }
-                drawPath(
-                    path = path,
-                    color = tint,
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(
-                        width = 1.5.dp.toPx(),
-                        cap = androidx.compose.ui.graphics.StrokeCap.Round,
-                        join = androidx.compose.ui.graphics.StrokeJoin.Round
-                    )
-                )
-            }
-        }
-        NavIcon.Profile -> {
-            androidx.compose.foundation.Canvas(modifier = Modifier.size(20.dp)) {
-                val s = size
-                val cx = s.width / 2
-                drawCircle(
-                    color = tint,
-                    radius = s.width * 0.13f,
-                    center = androidx.compose.ui.geometry.Offset(cx, s.height * 0.35f),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx())
-                )
-                val path = androidx.compose.ui.graphics.Path().apply {
-                    moveTo(s.width * 0.25f, s.height * 0.8f)
-                    cubicTo(
-                        s.width * 0.25f, s.height * 0.6f,
-                        s.width * 0.75f, s.height * 0.6f,
-                        s.width * 0.75f, s.height * 0.8f
-                    )
-                }
-                drawPath(
-                    path = path,
-                    color = tint,
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(
-                        width = 1.5.dp.toPx(),
-                        cap = androidx.compose.ui.graphics.StrokeCap.Round
-                    )
+                    .clip(CircleShape)
+                    .background(colors.accentButtonFill)
+                    .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape)
+                    .pulchiPressScale(fabInteraction, 0.90f)
+                    .clickable(
+                        interactionSource = fabInteraction,
+                        indication = null
+                    ) {
+                        haptics.confirm()
+                        onFabClick()
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Add,
+                    contentDescription = "Add transaction",
+                    tint = Color.White,
+                    modifier = Modifier.size(26.dp)
                 )
             }
         }
