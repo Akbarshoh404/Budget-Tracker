@@ -1,44 +1,77 @@
 package uz.angrykitten.pulchi.ui.screens.onboarding
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
+import uz.angrykitten.pulchi.ui.components.PulchiChip
+import uz.angrykitten.pulchi.ui.components.PulchiSurfaceCard
+import uz.angrykitten.pulchi.ui.motion.LocalPulchiHaptics
+import uz.angrykitten.pulchi.ui.theme.PulchiTheme
+import uz.angrykitten.pulchi.ui.theme.pulchiAmbientGlow
+import uz.angrykitten.pulchi.ui.theme.pulchiOutlinedTextFieldColors
+import uz.angrykitten.pulchi.ui.theme.pulchiPrimaryButtonColors
 
 private val currencyOptions = listOf("$", "€", "£", "₸", "UZS", "₩", "¥")
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OnboardingScreen(
     onComplete: () -> Unit,
     viewModel: OnboardingViewModel = hiltViewModel()
 ) {
+    val colors = PulchiTheme.colors
+    val haptics = LocalPulchiHaptics.current
     val currencySymbol by viewModel.currencySymbol.collectAsStateWithLifecycle()
     val monthStartDay by viewModel.monthStartDay.collectAsStateWithLifecycle()
+    var budgetText by remember { mutableStateOf("") }
 
     val pagerState = rememberPagerState(pageCount = { 3 })
     val scope = rememberCoroutineScope()
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background
-    ) { padding ->
+    Scaffold(containerColor = colors.surface0) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -51,68 +84,80 @@ fun OnboardingScreen(
                     .fillMaxWidth()
             ) { page ->
                 when (page) {
-                    0 -> OnboardingPage0(
+                    0 -> WelcomePrivacyPage(pagerOffset = pagerState.currentPageOffsetFraction)
+                    1 -> CurrencyAndCyclePage(
                         currencySymbol = currencySymbol,
                         monthStartDay = monthStartDay,
                         onCurrencySelected = viewModel::setCurrency,
                         onDayChanged = viewModel::setMonthStartDay
                     )
-                    1 -> OnboardingPage1()
-                    2 -> OnboardingPage2(
+                    2 -> OptionalBudgetPage(
                         currencySymbol = currencySymbol,
-                        monthStartDay = monthStartDay,
-                        onStart = {
-                            viewModel.completeOnboarding()
+                        budgetText = budgetText,
+                        onBudgetChange = { budgetText = it },
+                        onFinish = {
+                            haptics.confirm()
+                            viewModel.setOptionalMonthlyBudget(budgetText.toDoubleOrNull())
                             onComplete()
                         }
                     )
                 }
             }
 
-            // Bottom controls
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 16.dp),
+                    .padding(horizontal = 24.dp, vertical = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // Page indicator dots
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     repeat(3) { index ->
+                        val active = pagerState.currentPage == index
                         Box(
                             modifier = Modifier
-                                .size(if (pagerState.currentPage == index) 24.dp else 8.dp, 8.dp)
+                                .size(width = if (active) 24.dp else 8.dp, height = 8.dp)
                                 .clip(CircleShape)
-                                .background(
-                                    if (pagerState.currentPage == index) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f)
-                                )
+                                .background(if (active) colors.accentPrimary else colors.surface3)
                         )
                     }
                 }
 
-                // Next / Back buttons
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (pagerState.currentPage > 0) {
-                        TextButton(onClick = {
-                            scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) }
-                        }) {
-                            Text("Back", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        TextButton(
+                            onClick = { scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) } },
+                            modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        ) {
+                            Text("Back", color = colors.contentSecondary)
                         }
                     } else {
-                        Spacer(Modifier.width(64.dp))
+                        TextButton(
+                            onClick = {
+                                viewModel.completeOnboarding()
+                                onComplete()
+                            },
+                            modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        ) {
+                            Text("Skip", color = colors.contentTertiary)
+                        }
                     }
 
                     if (pagerState.currentPage < 2) {
-                        TextButton(onClick = {
-                            scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
-                        }) {
-                            Text("Next", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+                        Button(
+                            onClick = {
+                                haptics.tick()
+                                scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
+                            },
+                            colors = pulchiPrimaryButtonColors(),
+                            shape = MaterialTheme.shapes.medium,
+                            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                        ) {
+                            Text("Continue", style = MaterialTheme.typography.labelLarge)
                         }
                     } else {
                         Spacer(Modifier.width(64.dp))
@@ -124,124 +169,158 @@ fun OnboardingScreen(
 }
 
 @Composable
-private fun OnboardingPage0(
+private fun WelcomePrivacyPage(pagerOffset: Float) {
+    val colors = PulchiTheme.colors
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(160.dp)
+                .pulchiAmbientGlow(colors.accentPrimary, peakAlpha = 0.08f),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(modifier = Modifier.size(110.dp)) {
+                val shift = pagerOffset * 18.dp.toPx()
+                drawCircle(
+                    color = colors.accentPrimary.copy(alpha = 0.28f),
+                    radius = size.minDimension * 0.44f,
+                    center = Offset(center.x - shift * 0.4f, center.y),
+                    style = Stroke(width = 2.dp.toPx())
+                )
+                drawCircle(
+                    color = colors.positive.copy(alpha = 0.7f),
+                    radius = size.minDimension * 0.28f,
+                    center = Offset(center.x + shift * 0.6f, center.y),
+                    style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
+                )
+            }
+            Icon(
+                imageVector = Icons.Default.Lock,
+                contentDescription = null,
+                tint = colors.accentPrimary,
+                modifier = Modifier.size(30.dp)
+            )
+        }
+        Spacer(Modifier.height(24.dp))
+        Text(
+            text = "Pulchi",
+            style = MaterialTheme.typography.headlineLarge,
+            color = colors.contentPrimary,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = "No account. No internet. Just you.",
+            style = MaterialTheme.typography.titleMedium,
+            color = colors.accentPrimary,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = "Quiet, fast money tracking that never leaves your phone.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.contentSecondary,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CurrencyAndCyclePage(
     currencySymbol: String,
     monthStartDay: Int,
     onCurrencySelected: (String) -> Unit,
     onDayChanged: (Int) -> Unit
 ) {
+    val colors = PulchiTheme.colors
+    val haptics = LocalPulchiHaptics.current
     Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 24.dp, vertical = 32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(32.dp)
+        verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
-        Spacer(Modifier.height(16.dp))
-
         Text(
-            text = "Welcome to Flo \uD83D\uDCB0",
-            style = MaterialTheme.typography.displaySmall,
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center
+            text = "Your currency & cycle",
+            style = MaterialTheme.typography.headlineLarge,
+            color = colors.contentPrimary
         )
         Text(
-            text = "Your money, your rules.",
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
+            text = "Pick your main currency and the day your monthly budget resets.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.contentSecondary
         )
 
-        // Currency picker
-        Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    "Choose your currency",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(currencyOptions) { symbol ->
-                        val selected = symbol == currencySymbol
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(
-                                    if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
-                                    else MaterialTheme.colorScheme.surface
-                                )
-                                .border(
-                                    1.dp,
-                                    if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                                    RoundedCornerShape(12.dp)
-                                )
-                                .clickable { onCurrencySelected(symbol) }
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = symbol,
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                    }
+        PulchiSurfaceCard {
+            Text(
+                text = "Primary currency",
+                style = MaterialTheme.typography.labelLarge,
+                color = colors.contentSecondary
+            )
+            Spacer(Modifier.height(12.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                currencyOptions.forEach { symbol ->
+                    PulchiChip(
+                        label = symbol,
+                        selected = currencySymbol == symbol,
+                        onClick = { onCurrencySelected(symbol) }
+                    )
                 }
             }
         }
 
-        // Month start day stepper
-        Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
+        PulchiSurfaceCard {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        "Month starts on",
+                        text = "Month starts on",
                         style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = colors.contentPrimary
                     )
                     Text(
-                        "Day $monthStartDay",
+                        text = "Day $monthStartDay of each month",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary
+                        color = colors.contentSecondary
                     )
                 }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    IconButton(
-                        onClick = { if (monthStartDay > 1) onDayChanged(monthStartDay - 1) },
-                        modifier = Modifier.size(36.dp)
-                    ) {
-                        Text("-", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
-                    }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(
+                        onClick = {
+                            if (monthStartDay > 1) {
+                                haptics.tick()
+                                onDayChanged(monthStartDay - 1)
+                            }
+                        },
+                        modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                    ) { Text("−", style = MaterialTheme.typography.headlineSmall) }
                     Text(
-                        "$monthStartDay",
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.widthIn(min = 28.dp),
-                        textAlign = TextAlign.Center
+                        text = "$monthStartDay",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = colors.accentPrimary,
+                        modifier = Modifier.padding(horizontal = 8.dp)
                     )
-                    IconButton(
-                        onClick = { if (monthStartDay < 28) onDayChanged(monthStartDay + 1) },
-                        modifier = Modifier.size(36.dp)
-                    ) {
-                        Text("+", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
-                    }
+                    TextButton(
+                        onClick = {
+                            if (monthStartDay < 28) {
+                                haptics.tick()
+                                onDayChanged(monthStartDay + 1)
+                            }
+                        },
+                        modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                    ) { Text("+", style = MaterialTheme.typography.headlineSmall) }
                 }
             }
         }
@@ -249,143 +328,54 @@ private fun OnboardingPage0(
 }
 
 @Composable
-private fun OnboardingPage1() {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 24.dp, vertical = 32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(32.dp)
-    ) {
-        Spacer(Modifier.height(32.dp))
-
-        Text(
-            text = "Set up your wallets",
-            style = MaterialTheme.typography.displaySmall,
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center
-        )
-
-        Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-            shape = RoundedCornerShape(20.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier.padding(28.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                Text(
-                    text = "\uD83D\uDCB3",
-                    fontSize = 56.sp
-                )
-                Text(
-                    text = "You can add wallets later in Settings.",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center
-                )
-                Text(
-                    text = "For now let's get started.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun OnboardingPage2(
+private fun OptionalBudgetPage(
     currencySymbol: String,
-    monthStartDay: Int,
-    onStart: () -> Unit
+    budgetText: String,
+    onBudgetChange: (String) -> Unit,
+    onFinish: () -> Unit
 ) {
+    val colors = PulchiTheme.colors
     Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 24.dp, vertical = 32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(24.dp)
+        verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
-        Spacer(Modifier.height(16.dp))
-
         Text(
-            text = "You're all set! \uD83C\uDF89",
-            style = MaterialTheme.typography.displaySmall,
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center
+            text = "Set a starting budget",
+            style = MaterialTheme.typography.headlineLarge,
+            color = colors.contentPrimary
         )
         Text(
-            text = "Here's your setup summary:",
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
+            text = "Optional. Helps calculate your Safe to spend today figure right away.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.contentSecondary
         )
 
-        // Summary card
-        Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier.padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        "Currency",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        currencySymbol,
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        "Month starts on",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        "Day $monthStartDay",
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
+        PulchiSurfaceCard {
+            OutlinedTextField(
+                value = budgetText,
+                onValueChange = onBudgetChange,
+                label = { Text("Monthly spending limit ($currencySymbol)") },
+                placeholder = { Text("Leave blank to skip") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                colors = pulchiOutlinedTextFieldColors(),
+                modifier = Modifier.fillMaxWidth()
+            )
         }
 
         Spacer(Modifier.weight(1f))
 
         Button(
-            onClick = onStart,
+            onClick = onFinish,
+            colors = pulchiPrimaryButtonColors(),
+            shape = MaterialTheme.shapes.large,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-            shape = RoundedCornerShape(16.dp)
+                .height(54.dp)
         ) {
-            Text(
-                "Start tracking",
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onPrimary
-            )
+            Text("Start using Pulchi", style = MaterialTheme.typography.labelLarge)
         }
     }
 }

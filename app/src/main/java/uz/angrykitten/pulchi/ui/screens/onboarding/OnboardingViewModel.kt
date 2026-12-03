@@ -5,14 +5,24 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import uz.angrykitten.pulchi.data.datastore.UserPreferences
+import uz.angrykitten.pulchi.data.repository.BudgetRepository
+import uz.angrykitten.pulchi.data.repository.CategoryTagRepository
+import uz.angrykitten.pulchi.data.repository.WalletRepository
+import uz.angrykitten.pulchi.domain.model.BudgetLimit
+import uz.angrykitten.pulchi.domain.model.Money
+import uz.angrykitten.pulchi.domain.model.TransactionType
 import javax.inject.Inject
 
 @HiltViewModel
 class OnboardingViewModel @Inject constructor(
-    private val prefs: UserPreferences
+    private val prefs: UserPreferences,
+    private val walletRepository: WalletRepository,
+    private val categoryTagRepository: CategoryTagRepository,
+    private val budgetRepository: BudgetRepository
 ) : ViewModel() {
 
     val currencySymbol: StateFlow<String> = prefs.currencySymbol.stateIn(
@@ -28,11 +38,37 @@ class OnboardingViewModel @Inject constructor(
     )
 
     fun setCurrency(symbol: String) {
-        viewModelScope.launch { prefs.setCurrencySymbol(symbol) }
+        viewModelScope.launch {
+            prefs.setCurrencySymbol(symbol)
+            val wallets = walletRepository.getAllWallets().first()
+            wallets.firstOrNull()?.let { firstWallet ->
+                if (firstWallet.name == "Cash") {
+                    walletRepository.updateWallet(firstWallet.copy(currency = symbol))
+                }
+            }
+        }
     }
 
     fun setMonthStartDay(day: Int) {
-        viewModelScope.launch { prefs.setMonthStartDay(day) }
+        viewModelScope.launch { prefs.setMonthStartDay(day.coerceIn(1, 28)) }
+    }
+
+    fun setOptionalMonthlyBudget(amountMajor: Double?) {
+        viewModelScope.launch {
+            if (amountMajor != null && amountMajor > 0.0) {
+                val expenseCats = categoryTagRepository.getCategoriesByType(TransactionType.EXPENSE).first()
+                val targetCat = expenseCats.firstOrNull { it.name == "Other" } ?: expenseCats.firstOrNull()
+                if (targetCat != null) {
+                    budgetRepository.setLimit(
+                        BudgetLimit(
+                            categoryId = targetCat.id,
+                            monthlyLimitMinor = Money.fromMajor(amountMajor).minorUnits
+                        )
+                    )
+                }
+            }
+            prefs.setHasCompletedOnboarding(true)
+        }
     }
 
     fun completeOnboarding() {
