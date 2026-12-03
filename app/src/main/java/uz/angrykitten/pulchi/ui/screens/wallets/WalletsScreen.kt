@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -55,6 +56,7 @@ import uz.angrykitten.pulchi.domain.model.WalletType
 import uz.angrykitten.pulchi.ui.components.PulchiBottomSheet
 import uz.angrykitten.pulchi.ui.components.PulchiChip
 import uz.angrykitten.pulchi.ui.components.PulchiHeroBalance
+import uz.angrykitten.pulchi.ui.components.PulchiIconMapper
 import uz.angrykitten.pulchi.ui.components.PulchiMoneyText
 import uz.angrykitten.pulchi.ui.components.PulchiSectionHeader
 import uz.angrykitten.pulchi.ui.components.PulchiSurfaceCard
@@ -136,14 +138,26 @@ fun WalletsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("${w.icon} ${w.name}", style = MaterialTheme.typography.titleMedium, color = colors.contentPrimary)
-                            Text(
-                                text = "${w.type.name.lowercase().replaceFirstChar { it.uppercase() }} · ${w.currency}" +
-                                    if (w.currency != uiState.baseCurrency) " (×${w.exchangeRateToBase})" else "",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.contentSecondary
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = PulchiIconMapper.walletIcon(w),
+                                contentDescription = null,
+                                tint = colors.accentPrimary,
+                                modifier = Modifier.size(22.dp)
                             )
+                            Column {
+                                Text(w.name, style = MaterialTheme.typography.titleMedium, color = colors.contentPrimary)
+                                Text(
+                                    text = "${w.type.name.lowercase().replaceFirstChar { it.uppercase() }} · ${w.currency}" +
+                                        if (w.currency != uiState.baseCurrency) " (×${w.exchangeRateToBase})" else "",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.contentSecondary
+                                )
+                            }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(horizontalAlignment = Alignment.End) {

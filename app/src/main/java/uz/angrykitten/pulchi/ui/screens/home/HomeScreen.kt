@@ -45,6 +45,7 @@ import uz.angrykitten.pulchi.domain.usecase.InsightKind
 import uz.angrykitten.pulchi.ui.components.PulchiBudgetBar
 import uz.angrykitten.pulchi.ui.components.PulchiEmptyState
 import uz.angrykitten.pulchi.ui.components.PulchiHeroBalance
+import uz.angrykitten.pulchi.ui.components.PulchiIconMapper
 import uz.angrykitten.pulchi.ui.components.PulchiMoneyText
 import uz.angrykitten.pulchi.ui.components.PulchiProgressRing
 import uz.angrykitten.pulchi.ui.components.PulchiSectionHeader
@@ -278,7 +279,12 @@ fun HomeScreen(
                                         rotationY = (offset * 0.008f).coerceIn(-3f, 3f)
                                     }
                             ) {
-                                Text(summary.wallet.icon, style = MaterialTheme.typography.titleLarge)
+                                Icon(
+                                    imageVector = PulchiIconMapper.walletIcon(summary.wallet),
+                                    contentDescription = null,
+                                    tint = if (isSelected) colors.accentPrimary else colors.contentSecondary,
+                                    modifier = Modifier.size(22.dp)
+                                )
                                 Spacer(Modifier.height(8.dp))
                                 Text(
                                     text = summary.wallet.name,
@@ -352,14 +358,25 @@ fun HomeScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = "${cat?.icon ?: "🔁"} ${bill.note.ifBlank { cat?.name ?: "Recurring" }}",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = colors.contentPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
+                                Row(
+                                    modifier = Modifier.weight(1f),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (cat != null) PulchiIconMapper.categoryIcon(cat) else PulchiIconMapper.recurringFallbackIcon(),
+                                        contentDescription = null,
+                                        tint = colors.accentPrimary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = bill.note.ifBlank { cat?.name ?: "Recurring" },
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = colors.contentPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                                 Text(
                                     text = "${formatShortDate(bill.nextDue)} · ${if (uiState.privacyMasked) "••••" else MoneyFormatter.format(bill.money, uiState.currencySymbol)}",
                                     style = MaterialTheme.typography.labelSmall,

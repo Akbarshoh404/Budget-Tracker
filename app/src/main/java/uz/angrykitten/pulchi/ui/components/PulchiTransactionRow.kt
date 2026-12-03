@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -92,9 +95,15 @@ fun PulchiTransactionRow(
                 .border(0.5.dp, categoryColor.copy(alpha = 0.25f), RoundedCornerShape(12.dp)),
             contentAlignment = Alignment.Center
         ) {
-            Text(
-                text = if (transaction.type == TransactionType.TRANSFER) "⇄" else (category?.icon ?: "💸"),
-                fontSize = 18.sp
+            Icon(
+                imageVector = if (transaction.type == TransactionType.TRANSFER) {
+                    Icons.Rounded.SwapHoriz
+                } else {
+                    PulchiIconMapper.categoryIcon(category)
+                },
+                contentDescription = null,
+                tint = categoryColor,
+                modifier = Modifier.size(20.dp)
             )
         }
         Spacer(Modifier.width(12.dp))

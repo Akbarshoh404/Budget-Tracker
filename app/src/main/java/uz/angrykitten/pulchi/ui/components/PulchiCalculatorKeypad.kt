@@ -214,7 +214,7 @@ private fun KeypadButton(
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.Backspace,
                 contentDescription = "Backspace",
-                tint = colors.contentSecondary,
+                tint = colors.contentPrimary,
                 modifier = Modifier.size(20.dp)
             )
         } else {

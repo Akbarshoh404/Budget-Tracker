@@ -76,6 +76,7 @@ import uz.angrykitten.pulchi.domain.model.TransactionType
 import uz.angrykitten.pulchi.ui.components.DebtTimelineChart
 import uz.angrykitten.pulchi.ui.components.PulchiChip
 import uz.angrykitten.pulchi.ui.components.PulchiEmptyState
+import uz.angrykitten.pulchi.ui.components.PulchiIconMapper
 import uz.angrykitten.pulchi.ui.components.PulchiProgressRing
 import uz.angrykitten.pulchi.ui.components.PulchiSectionHeader
 import uz.angrykitten.pulchi.ui.components.PulchiSegmentedControl
@@ -555,7 +556,12 @@ private fun SavingsGoalLuxuryCard(
                 strokeWidth = 5.dp,
                 ringColor = accent
             ) {
-                Text(goal.icon, style = MaterialTheme.typography.titleMedium)
+                Icon(
+                    imageVector = PulchiIconMapper.categoryIcon(goal.name, goal.icon),
+                    contentDescription = null,
+                    tint = accent,
+                    modifier = Modifier.size(22.dp)
+                )
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -800,7 +806,12 @@ private fun RecurringLuxuryCard(
                     .background(colors.surface2),
                 contentAlignment = Alignment.Center
             ) {
-                Text(category?.icon ?: "🔁", style = MaterialTheme.typography.titleMedium)
+                Icon(
+                    imageVector = if (category != null) PulchiIconMapper.categoryIcon(category) else PulchiIconMapper.recurringFallbackIcon(),
+                    contentDescription = null,
+                    tint = colors.accentPrimary,
+                    modifier = Modifier.size(20.dp)
+                )
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(

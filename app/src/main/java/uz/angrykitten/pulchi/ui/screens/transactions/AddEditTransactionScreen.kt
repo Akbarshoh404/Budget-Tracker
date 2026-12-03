@@ -3,6 +3,7 @@
 package uz.angrykitten.pulchi.ui.screens.transactions
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -24,15 +25,21 @@ import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CalendarToday
+import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import uz.angrykitten.pulchi.ui.components.PulchiIconMapper
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
@@ -255,12 +262,33 @@ fun AddEditTransactionSheet(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(
-                    text = if (amountExpr.isEmpty()) MoneyFormatter.format(Money.ZERO, activeCurrency)
-                    else MoneyFormatter.format(evaluatedMoney, activeCurrency),
-                    style = MaterialTheme.typography.displayLarge.copy(fontFamily = InterNumeric),
-                    color = heroColor
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = if (amountExpr.isEmpty()) MoneyFormatter.format(Money.ZERO, activeCurrency)
+                        else MoneyFormatter.format(evaluatedMoney, activeCurrency),
+                        style = MaterialTheme.typography.displayLarge.copy(fontFamily = InterNumeric),
+                        color = heroColor
+                    )
+                    if (amountExpr.isNotEmpty()) {
+                        IconButton(
+                            onClick = {
+                                haptics.tick()
+                                amountExpr = ""
+                            },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Clear,
+                                contentDescription = "Clear amount",
+                                tint = colors.contentTertiary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
                 if (hasPendingOp) {
                     Text(
                         text = amountExpr,
@@ -296,7 +324,7 @@ fun AddEditTransactionSheet(
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(uiState.wallets, key = { "from_${it.id}" }) { w ->
                         PulchiChip(
-                            leadingText = w.icon,
+                            leadingIcon = PulchiIconMapper.walletIcon(w),
                             label = w.name,
                             selected = selectedWalletId == w.id,
                             onClick = { selectedWalletId = w.id }
@@ -307,7 +335,7 @@ fun AddEditTransactionSheet(
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(uiState.wallets, key = { "to_${it.id}" }) { w ->
                         PulchiChip(
-                            leadingText = w.icon,
+                            leadingIcon = PulchiIconMapper.walletIcon(w),
                             label = w.name,
                             selected = targetWalletId == w.id,
                             enabled = w.id != selectedWalletId,
@@ -322,7 +350,7 @@ fun AddEditTransactionSheet(
                 ) {
                     items(rankedCategories, key = { it.id }) { cat ->
                         PulchiChip(
-                            leadingText = cat.icon,
+                            leadingIcon = PulchiIconMapper.categoryIcon(cat),
                             label = cat.name,
                             selected = selectedCategoryId == cat.id,
                             onClick = { selectedCategoryId = cat.id }
@@ -330,7 +358,7 @@ fun AddEditTransactionSheet(
                     }
                     item {
                         PulchiChip(
-                            leadingText = "+",
+                            leadingIcon = Icons.Rounded.Add,
                             label = "New",
                             selected = false,
                             onClick = { showNewCategoryDialog = true }
@@ -344,7 +372,7 @@ fun AddEditTransactionSheet(
                 if (txType != TransactionType.TRANSFER && uiState.wallets.isNotEmpty()) {
                     items(uiState.wallets, key = { "w_${it.id}" }) { w ->
                         PulchiChip(
-                            leadingText = w.icon,
+                            leadingIcon = PulchiIconMapper.walletIcon(w),
                             label = w.name,
                             selected = selectedWalletId == w.id,
                             onClick = { selectedWalletId = w.id }
@@ -353,7 +381,7 @@ fun AddEditTransactionSheet(
                 }
                 item {
                     PulchiChip(
-                        leadingText = "📅",
+                        leadingIcon = Icons.Rounded.CalendarToday,
                         label = formatShortDate(selectedDateMillis),
                         selected = false,
                         onClick = { showDatePicker = true }
@@ -375,7 +403,7 @@ fun AddEditTransactionSheet(
                 }
                 item {
                     PulchiChip(
-                        leadingText = "+",
+                        leadingIcon = Icons.Rounded.Add,
                         label = "Tag",
                         selected = false,
                         onClick = { showNewTagDialog = true }
@@ -422,7 +450,7 @@ fun AddEditTransactionSheet(
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(rankedCategories.filter { it.id != selectedCategoryId }, key = { "sp_${it.id}" }) { cat ->
                             PulchiChip(
-                                leadingText = cat.icon,
+                                leadingIcon = PulchiIconMapper.categoryIcon(cat),
                                 label = cat.name,
                                 selected = secondarySplitCatId == cat.id,
                                 onClick = { secondarySplitCatId = cat.id }
@@ -447,52 +475,70 @@ fun AddEditTransactionSheet(
                 hasPendingExpression = hasPendingOp
             )
 
-            // Save Button
-            Button(
-                onClick = {
-                    if (!isValid) return@Button
-                    haptics.confirm()
-                    scope.launch {
-                        val fallbackCat = uiState.categories.firstOrNull()?.id ?: 1L
-                        val tx = Transaction(
-                            id = editingTransaction?.id ?: 0L,
-                            amountMinor = evaluatedMoney.minorUnits,
-                            type = txType,
-                            categoryId = if (txType == TransactionType.TRANSFER) fallbackCat else selectedCategoryId!!,
-                            note = note.trim(),
-                            payee = payee.trim(),
-                            date = selectedDateMillis,
-                            walletId = selectedWalletId,
-                            transferTargetWalletId = if (txType == TransactionType.TRANSFER) targetWalletId else null
-                        )
-                        if (editingTransaction != null) {
-                            viewModel.updateTransaction(tx, selectedTagIds)
-                        } else if (enableSplit && secondarySplitCatId != null && selectedCategoryId != null) {
-                            val half = evaluatedMoney.minorUnits / 2L
-                            val remainder = evaluatedMoney.minorUnits - half
-                            viewModel.saveTransaction(
-                                tx,
-                                selectedTagIds,
-                                listOf(
-                                    SplitPartInput(selectedCategoryId!!, half),
-                                    SplitPartInput(secondarySplitCatId!!, remainder)
-                                )
-                            )
-                        } else {
-                            viewModel.saveTransaction(tx, selectedTagIds)
-                        }
-                        onSaved()
-                    }
-                },
-                enabled = isValid,
-                colors = pulchiPrimaryButtonColors(),
-                shape = MaterialTheme.shapes.large,
-                modifier = Modifier.fillMaxWidth().height(52.dp)
+            // Save & Delete Row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(
-                    text = if (editingTransaction != null) "Save changes" else "Save",
-                    style = MaterialTheme.typography.labelLarge
-                )
+                if (editingTransaction != null) {
+                    OutlinedButton(
+                        onClick = { showDeleteDialog = true },
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.negative),
+                        border = BorderStroke(1.dp, colors.negative.copy(alpha = 0.6f)),
+                        shape = MaterialTheme.shapes.large,
+                        modifier = Modifier.height(52.dp)
+                    ) {
+                        Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Delete", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+                Button(
+                    onClick = {
+                        if (!isValid) return@Button
+                        haptics.confirm()
+                        scope.launch {
+                            val fallbackCat = uiState.categories.firstOrNull()?.id ?: 1L
+                            val tx = Transaction(
+                                id = editingTransaction?.id ?: 0L,
+                                amountMinor = evaluatedMoney.minorUnits,
+                                type = txType,
+                                categoryId = if (txType == TransactionType.TRANSFER) fallbackCat else selectedCategoryId!!,
+                                note = note.trim(),
+                                payee = payee.trim(),
+                                date = selectedDateMillis,
+                                walletId = selectedWalletId,
+                                transferTargetWalletId = if (txType == TransactionType.TRANSFER) targetWalletId else null
+                            )
+                            if (editingTransaction != null) {
+                                viewModel.updateTransaction(tx, selectedTagIds)
+                            } else if (enableSplit && secondarySplitCatId != null && selectedCategoryId != null) {
+                                val half = evaluatedMoney.minorUnits / 2L
+                                val remainder = evaluatedMoney.minorUnits - half
+                                viewModel.saveTransaction(
+                                    tx,
+                                    selectedTagIds,
+                                    listOf(
+                                        SplitPartInput(selectedCategoryId!!, half),
+                                        SplitPartInput(secondarySplitCatId!!, remainder)
+                                    )
+                                )
+                            } else {
+                                viewModel.saveTransaction(tx, selectedTagIds)
+                            }
+                            onSaved()
+                        }
+                    },
+                    enabled = isValid,
+                    colors = pulchiPrimaryButtonColors(),
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier.weight(1f).height(52.dp)
+                ) {
+                    Text(
+                        text = if (editingTransaction != null) "Save changes" else "Save",
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
             }
         }
     }
