@@ -41,7 +41,7 @@ import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PieChart
 import androidx.compose.material.icons.rounded.Repeat
-import androidx.compose.material.icons.rounded.Science
+import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
@@ -82,7 +82,7 @@ import uz.angrykitten.pulchi.ui.components.PulchiSectionHeader
 import uz.angrykitten.pulchi.ui.components.PulchiSegmentedControl
 import uz.angrykitten.pulchi.ui.components.PulchiSettingsRow
 import uz.angrykitten.pulchi.ui.components.PulchiSurfaceCard
-import uz.angrykitten.pulchi.ui.theme.PulchiAccentPreset
+import uz.angrykitten.pulchi.ui.glass.glass
 import uz.angrykitten.pulchi.ui.theme.PulchiTheme
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -123,57 +123,95 @@ fun SettingsScreen(
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        containerColor = androidx.compose.ui.graphics.Color.Transparent
+        containerColor = Color.Transparent
     ) { padding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 112.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            // Identity header
             item {
-                Column {
-                    Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineMedium, color = colors.contentPrimary)
-                    Text(
-                        stringResource(R.string.offline_badge),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.contentSecondary
-                    )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(60.dp)
+                            .glass(shape = CircleShape, strong = true, tint = colors.accentSubtle, elevation = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Rounded.Savings, null, tint = colors.accentPrimary, modifier = Modifier.size(30.dp))
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text("Pulchi", style = MaterialTheme.typography.headlineLarge, color = colors.contentPrimary)
+                        Text(
+                            "Private · offline · yours",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.contentSecondary
+                        )
+                    }
                 }
             }
 
+            // Shortcuts grid
             item {
-                PulchiSectionHeader(title = "Appearance & Feel")
-                Spacer(Modifier.height(6.dp))
-                PulchiSurfaceCard(
-                    containerColor = colors.surface1,
-                    contentPadding = PaddingValues(vertical = 4.dp)
-                ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val rows = listOf(
+                        listOf(
+                            Triple("Wallets", Icons.Rounded.AccountBalanceWallet, onNavigateWallets),
+                            Triple("Budgets", Icons.Rounded.PieChart, onNavigateBudgets)
+                        ),
+                        listOf(
+                            Triple("Categories", Icons.Rounded.Category, onNavigateCategoriesTags),
+                            Triple("Recurring", Icons.Rounded.Repeat, onNavigateRecurring)
+                        ),
+                        listOf(
+                            Triple("Security", Icons.Rounded.Lock, onNavigateSecurity),
+                            Triple("Backup", Icons.Rounded.Backup, onNavigateBackup)
+                        ),
+                        listOf(
+                            Triple("Import CSV", Icons.Rounded.FileUpload, onNavigateCsvImport),
+                            Triple("Privacy", Icons.Rounded.Shield, onNavigatePrivacyPromise)
+                        )
+                    )
+                    rows.forEach { pair ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            pair.forEach { (label, icon, action) ->
+                                ProfileTile(label, icon, action, Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Preferences
+            item {
+                PulchiSurfaceCard(contentPadding = PaddingValues(vertical = 4.dp)) {
                     PulchiSettingsRow(
-                        title = stringResource(R.string.settings_appearance),
-                        subtitle = "${uiState.themeMode.replaceFirstChar { it.uppercase() }} • ${uiState.accentPreset.displayName}",
+                        title = "Appearance",
+                        valueText = uiState.themeMode.replaceFirstChar { it.uppercase() },
                         icon = Icons.Rounded.Palette,
                         onClick = { showAppearanceSheet = true }
                     )
-                    val currentTag = remember(context) {
-                        context.getSystemService(LocaleManager::class.java)?.applicationLocales?.toLanguageTags().orEmpty()
-                    }
-                    val langLabel = when {
-                        currentTag.startsWith("ru") -> stringResource(R.string.language_ru)
-                        currentTag.startsWith("uz") -> stringResource(R.string.language_uz)
-                        currentTag.startsWith("en") -> stringResource(R.string.language_en)
-                        else -> stringResource(R.string.language_system)
-                    }
                     PulchiSettingsRow(
-                        title = stringResource(R.string.settings_language),
-                        subtitle = langLabel,
-                        icon = Icons.Rounded.Language,
-                        onClick = { showLanguageSheet = true }
+                        title = "Currency",
+                        valueText = uiState.currencySymbol,
+                        icon = Icons.Rounded.CurrencyExchange,
+                        onClick = { showCurrencySheet = true }
                     )
                     PulchiSettingsRow(
-                        title = "Privacy mode",
-                        subtitle = "Mask balances and transaction amounts",
+                        title = "Cycle starts",
+                        valueText = "Day ${uiState.monthStartDay}",
+                        icon = Icons.Rounded.CalendarMonth,
+                        onClick = { showCycleDayDialog = true }
+                    )
+                    PulchiSettingsRow(
+                        title = "Hide amounts",
                         icon = Icons.Rounded.VisibilityOff,
                         trailing = {
                             Switch(
@@ -184,76 +222,8 @@ fun SettingsScreen(
                         }
                     )
                     PulchiSettingsRow(
-                        title = "Shake to hide balances",
-                        subtitle = "Shake phone to toggle •••• privacy mask",
-                        icon = Icons.Rounded.VisibilityOff,
-                        trailing = {
-                            Switch(
-                                checked = uiState.shakePrivacyEnabled,
-                                onCheckedChange = viewModel::setShakePrivacyEnabled,
-                                colors = SwitchDefaults.colors(checkedTrackColor = colors.accentPrimary)
-                            )
-                        }
-                    )
-                }
-            }
-
-            item {
-                PulchiSectionHeader(title = "Money & Organization")
-                Spacer(Modifier.height(6.dp))
-                PulchiSurfaceCard(
-                    containerColor = colors.surface1,
-                    contentPadding = PaddingValues(vertical = 4.dp)
-                ) {
-                    PulchiSettingsRow(
-                        title = "Primary currency",
-                        subtitle = uiState.currencySymbol,
-                        icon = Icons.Rounded.CurrencyExchange,
-                        onClick = { showCurrencySheet = true }
-                    )
-                    PulchiSettingsRow(
-                        title = "Budget cycle start day",
-                        subtitle = "Day ${uiState.monthStartDay} of each month",
-                        icon = Icons.Rounded.CalendarMonth,
-                        onClick = { showCycleDayDialog = true }
-                    )
-                    PulchiSettingsRow(
-                        title = "Wallets & accounts",
-                        subtitle = "Manage balances, currencies, and order",
-                        icon = Icons.Rounded.AccountBalanceWallet,
-                        onClick = onNavigateWallets
-                    )
-                    PulchiSettingsRow(
-                        title = "Monthly budgets",
-                        subtitle = "Category limits, rollover & 50/30/20",
-                        icon = Icons.Rounded.PieChart,
-                        onClick = onNavigateBudgets
-                    )
-                    PulchiSettingsRow(
-                        title = "Categories & tags",
-                        subtitle = "${uiState.categories.size} categories • ${uiState.tags.size} tags",
-                        icon = Icons.Rounded.Category,
-                        onClick = onNavigateCategoriesTags
-                    )
-                    PulchiSettingsRow(
-                        title = "Recurring rules",
-                        subtitle = "Automated bills, salary & subscriptions",
-                        icon = Icons.Rounded.Repeat,
-                        onClick = onNavigateRecurring
-                    )
-                }
-            }
-
-            item {
-                PulchiSectionHeader(title = "Notifications")
-                Spacer(Modifier.height(6.dp))
-                PulchiSurfaceCard(
-                    containerColor = colors.surface1,
-                    contentPadding = PaddingValues(vertical = 4.dp)
-                ) {
-                    PulchiSettingsRow(
                         title = "Daily reminder",
-                        subtitle = String.format("%02d:%02d", uiState.notificationHour, uiState.notificationMinute),
+                        valueText = if (uiState.notificationsEnabled) String.format("%02d:%02d", uiState.notificationHour, uiState.notificationMinute) else null,
                         icon = Icons.Rounded.Notifications,
                         onClick = { showTimePicker = true },
                         trailing = {
@@ -278,84 +248,48 @@ fun SettingsScreen(
                 }
             }
 
+            // Footer
             item {
-                PulchiSectionHeader(title = "Security & Data")
-                Spacer(Modifier.height(6.dp))
-                PulchiSurfaceCard(
-                    containerColor = colors.surface1,
-                    contentPadding = PaddingValues(vertical = 4.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    PulchiSettingsRow(
-                        title = "App lock & security",
-                        subtitle = "Biometrics, PIN lock & screenshot protection",
-                        icon = Icons.Rounded.Lock,
-                        onClick = onNavigateSecurity
-                    )
-                    PulchiSettingsRow(
-                        title = "Backup & restore",
-                        subtitle = "Encrypted .pulchi archive & PDF monthly report",
-                        icon = Icons.Rounded.Backup,
-                        onClick = onNavigateBackup
-                    )
-                    PulchiSettingsRow(
-                        title = "Import CSV",
-                        subtitle = "Import transactions from bank or other apps",
-                        icon = Icons.Rounded.FileUpload,
-                        onClick = onNavigateCsvImport
-                    )
-                    PulchiSettingsRow(
-                        title = "Privacy promise",
-                        subtitle = "Your data never leaves this phone",
-                        icon = Icons.Rounded.Shield,
-                        onClick = onNavigatePrivacyPromise
-                    )
-                }
-            }
-
-            item {
-                PulchiSectionHeader(title = "Utilities")
-                Spacer(Modifier.height(6.dp))
-                PulchiSurfaceCard(
-                    containerColor = colors.surface1,
-                    contentPadding = PaddingValues(vertical = 4.dp)
-                ) {
-                    PulchiSettingsRow(
-                        title = "Load sample data",
-                        subtitle = "Populate demo transactions if ledger is empty",
-                        icon = Icons.Rounded.Science,
-                        onClick = {
+                    Row {
+                        TextButton(onClick = {
                             viewModel.seedDemoData {
                                 scope.launch { snackbarHostState.showSnackbar("Sample data ready") }
                             }
-                        }
-                    )
-                    PulchiSettingsRow(
-                        title = "Clear all transactions",
-                        subtitle = "Remove all transactions and budget limits",
-                        icon = Icons.Rounded.DeleteForever,
-                        onClick = { showClearDialog = true }
+                        }) { Text("Sample data", color = colors.contentSecondary) }
+                        TextButton(onClick = { showClearDialog = true }) { Text("Clear all", color = colors.negative) }
+                    }
+                    Text(
+                        text = "v${BuildConfig.VERSION_NAME}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.contentTertiary
                     )
                 }
-            }
-
-            item {
-                Text(
-                    text = "Pulchi v${BuildConfig.VERSION_NAME}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.contentTertiary,
-                    modifier = Modifier.padding(horizontal = 4.dp)
-                )
             }
         }
     }
 
     if (showAppearanceSheet) {
+        val localeManager = remember(context) { context.getSystemService(LocaleManager::class.java) }
+        val activeTag = remember(showAppearanceSheet) {
+            localeManager?.applicationLocales?.toLanguageTags().orEmpty()
+        }
+        val languageChoices = listOf(
+            "" to stringResource(R.string.language_system),
+            "en" to stringResource(R.string.language_en),
+            "ru" to stringResource(R.string.language_ru),
+            "uz" to stringResource(R.string.language_uz)
+        )
         PulchiBottomSheet(onDismissRequest = { showAppearanceSheet = false }) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Text("Appearance", style = MaterialTheme.typography.headlineSmall, color = colors.contentPrimary)
 
@@ -366,107 +300,15 @@ fun SettingsScreen(
                     labelFor = { it.replaceFirstChar { c -> c.uppercase() } }
                 )
 
-                Text("Accent", style = MaterialTheme.typography.labelLarge, color = colors.contentSecondary)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    PulchiAccentPreset.entries.forEach { preset ->
-                        val swatch = if (colors.isDark) preset.darkPrimary else preset.lightPrimary
-                        val selected = uiState.accentPreset == preset
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.clickable { viewModel.setAccentPreset(preset) }
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(CircleShape)
-                                    .background(swatch)
-                                    .border(
-                                        width = if (selected) 2.5.dp else 0.dp,
-                                        color = if (selected) colors.contentPrimary else Color.Transparent,
-                                        shape = CircleShape
-                                    )
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                preset.displayName.substringBefore(" "),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (selected) colors.contentPrimary else colors.contentTertiary
-                            )
-                        }
-                    }
-                }
-
-                Text("Home Hero Metric", style = MaterialTheme.typography.labelLarge, color = colors.contentSecondary)
+                Text("Home hero", style = MaterialTheme.typography.labelLarge, color = colors.contentSecondary)
                 PulchiSegmentedControl(
                     options = listOf("safe_to_spend", "balance"),
                     selectedOption = uiState.homeHeroMode,
                     onOptionSelected = viewModel::setHomeHeroMode,
-                    labelFor = { if (it == "safe_to_spend") "Safe to spend" else "Total balance" }
+                    labelFor = { if (it == "safe_to_spend") "Safe to spend" else "Balance" }
                 )
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text("AMOLED Pure Black", style = MaterialTheme.typography.bodyLarge, color = colors.contentPrimary)
-                        Text("True #000000 dark canvas", style = MaterialTheme.typography.bodySmall, color = colors.contentSecondary)
-                    }
-                    Switch(checked = uiState.amoledEnabled, onCheckedChange = viewModel::setAmoledEnabled)
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text("Material You Dynamic Color", style = MaterialTheme.typography.bodyLarge, color = colors.contentPrimary)
-                        Text("Blend system wallpaper accent", style = MaterialTheme.typography.bodySmall, color = colors.contentSecondary)
-                    }
-                    Switch(checked = uiState.dynamicColorEnabled, onCheckedChange = viewModel::setDynamicColorEnabled)
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text("Tactile Haptics", style = MaterialTheme.typography.bodyLarge, color = colors.contentPrimary)
-                        Text("Subtle feedback on keypad & charts", style = MaterialTheme.typography.bodySmall, color = colors.contentSecondary)
-                    }
-                    Switch(checked = uiState.hapticsEnabled, onCheckedChange = viewModel::setHapticsEnabled)
-                }
-
-                Spacer(Modifier.height(16.dp))
-            }
-        }
-    }
-
-    if (showLanguageSheet) {
-        val localeManager = remember(context) { context.getSystemService(LocaleManager::class.java) }
-        val activeTag = remember(showLanguageSheet) {
-            localeManager?.applicationLocales?.toLanguageTags().orEmpty()
-        }
-        val languageChoices = listOf(
-            "" to stringResource(R.string.language_system),
-            "en" to stringResource(R.string.language_en),
-            "ru" to stringResource(R.string.language_ru),
-            "uz" to stringResource(R.string.language_uz)
-        )
-        PulchiBottomSheet(onDismissRequest = { showLanguageSheet = false }) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text(stringResource(R.string.settings_language), style = MaterialTheme.typography.headlineSmall, color = colors.contentPrimary)
+                Text("Language", style = MaterialTheme.typography.labelLarge, color = colors.contentSecondary)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -483,10 +325,34 @@ fun SettingsScreen(
                                 } else {
                                     LocaleList.forLanguageTags(tag)
                                 }
-                                showLanguageSheet = false
                             }
                         )
                     }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Haptics", style = MaterialTheme.typography.bodyLarge, color = colors.contentPrimary)
+                    Switch(
+                        checked = uiState.hapticsEnabled,
+                        onCheckedChange = viewModel::setHapticsEnabled,
+                        colors = SwitchDefaults.colors(checkedTrackColor = colors.accentPrimary)
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Shake to hide amounts", style = MaterialTheme.typography.bodyLarge, color = colors.contentPrimary)
+                    Switch(
+                        checked = uiState.shakePrivacyEnabled,
+                        onCheckedChange = viewModel::setShakePrivacyEnabled,
+                        colors = SwitchDefaults.colors(checkedTrackColor = colors.accentPrimary)
+                    )
                 }
                 Spacer(Modifier.height(16.dp))
             }
@@ -601,5 +467,42 @@ fun SettingsScreen(
                 TextButton(onClick = { showClearDialog = false }) { Text("Cancel") }
             }
         )
+    }
+}
+
+@Composable
+private fun ProfileTile(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = PulchiTheme.colors
+    PulchiSurfaceCard(
+        modifier = modifier,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
+        onClick = onClick
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .background(colors.accentSubtle),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, null, tint = colors.accentPrimary, modifier = Modifier.size(20.dp))
+            }
+            Text(
+                label,
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.contentPrimary,
+                maxLines = 1
+            )
+        }
     }
 }

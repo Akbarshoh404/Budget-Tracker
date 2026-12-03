@@ -28,7 +28,7 @@ import javax.inject.Inject
 
 enum class GoalsTab(val label: String) {
     SAVINGS("Savings"),
-    DEBTS("Debts"),
+    DEBTS("Loans"),
     RECURRING("Recurring")
 }
 

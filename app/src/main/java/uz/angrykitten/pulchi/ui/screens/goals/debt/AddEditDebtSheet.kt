@@ -1,41 +1,54 @@
 package uz.angrykitten.pulchi.ui.screens.goals.debt
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CallMade
+import androidx.compose.material.icons.rounded.CallReceived
+import androidx.compose.material3.Button
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import uz.angrykitten.pulchi.domain.model.Debt
 import uz.angrykitten.pulchi.domain.model.DebtDirection
 import uz.angrykitten.pulchi.domain.model.Money
-import uz.angrykitten.pulchi.ui.components.PulchiSegmentedControl
-import uz.angrykitten.pulchi.ui.theme.PulchiPurple
-import uz.angrykitten.pulchi.ui.theme.expense
+import uz.angrykitten.pulchi.ui.components.PulchiBottomSheet
+import uz.angrykitten.pulchi.ui.components.PulchiChip
+import uz.angrykitten.pulchi.ui.components.PulchiSurfaceCard
+import uz.angrykitten.pulchi.ui.theme.PulchiTheme
 import uz.angrykitten.pulchi.ui.theme.pulchiOutlinedTextFieldColors
 import uz.angrykitten.pulchi.ui.theme.pulchiPrimaryButtonColors
 import uz.angrykitten.pulchi.ui.util.formatShortDate
 import uz.angrykitten.pulchi.ui.util.utcMidnightToLocalNoon
 
-private val debtColorPalette = listOf(
-    "#FF5C5C", "#FF6B6B", "#F5A623", "#F59E0B",
-    "#60A5FA", "#00E5A0", "#A78BFA", "#F472B6"
-)
-
+/** Add / edit a loan: money I borrowed from someone, or money I lent to someone. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddEditDebtSheet(
@@ -44,182 +57,117 @@ fun AddEditDebtSheet(
     onDelete: ((Debt) -> Unit)?,
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
+    val colors = PulchiTheme.colors
     var name by remember { mutableStateOf(debt?.name ?: "") }
-    var totalText by remember { mutableStateOf(debt?.totalMoney?.toMajorDouble()?.let { if (it == 0.0) "" else it.toString() } ?: "") }
-    var remainingText by remember { mutableStateOf(debt?.remainingMoney?.toMajorDouble()?.let { if (it == 0.0) "" else it.toString() } ?: "") }
-    var interestText by remember { mutableStateOf(debt?.interestRate?.let { if (it == 0.0) "" else it.toString() } ?: "") }
-    var colorHex by remember { mutableStateOf(debt?.colorHex ?: "#FF5C5C") }
+    var amountText by remember {
+        mutableStateOf(debt?.totalMoney?.toMajorDouble()?.let { if (it == 0.0) "" else it.toString() } ?: "")
+    }
     var direction by remember { mutableStateOf(debt?.direction ?: DebtDirection.I_OWE) }
     var hasDueDate by remember { mutableStateOf(debt?.dueDate != null) }
     var dueDateMs by remember { mutableStateOf(debt?.dueDate ?: System.currentTimeMillis()) }
     var showDatePicker by remember { mutableStateOf(false) }
 
-    // Auto-fill remaining = total for new debts
-    LaunchedEffect(totalText) {
-        if (debt == null && remainingText.isEmpty()) {
-            remainingText = totalText
-        }
-    }
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceVariant
-    ) {
+    PulchiBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
-                if (debt == null) "New Debt" else "Edit Debt",
+                if (debt == null) "New loan" else "Edit loan",
                 style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface
+                color = colors.contentPrimary
             )
 
-            PulchiSegmentedControl(
-                options = listOf(DebtDirection.I_OWE, DebtDirection.OWED_TO_ME),
-                selectedOption = direction,
-                onOptionSelected = { direction = it },
-                labelFor = { if (it == DebtDirection.I_OWE) "I owe" else "Owed to me" }
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                DirectionCard(
+                    label = "I borrowed",
+                    icon = Icons.Rounded.CallReceived,
+                    selected = direction == DebtDirection.I_OWE,
+                    tint = colors.negative,
+                    onClick = { direction = DebtDirection.I_OWE },
+                    modifier = Modifier.weight(1f)
+                )
+                DirectionCard(
+                    label = "I lent",
+                    icon = Icons.Rounded.CallMade,
+                    selected = direction == DebtDirection.OWED_TO_ME,
+                    tint = colors.positive,
+                    onClick = { direction = DebtDirection.OWED_TO_ME },
+                    modifier = Modifier.weight(1f)
+                )
+            }
 
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Debt name") },
+                label = { Text(if (direction == DebtDirection.I_OWE) "Borrowed from" else "Lent to") },
                 singleLine = true,
+                shape = RoundedCornerShape(18.dp),
                 colors = pulchiOutlinedTextFieldColors()
             )
-
             OutlinedTextField(
-                value = totalText,
-                onValueChange = { totalText = it },
+                value = amountText,
+                onValueChange = { amountText = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Total amount") },
+                label = { Text("Amount") },
                 singleLine = true,
+                shape = RoundedCornerShape(18.dp),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 colors = pulchiOutlinedTextFieldColors()
             )
 
-            OutlinedTextField(
-                value = remainingText,
-                onValueChange = { remainingText = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("Remaining amount") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                colors = pulchiOutlinedTextFieldColors()
-            )
-
-            OutlinedTextField(
-                value = interestText,
-                onValueChange = { interestText = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("Interest rate (%)") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                colors = pulchiOutlinedTextFieldColors()
-            )
-
-            // Color picker
-            Text(
-                "Color",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(debtColorPalette) { hex ->
-                    val c = runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrDefault(Color.Gray)
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(c)
-                            .then(
-                                if (colorHex == hex)
-                                    Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
-                                else Modifier
-                            )
-                            .clickable { colorHex = hex }
-                    )
-                }
-            }
-
-            // Due date toggle
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    "Set due date",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Switch(
-                    checked = hasDueDate,
-                    onCheckedChange = { hasDueDate = it },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color.White,
-                        checkedTrackColor = PulchiPurple,
-                        checkedIconColor = PulchiPurple
+                Text("Due date", style = MaterialTheme.typography.bodyLarge, color = colors.contentPrimary)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (hasDueDate) {
+                        PulchiChip(label = formatShortDate(dueDateMs), selected = true, onClick = { showDatePicker = true })
+                    }
+                    Switch(
+                        checked = hasDueDate,
+                        onCheckedChange = { hasDueDate = it },
+                        colors = SwitchDefaults.colors(checkedTrackColor = colors.accentPrimary)
                     )
-                )
-            }
-
-            if (hasDueDate) {
-                OutlinedButton(
-                    onClick = { showDatePicker = true },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
-                ) {
-                    Text("Due: ${formatShortDate(dueDateMs)}")
                 }
             }
 
             Button(
                 onClick = {
-                    val total = totalText.toDoubleOrNull() ?: 0.0
-                    val remaining = remainingText.toDoubleOrNull() ?: total
-                    val interest = interestText.toDoubleOrNull() ?: 0.0
-                    val newDebt = (debt ?: Debt(name = "", totalAmountMinor = 0L, remainingAmountMinor = 0L)).copy(
+                    val amount = Money.fromMajor(amountText.replace(",", ".").toDoubleOrNull() ?: 0.0).minorUnits
+                    val base = debt ?: Debt(name = "", totalAmountMinor = 0L, remainingAmountMinor = 0L)
+                    // Editing the amount keeps what was already repaid.
+                    val repaid = (base.totalAmountMinor - base.remainingAmountMinor).coerceAtLeast(0L)
+                    val saved = base.copy(
                         name = name.trim(),
-                        totalAmountMinor = Money.fromMajor(total).minorUnits,
-                        remainingAmountMinor = Money.fromMajor(remaining).minorUnits,
-                        interestRate = interest,
-                        colorHex = colorHex,
+                        totalAmountMinor = amount,
+                        remainingAmountMinor = (amount - repaid).coerceAtLeast(0L),
+                        colorHex = if (direction == DebtDirection.I_OWE) "#EB5353" else "#1DB87E",
                         dueDate = if (hasDueDate) dueDateMs else null,
                         direction = direction
                     )
-                    onSave(newDebt)
+                    onSave(saved)
                     onDismiss()
                 },
-                enabled = name.isNotBlank() && (totalText.toDoubleOrNull() ?: 0.0) > 0,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
+                enabled = name.isNotBlank() && (amountText.replace(",", ".").toDoubleOrNull() ?: 0.0) > 0,
+                modifier = Modifier.fillMaxWidth().height(54.dp),
                 colors = pulchiPrimaryButtonColors(),
-                shape = RoundedCornerShape(14.dp)
+                shape = RoundedCornerShape(50)
             ) {
-                Text("Save", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onPrimary)
+                Text("Save", style = MaterialTheme.typography.titleMedium)
             }
 
             if (debt != null && onDelete != null) {
-                OutlinedButton(
+                TextButton(
                     onClick = { onDelete(debt); onDismiss() },
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.expense),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.expense),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Text("Delete debt", style = MaterialTheme.typography.headlineSmall)
-                }
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Delete", color = colors.negative) }
             }
         }
     }
@@ -232,13 +180,32 @@ fun AddEditDebtSheet(
                 TextButton(onClick = {
                     dpState.selectedDateMillis?.let { dueDateMs = utcMidnightToLocalNoon(it) }
                     showDatePicker = false
-                }) { Text("OK", color = MaterialTheme.colorScheme.primary) }
+                }) { Text("OK") }
             },
-            dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }
-            }
-        ) {
-            DatePicker(state = dpState)
-        }
+            dismissButton = { TextButton(onClick = { showDatePicker = false }) { Text("Cancel") } }
+        ) { DatePicker(state = dpState) }
+    }
+}
+
+@Composable
+private fun DirectionCard(
+    label: String,
+    icon: ImageVector,
+    selected: Boolean,
+    tint: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    PulchiSurfaceCard(
+        modifier = modifier,
+        containerColor = if (selected) tint.copy(alpha = 0.18f) else Color.Unspecified,
+        borderColor = if (selected) tint else Color.Unspecified,
+        shape = RoundedCornerShape(22.dp),
+        contentPadding = PaddingValues(16.dp),
+        onClick = onClick
+    ) {
+        Icon(icon, null, tint = tint)
+        Spacer(Modifier.height(8.dp))
+        Text(label, style = MaterialTheme.typography.titleMedium, color = PulchiTheme.colors.contentPrimary)
     }
 }

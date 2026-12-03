@@ -465,12 +465,12 @@ fun PulchiTheme(
     val reducedMotion = rememberPulchiReducedMotion()
 
     val baseSemantic = if (darkTheme) {
-        darkSemanticColors(accentPreset, amoled)
+        darkSemanticColors(PulchiAccentPreset.VIOLET, amoled)
     } else {
-        lightSemanticColors(accentPreset)
+        lightSemanticColors(PulchiAccentPreset.VIOLET)
     }
 
-    val colorScheme = if (dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    val colorScheme = if (false && dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         val dyn = if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         dyn.copy(
             background = if (darkTheme && amoled) Color.Black else dyn.background,
@@ -535,7 +535,7 @@ fun PulchiTheme(
         }
     }
 
-    val semantic = if (dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    val semantic = if (false && dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         baseSemantic.copy(
             accentPrimary = colorScheme.primary,
             accentButtonFill = colorScheme.primary,

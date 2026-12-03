@@ -84,6 +84,7 @@ import uz.angrykitten.pulchi.ui.components.PulchiSurfaceCard
 import uz.angrykitten.pulchi.ui.motion.LocalPulchiHaptics
 import uz.angrykitten.pulchi.ui.motion.LocalPulchiReducedMotion
 import uz.angrykitten.pulchi.ui.screens.goals.debt.AddEditDebtSheet
+import uz.angrykitten.pulchi.ui.screens.goals.debt.lendBorrowItems
 import uz.angrykitten.pulchi.ui.screens.goals.savings.AddEditSavingsGoalSheet
 import uz.angrykitten.pulchi.ui.theme.PulchiTheme
 import uz.angrykitten.pulchi.ui.theme.pulchiOutlinedTextFieldColors
@@ -147,18 +148,13 @@ fun GoalsScreen(
                     ) {
                         Column {
                             Text(
-                                text = "Goals & Plans",
-                                style = MaterialTheme.typography.headlineMedium,
+                                text = "Goals",
+                                style = MaterialTheme.typography.headlineLarge,
                                 color = colors.contentPrimary
-                            )
-                            Text(
-                                text = "Savings milestones, debt payoff & recurring",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.contentSecondary
                             )
                         }
                         if (selectedTab != GoalsTab.RECURRING) {
-                            OutlinedButton(
+                            androidx.compose.material3.Button(
                                 onClick = {
                                     when (selectedTab) {
                                         GoalsTab.SAVINGS -> {
@@ -172,7 +168,8 @@ fun GoalsScreen(
                                         GoalsTab.RECURRING -> Unit
                                     }
                                 },
-                                shape = RoundedCornerShape(14.dp)
+                                colors = pulchiPrimaryButtonColors(),
+                                shape = RoundedCornerShape(50)
                             ) {
                                 Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(4.dp))
@@ -273,118 +270,13 @@ fun GoalsScreen(
                     }
 
                     GoalsTab.DEBTS -> {
-                        val iOweTotal = uiState.debts.filter { it.direction == DebtDirection.I_OWE }
-                            .sumOf { it.remainingAmountMinor }
-                        val owedToMeTotal = uiState.debts.filter { it.direction == DebtDirection.OWED_TO_ME }
-                            .sumOf { it.remainingAmountMinor }
-
-                        item {
-                            PulchiSurfaceCard(containerColor = colors.surface2) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Column {
-                                        Text(
-                                            "I OWE",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = colors.contentTertiary
-                                        )
-                                        Text(
-                                            MoneyFormatter.format(Money(iOweTotal), uiState.currencySymbol),
-                                            style = MaterialTheme.typography.titleLarge,
-                                            color = colors.negative
-                                        )
-                                    }
-                                    Column(horizontalAlignment = Alignment.End) {
-                                        Text(
-                                            "OWED TO ME",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = colors.contentTertiary
-                                        )
-                                        Text(
-                                            MoneyFormatter.format(Money(owedToMeTotal), uiState.currencySymbol),
-                                            style = MaterialTheme.typography.titleLarge,
-                                            color = colors.positive
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        // Direction filter chips
-                        item {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                PulchiChip(
-                                    label = "All (${uiState.debts.size})",
-                                    selected = debtDirectionFilter == null,
-                                    onClick = { debtDirectionFilter = null }
-                                )
-                                PulchiChip(
-                                    label = "I owe",
-                                    selected = debtDirectionFilter == DebtDirection.I_OWE,
-                                    onClick = { debtDirectionFilter = DebtDirection.I_OWE }
-                                )
-                                PulchiChip(
-                                    label = "Owed to me",
-                                    selected = debtDirectionFilter == DebtDirection.OWED_TO_ME,
-                                    onClick = { debtDirectionFilter = DebtDirection.OWED_TO_ME }
-                                )
-                            }
-                        }
-
-                        // Snowball vs Avalanche Payoff Simulator
-                        val sim = uiState.debtSimulation
-                        if (sim != null && sim.snowball.monthlyBalancesMinor.size >= 2) {
-                            item {
-                                DebtPayoffSimulatorCard(
-                                    iOweTotalMinor = iOweTotal,
-                                    monthlyBudgetMinor = uiState.monthlyPayoffBudgetMinor,
-                                    currencySymbol = uiState.currencySymbol,
-                                    snowballMonths = sim.snowball.monthsToPayoff,
-                                    snowballInterestMinor = sim.snowball.totalInterestMinor,
-                                    avalancheMonths = sim.avalanche.monthsToPayoff,
-                                    avalancheInterestMinor = sim.avalanche.totalInterestMinor,
-                                    savedInterestMinor = sim.interestSavedByAvalancheMinor,
-                                    snowballTimeline = sim.snowball.monthlyBalancesMinor,
-                                    avalancheTimeline = sim.avalanche.monthlyBalancesMinor,
-                                    onBudgetChange = viewModel::setMonthlyPayoffBudget
-                                )
-                            }
-                        }
-
-                        val filteredDebts = if (debtDirectionFilter == null) {
-                            uiState.debts
-                        } else {
-                            uiState.debts.filter { it.direction == debtDirectionFilter }
-                        }
-
-                        if (filteredDebts.isEmpty()) {
-                            item {
-                                PulchiEmptyState(
-                                    title = "No debts tracked",
-                                    subtitle = "Track loans you owe or money lent to friends, and simulate Snowball vs. Avalanche payoff.",
-                                    actionLabel = "Add debt",
-                                    onAction = {
-                                        editingDebt = null
-                                        showAddDebt = true
-                                    }
-                                )
-                            }
-                        } else {
-                            items(filteredDebts, key = { "debt_${it.id}" }) { debt ->
-                                DebtLuxuryCard(
-                                    debt = debt,
-                                    currencySymbol = uiState.currencySymbol,
-                                    onRecordPayment = { paymentTarget = debt },
-                                    onEdit = {
-                                        editingDebt = debt
-                                        showAddDebt = true
-                                    },
-                                    onDelete = { viewModel.deleteDebt(debt) }
-                                )
-                            }
-                        }
+                        lendBorrowItems(
+                            debts = uiState.debts,
+                            currencySymbol = uiState.currencySymbol,
+                            onRecord = { paymentTarget = it },
+                            onEdit = { editingDebt = it; showAddDebt = true },
+                            onAdd = { editingDebt = null; showAddDebt = true }
+                        )
                     }
 
                     GoalsTab.RECURRING -> {
@@ -503,9 +395,9 @@ fun GoalsScreen(
 
     paymentTarget?.let { debt ->
         AmountPromptDialog(
-            title = "Payment for ${debt.name}",
+            title = if (debt.direction == DebtDirection.I_OWE) "Repay ${debt.name}" else "${debt.name} paid back",
             currencySymbol = uiState.currencySymbol,
-            confirmLabel = "Apply payment",
+            confirmLabel = "Record",
             onDismiss = { paymentTarget = null },
             onConfirmMinor = { amountMinor ->
                 val nextRemaining = (debt.remainingAmountMinor - amountMinor).coerceAtLeast(0L)
