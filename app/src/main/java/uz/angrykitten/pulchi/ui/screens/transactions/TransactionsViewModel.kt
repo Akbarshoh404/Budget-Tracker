@@ -1,5 +1,6 @@
 package uz.angrykitten.pulchi.ui.screens.transactions
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -14,44 +15,67 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import uz.angrykitten.pulchi.data.datastore.UserPreferences
-import uz.angrykitten.pulchi.data.repository.BudgetRepository
+import uz.angrykitten.pulchi.data.repository.CategoryTagRepository
+import uz.angrykitten.pulchi.data.repository.TransactionRepository
+import uz.angrykitten.pulchi.data.repository.WalletRepository
 import uz.angrykitten.pulchi.domain.model.Category
+import uz.angrykitten.pulchi.domain.model.Money
+import uz.angrykitten.pulchi.domain.model.Tag
 import uz.angrykitten.pulchi.domain.model.Transaction
 import uz.angrykitten.pulchi.domain.model.TransactionTemplate
 import uz.angrykitten.pulchi.domain.model.TransactionType
+import uz.angrykitten.pulchi.domain.model.Wallet
 import uz.angrykitten.pulchi.ui.util.currentYearMonth
 import uz.angrykitten.pulchi.ui.util.getMonthRange
+import java.util.Locale
+import java.util.UUID
 import javax.inject.Inject
 
 enum class SortOrder { NEWEST, OLDEST, HIGHEST, LOWEST }
-enum class TypeFilter { ALL, INCOME, EXPENSE }
+enum class TypeFilter { ALL, INCOME, EXPENSE, TRANSFER }
 
+@Immutable
+data class SplitPartInput(
+    val categoryId: Long,
+    val amountMinor: Long
+)
+
+@Immutable
 data class TransactionsUiState(
     val currencySymbol: String = "$",
+    val privacyMasked: Boolean = false,
     val selectedYear: Int = 0,
     val selectedMonth: Int = 0,
     val typeFilter: TypeFilter = TypeFilter.ALL,
     val sortOrder: SortOrder = SortOrder.NEWEST,
+    val selectedWalletId: Long? = null,
+    val selectedTagId: Long? = null,
     val transactions: List<Transaction> = emptyList(),
     val categories: List<Category> = emptyList(),
-    val monthlyIncome: Double = 0.0,
-    val monthlyExpenses: Double = 0.0,
+    val wallets: List<Wallet> = emptyList(),
+    val tags: List<Tag> = emptyList(),
+    val monthlyIncomeMinor: Long = 0L,
+    val monthlyExpensesMinor: Long = 0L,
     val selectedIds: Set<Long> = emptySet()
 )
 
 private data class FilterParams(
     val currency: String,
+    val privacyMasked: Boolean,
     val startDay: Int,
     val year: Int,
     val month: Int,
     val typeFilter: TypeFilter,
-    val sortOrder: SortOrder
+    val sortOrder: SortOrder,
+    val walletId: Long?
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class TransactionsViewModel @Inject constructor(
-    private val repository: BudgetRepository,
+    private val transactionRepository: TransactionRepository,
+    private val categoryTagRepository: CategoryTagRepository,
+    private val walletRepository: WalletRepository,
     private val prefs: UserPreferences
 ) : ViewModel() {
 
@@ -61,30 +85,37 @@ class TransactionsViewModel @Inject constructor(
     private val _selectedMonth = MutableStateFlow(initMonth)
     private val _typeFilter = MutableStateFlow(TypeFilter.ALL)
     private val _sortOrder = MutableStateFlow(SortOrder.NEWEST)
+    private val _selectedWalletId = MutableStateFlow<Long?>(null)
+    private val _selectedTagId = MutableStateFlow<Long?>(null)
 
     val _selectedIds = MutableStateFlow(emptySet<Long>())
     val selectedIds: StateFlow<Set<Long>> = _selectedIds
-
     val isMultiSelectMode: Flow<Boolean> = _selectedIds.map { it.isNotEmpty() }
 
     val uiState: StateFlow<TransactionsUiState> = combine(
-        prefs.currencySymbol,
-        prefs.monthStartDay,
+        combine(prefs.currencySymbol, prefs.privacyModeEnabled, prefs.monthStartDay) { c, p, d -> Triple(c, p, d) },
         combine(_selectedYear, _selectedMonth) { y, m -> Pair(y, m) },
-        combine(_typeFilter, _sortOrder) { f, s -> Pair(f, s) }
-    ) { currency, startDay, (year, month), (filter, sort) ->
-        FilterParams(currency, startDay, year, month, filter, sort)
+        combine(_typeFilter, _sortOrder, _selectedWalletId) { f, s, w -> Triple(f, s, w) }
+    ) { (currency, privacy, startDay), (year, month), (filter, sort, walletId) ->
+        FilterParams(currency, privacy, startDay, year, month, filter, sort, walletId)
     }.flatMapLatest { params ->
         val (start, end) = getMonthRange(params.year, params.month, params.startDay)
         combine(
-            repository.getTransactionsByMonth(start, end),
-            repository.getAllCategories(),
+            transactionRepository.getByMonth(start, end),
+            categoryTagRepository.getAllCategories(),
+            walletRepository.getActiveWallets(),
+            categoryTagRepository.getAllTags(),
             _selectedIds
-        ) { txList, cats, selectedIds ->
+        ) { txList, cats, wallets, tags, selectedIds ->
+            val walletFiltered = if (params.walletId != null) {
+                txList.filter { it.walletId == params.walletId || it.transferTargetWalletId == params.walletId }
+            } else txList
+
             val filtered = when (params.typeFilter) {
-                TypeFilter.ALL -> txList
-                TypeFilter.INCOME -> txList.filter { it.type == TransactionType.INCOME }
-                TypeFilter.EXPENSE -> txList.filter { it.type == TransactionType.EXPENSE }
+                TypeFilter.ALL -> walletFiltered
+                TypeFilter.INCOME -> walletFiltered.filter { it.type == TransactionType.INCOME }
+                TypeFilter.EXPENSE -> walletFiltered.filter { it.type == TransactionType.EXPENSE }
+                TypeFilter.TRANSFER -> walletFiltered.filter { it.type == TransactionType.TRANSFER }
             }
             val sorted = when (params.sortOrder) {
                 SortOrder.NEWEST -> filtered.sortedByDescending { it.date }
@@ -92,18 +123,23 @@ class TransactionsViewModel @Inject constructor(
                 SortOrder.HIGHEST -> filtered.sortedByDescending { it.amountMinor }
                 SortOrder.LOWEST -> filtered.sortedBy { it.amountMinor }
             }
-            val income = txList.filter { it.type == TransactionType.INCOME }.sumOf { it.amountMinor } / 100.0
-            val expenses = txList.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amountMinor } / 100.0
+            val income = walletFiltered.filter { it.type == TransactionType.INCOME }.sumOf { it.amountMinor }
+            val expenses = walletFiltered.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amountMinor }
             TransactionsUiState(
                 currencySymbol = params.currency,
+                privacyMasked = params.privacyMasked,
                 selectedYear = params.year,
                 selectedMonth = params.month,
                 typeFilter = params.typeFilter,
                 sortOrder = params.sortOrder,
+                selectedWalletId = params.walletId,
+                selectedTagId = _selectedTagId.value,
                 transactions = sorted,
                 categories = cats,
-                monthlyIncome = income,
-                monthlyExpenses = expenses,
+                wallets = wallets,
+                tags = tags,
+                monthlyIncomeMinor = income,
+                monthlyExpensesMinor = expenses,
                 selectedIds = selectedIds
             )
         }
@@ -113,8 +149,7 @@ class TransactionsViewModel @Inject constructor(
         TransactionsUiState(selectedYear = initYear, selectedMonth = initMonth)
     )
 
-    // Templates — independent of month selection
-    val templates: StateFlow<List<TransactionTemplate>> = repository.getAllTemplates()
+    val templates: StateFlow<List<TransactionTemplate>> = transactionRepository.getAllTemplates()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     fun prevMonth() {
@@ -131,6 +166,7 @@ class TransactionsViewModel @Inject constructor(
 
     fun setTypeFilter(filter: TypeFilter) { _typeFilter.value = filter }
     fun setSortOrder(sort: SortOrder) { _sortOrder.value = sort }
+    fun setWalletFilter(walletId: Long?) { _selectedWalletId.value = walletId }
 
     fun toggleSelection(id: Long) {
         _selectedIds.value = _selectedIds.value.toMutableSet().apply {
@@ -138,50 +174,130 @@ class TransactionsViewModel @Inject constructor(
         }
     }
 
-    fun enterMultiSelect(id: Long) {
-        _selectedIds.value = setOf(id)
-    }
-
-    fun clearSelection() {
-        _selectedIds.value = emptySet()
-    }
+    fun enterMultiSelect(id: Long) { _selectedIds.value = setOf(id) }
+    fun clearSelection() { _selectedIds.value = emptySet() }
 
     fun deleteSelected(onDone: () -> Unit) {
         val ids = _selectedIds.value.toList()
         viewModelScope.launch {
-            repository.deleteTransactionsByIds(ids)
+            transactionRepository.deleteByIds(ids)
             clearSelection()
             onDone()
         }
     }
 
     fun deleteTransaction(tx: Transaction, onDone: () -> Unit) {
-        viewModelScope.launch { repository.deleteTransaction(tx); onDone() }
+        viewModelScope.launch { transactionRepository.delete(tx); onDone() }
     }
 
     fun restoreTransaction(tx: Transaction) {
-        viewModelScope.launch { repository.insertTransaction(tx) }
+        viewModelScope.launch { transactionRepository.insert(tx) }
     }
 
-    suspend fun getTransactionById(id: Long): Transaction? = repository.getTransactionById(id)
+    fun duplicateTransaction(tx: Transaction, onDone: () -> Unit) {
+        viewModelScope.launch {
+            transactionRepository.insert(
+                tx.copy(
+                    id = 0L,
+                    date = System.currentTimeMillis(),
+                    createdAt = System.currentTimeMillis()
+                )
+            )
+            onDone()
+        }
+    }
+
+    suspend fun getTransactionById(id: Long): Transaction? = transactionRepository.getById(id)
+
+    fun getTagsForTransaction(transactionId: Long): Flow<List<Tag>> =
+        categoryTagRepository.getTagsForTransaction(transactionId)
 
     fun addCategory(category: Category) {
-        viewModelScope.launch { repository.insertCategory(category) }
+        viewModelScope.launch { categoryTagRepository.insertCategory(category) }
     }
 
-    fun saveTransaction(tx: Transaction) {
-        viewModelScope.launch { repository.insertTransaction(tx) }
+    fun addTag(name: String, colorHex: String = "#8B78FF") {
+        viewModelScope.launch {
+            if (name.isNotBlank()) categoryTagRepository.insertTag(Tag(name = name.trim(), colorHex = colorHex))
+        }
     }
 
-    fun updateTransaction(tx: Transaction) {
-        viewModelScope.launch { repository.updateTransaction(tx) }
+    fun saveTransaction(
+        tx: Transaction,
+        tagIds: List<Long> = emptyList(),
+        splits: List<SplitPartInput> = emptyList()
+    ) {
+        viewModelScope.launch {
+            if (splits.size >= 2) {
+                val groupId = UUID.randomUUID().toString()
+                val parentId = transactionRepository.insert(tx.copy(splitGroupId = groupId))
+                categoryTagRepository.setTagsForTransaction(parentId, tagIds)
+                splits.forEach { part ->
+                    transactionRepository.insert(
+                        tx.copy(
+                            id = 0L,
+                            amountMinor = part.amountMinor,
+                            categoryId = part.categoryId,
+                            splitGroupId = groupId,
+                            parentId = parentId
+                        )
+                    )
+                }
+            } else {
+                val insertedId = transactionRepository.insert(tx)
+                if (tagIds.isNotEmpty()) {
+                    categoryTagRepository.setTagsForTransaction(insertedId, tagIds)
+                }
+            }
+        }
+    }
+
+    fun updateTransaction(tx: Transaction, tagIds: List<Long> = emptyList()) {
+        viewModelScope.launch {
+            transactionRepository.update(tx)
+            categoryTagRepository.setTagsForTransaction(tx.id, tagIds)
+        }
     }
 
     fun saveTemplate(template: TransactionTemplate) {
-        viewModelScope.launch { repository.insertTemplate(template) }
+        viewModelScope.launch { transactionRepository.insertTemplate(template) }
     }
 
     fun deleteTemplate(template: TransactionTemplate) {
-        viewModelScope.launch { repository.deleteTemplate(template) }
+        viewModelScope.launch { transactionRepository.deleteTemplate(template) }
+    }
+
+    fun rankCategories(categories: List<Category>, noteOrPayee: String, type: TransactionType): List<Category> {
+        val filtered = categories.filter { it.type == type }
+        val q = noteOrPayee.trim().lowercase(Locale.ROOT)
+        if (q.isBlank()) return filtered
+
+        val keywordHints = mapOf(
+            "coffee" to "Food",
+            "cafe" to "Food",
+            "lunch" to "Food",
+            "dinner" to "Food",
+            "uber" to "Transport",
+            "taxi" to "Transport",
+            "metro" to "Transport",
+            "bus" to "Transport",
+            "rent" to "Bills",
+            "electric" to "Bills",
+            "internet" to "Bills",
+            "gym" to "Fitness",
+            "pharmacy" to "Health",
+            "doctor" to "Health",
+            "flight" to "Travel",
+            "hotel" to "Travel",
+            "salary" to "Salary"
+        )
+        val matchedCategoryName = keywordHints.entries.firstOrNull { q.contains(it.key) }?.value
+        return filtered.sortedByDescending { cat ->
+            when {
+                cat.name.equals(matchedCategoryName, ignoreCase = true) -> 2
+                cat.name.lowercase(Locale.ROOT).contains(q) -> 1
+                else -> 0
+            }
+        }
     }
 }
