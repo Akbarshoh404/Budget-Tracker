@@ -10,31 +10,25 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Archive
-import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.SwapHoriz
-import androidx.compose.material.icons.filled.Unarchive
-import androidx.compose.material3.Button
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.Archive
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.Unarchive
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -45,7 +39,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.annotation.StringRes
+import uz.angrykitten.pulchi.R
+import uz.angrykitten.pulchi.ui.util.displayName
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -53,18 +52,49 @@ import uz.angrykitten.pulchi.domain.model.Money
 import uz.angrykitten.pulchi.domain.model.MoneyFormatter
 import uz.angrykitten.pulchi.domain.model.Wallet
 import uz.angrykitten.pulchi.domain.model.WalletType
+import uz.angrykitten.pulchi.ui.components.GlassIconButton
+import uz.angrykitten.pulchi.ui.components.PulchiAddButton
 import uz.angrykitten.pulchi.ui.components.PulchiBottomSheet
 import uz.angrykitten.pulchi.ui.components.PulchiChip
+import uz.angrykitten.pulchi.ui.components.PulchiCurrencyPicker
+import uz.angrykitten.pulchi.ui.components.PulchiTextField
+import uz.angrykitten.pulchi.ui.components.PulchiEmptyState
 import uz.angrykitten.pulchi.ui.components.PulchiHeroBalance
+import uz.angrykitten.pulchi.ui.components.PulchiIconBadge
 import uz.angrykitten.pulchi.ui.components.PulchiIconMapper
+import uz.angrykitten.pulchi.ui.components.PulchiIconPicker
 import uz.angrykitten.pulchi.ui.components.PulchiMoneyText
+import uz.angrykitten.pulchi.ui.components.PulchiPrimaryButton
+import uz.angrykitten.pulchi.ui.components.PulchiScreenHeader
 import uz.angrykitten.pulchi.ui.components.PulchiSectionHeader
 import uz.angrykitten.pulchi.ui.components.PulchiSurfaceCard
+import uz.angrykitten.pulchi.ui.components.privacyRedact
 import uz.angrykitten.pulchi.ui.theme.PulchiTheme
-import uz.angrykitten.pulchi.ui.theme.pulchiOutlinedTextFieldColors
-import uz.angrykitten.pulchi.ui.theme.pulchiPrimaryButtonColors
 
 private val walletCurrencies = listOf("$", "€", "£", "₸", "UZS", "₩", "¥")
+
+private val walletIconKeys = listOf("cash", "card", "wallet", "savings", "invest", "home", "work")
+
+private const val DEFAULT_WALLET_ICON = "card"
+
+/** Catalog key for a wallet's stored icon (legacy emoji resolve to the icon they render as). */
+private fun walletIconKey(wallet: Wallet?): String {
+    if (wallet == null) return DEFAULT_WALLET_ICON
+    if (PulchiIconMapper.catalog.containsKey(wallet.icon)) return wallet.icon
+    val vector = PulchiIconMapper.walletIcon(wallet)
+    return PulchiIconMapper.catalog.entries.firstOrNull { it.value == vector }?.key ?: DEFAULT_WALLET_ICON
+}
+
+private fun walletColor(wallet: Wallet, fallback: Color): Color =
+    runCatching { Color(android.graphics.Color.parseColor(wallet.colorHex)) }.getOrDefault(fallback)
+
+@StringRes
+private fun WalletType.labelRes(): Int = when (this) {
+    WalletType.CASH -> R.string.set_wallet_type_cash
+    WalletType.CARD -> R.string.set_wallet_type_card
+    WalletType.SAVINGS -> R.string.set_wallet_type_savings
+    WalletType.CUSTOM -> R.string.set_wallet_type_custom
+}
 
 @Composable
 fun WalletsScreen(
@@ -77,47 +107,30 @@ fun WalletsScreen(
     var editingWallet by remember { mutableStateOf<Wallet?>(null) }
     var showAddSheet by remember { mutableStateOf(false) }
 
-    Scaffold(
-        containerColor = androidx.compose.ui.graphics.Color.Transparent,
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = { showAddSheet = true },
-                containerColor = colors.accentButtonFill,
-                contentColor = Color.White
-            ) {
-                Icon(Icons.Default.Add, contentDescription = "Add wallet")
-            }
-        }
-    ) { padding ->
+    Scaffold(containerColor = Color.Transparent) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = onBack, modifier = Modifier.defaultMinSize(48.dp, 48.dp)) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = colors.contentPrimary)
-                        }
-                        Text("Wallets", style = MaterialTheme.typography.headlineLarge, color = colors.contentPrimary)
-                    }
-                    OutlinedButton(onClick = onQuickTransfer, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) {
-                        Icon(Icons.Default.SwapHoriz, contentDescription = null)
-                        Spacer(Modifier.width(6.dp))
-                        Text("Transfer")
-                    }
+            item(key = "header") {
+                PulchiScreenHeader(title = stringResource(R.string.wallets_title), onBack = onBack) {
+                    GlassIconButton(
+                        icon = Icons.Rounded.SwapHoriz,
+                        contentDescription = stringResource(R.string.set_wallet_transfer_cd),
+                        onClick = onQuickTransfer
+                    )
+                    PulchiAddButton(
+                        contentDescription = stringResource(R.string.set_wallet_add_cd),
+                        onClick = { showAddSheet = true }
+                    )
                 }
             }
 
-            item {
-                PulchiSurfaceCard(containerColor = colors.surface1) {
+            item(key = "total") {
+                PulchiSurfaceCard {
                     PulchiHeroBalance(
-                        label = "Total across active wallets",
+                        label = stringResource(R.string.total_balance),
                         money = Money(uiState.totalBaseBalanceMinor),
                         currencySymbol = uiState.baseCurrency,
                         privacyMasked = uiState.privacyMasked
@@ -125,70 +138,93 @@ fun WalletsScreen(
                 }
             }
 
-            item { PulchiSectionHeader(title = "Active wallets") }
+            item(key = "active_header") { PulchiSectionHeader(title = stringResource(R.string.set_wallet_active)) }
+
+            if (uiState.activeWallets.isEmpty()) {
+                item(key = "active_empty") {
+                    PulchiEmptyState(
+                        icon = Icons.Rounded.AccountBalanceWallet,
+                        title = stringResource(R.string.set_wallet_empty_title),
+                        subtitle = stringResource(R.string.set_wallet_empty_sub)
+                    )
+                }
+            }
 
             itemsIndexed(uiState.activeWallets, key = { _, item -> item.wallet.id }) { idx, item ->
                 val w = item.wallet
                 PulchiSurfaceCard(
-                    containerColor = colors.surface1,
-                    onClick = { editingWallet = w }
+                    onClick = { editingWallet = w },
+                    contentPadding = PaddingValues(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Icon(
-                                imageVector = PulchiIconMapper.walletIcon(w),
-                                contentDescription = null,
-                                tint = colors.accentPrimary,
-                                modifier = Modifier.size(22.dp)
+                        PulchiIconBadge(
+                            icon = PulchiIconMapper.walletIcon(w),
+                            tint = walletColor(w, colors.accentPrimary)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                displayName(w),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = colors.contentPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
-                            Column {
-                                Text(w.name, style = MaterialTheme.typography.titleMedium, color = colors.contentPrimary)
+                            Text(
+                                text = if (w.currency != uiState.baseCurrency) {
+                                    stringResource(
+                                        R.string.set_wallet_meta_rate,
+                                        stringResource(w.type.labelRes()),
+                                        w.currency,
+                                        w.exchangeRateToBase.toString()
+                                    )
+                                } else {
+                                    stringResource(R.string.set_wallet_meta, stringResource(w.type.labelRes()), w.currency)
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.contentSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            PulchiMoneyText(
+                                money = Money(item.balanceMinor),
+                                currencySymbol = w.currency,
+                                style = MaterialTheme.typography.titleMedium,
+                                privacyMasked = uiState.privacyMasked,
+                                animateOdometer = false
+                            )
+                            if (w.currency != uiState.baseCurrency) {
                                 Text(
-                                    text = "${w.type.name.lowercase().replaceFirstChar { it.uppercase() }} · ${w.currency}" +
-                                        if (w.currency != uiState.baseCurrency) " (×${w.exchangeRateToBase})" else "",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.contentSecondary
+                                    text = "≈ ${MoneyFormatter.format(Money(item.baseEquivalentMinor), uiState.baseCurrency)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.contentTertiary,
+                                    modifier = Modifier.privacyRedact(uiState.privacyMasked)
                                 )
                             }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(horizontalAlignment = Alignment.End) {
-                                PulchiMoneyText(
-                                    money = Money(item.balanceMinor),
-                                    currencySymbol = w.currency,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    privacyMasked = uiState.privacyMasked,
-                                    animateOdometer = false
-                                )
-                                if (w.currency != uiState.baseCurrency && !uiState.privacyMasked) {
-                                    Text(
-                                        text = "≈ ${MoneyFormatter.format(Money(item.baseEquivalentMinor), uiState.baseCurrency)}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = colors.contentTertiary
+                            if (idx > 0) {
+                                IconButton(onClick = { viewModel.moveWalletUp(uiState.activeWallets.map { it.wallet }, idx) }) {
+                                    Icon(
+                                        Icons.Rounded.ArrowUpward,
+                                        contentDescription = stringResource(R.string.set_wallet_move_up_cd),
+                                        tint = colors.contentSecondary,
+                                        modifier = Modifier.size(20.dp)
                                     )
                                 }
                             }
-                            if (idx > 0) {
-                                IconButton(
-                                    onClick = { viewModel.moveWalletUp(uiState.activeWallets.map { it.wallet }, idx) },
-                                    modifier = Modifier.defaultMinSize(48.dp, 48.dp)
-                                ) {
-                                    Icon(Icons.Default.ArrowUpward, contentDescription = "Move up", tint = colors.contentTertiary)
-                                }
-                            }
-                            IconButton(
-                                onClick = { viewModel.toggleArchive(w) },
-                                modifier = Modifier.defaultMinSize(48.dp, 48.dp)
-                            ) {
-                                Icon(Icons.Default.Archive, contentDescription = "Archive", tint = colors.contentTertiary)
+                            IconButton(onClick = { viewModel.toggleArchive(w) }) {
+                                Icon(
+                                    Icons.Rounded.Archive,
+                                    contentDescription = stringResource(R.string.set_wallet_archive_cd),
+                                    tint = colors.contentSecondary,
+                                    modifier = Modifier.size(20.dp)
+                                )
                             }
                         }
                     }
@@ -196,32 +232,51 @@ fun WalletsScreen(
             }
 
             if (uiState.archivedWallets.isNotEmpty()) {
-                item { PulchiSectionHeader(title = "Archived") }
+                item(key = "archived_header") { PulchiSectionHeader(title = stringResource(R.string.set_wallet_archived)) }
                 itemsIndexed(uiState.archivedWallets, key = { _, it -> "arch_${it.wallet.id}" }) { _, item ->
                     val w = item.wallet
-                    PulchiSurfaceCard(containerColor = colors.surface1) {
+                    PulchiSurfaceCard(
+                        contentPadding = PaddingValues(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp)
+                    ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Text("${w.icon} ${w.name}", style = MaterialTheme.typography.bodyLarge, color = colors.contentSecondary)
-                            IconButton(onClick = { viewModel.toggleArchive(w) }, modifier = Modifier.defaultMinSize(48.dp, 48.dp)) {
-                                Icon(Icons.Default.Unarchive, contentDescription = "Unarchive", tint = colors.accentPrimary)
+                            PulchiIconBadge(
+                                icon = PulchiIconMapper.walletIcon(w),
+                                tint = colors.contentTertiary
+                            )
+                            Text(
+                                displayName(w),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = colors.contentSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(onClick = { viewModel.toggleArchive(w) }) {
+                                Icon(
+                                    Icons.Rounded.Unarchive,
+                                    contentDescription = stringResource(R.string.set_wallet_unarchive_cd),
+                                    tint = colors.accentPrimary,
+                                    modifier = Modifier.size(20.dp)
+                                )
                             }
                         }
                     }
                 }
             }
-
-            item { Spacer(Modifier.height(72.dp)) }
         }
     }
 
     if (showAddSheet || editingWallet != null) {
         val target = editingWallet
-        var name by remember(target) { mutableStateOf(target?.name ?: "") }
-        var icon by remember(target) { mutableStateOf(target?.icon ?: "💳") }
+        // The seeded Cash wallet is stored in English; edit it in the app language and keep the
+        // stored name if the user saves without renaming.
+        val targetDisplayName = displayName(target)
+        var name by remember(target) { mutableStateOf(targetDisplayName) }
+        var icon by remember(target) { mutableStateOf(walletIconKey(target)) }
         var type by remember(target) { mutableStateOf(target?.type ?: WalletType.CARD) }
         var currency by remember(target) { mutableStateOf(target?.currency ?: uiState.baseCurrency) }
         var balanceText by remember(target) {
@@ -231,70 +286,79 @@ fun WalletsScreen(
 
         PulchiBottomSheet(onDismissRequest = { showAddSheet = false; editingWallet = null }) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Text(if (target == null) "New wallet" else "Edit wallet", style = MaterialTheme.typography.titleLarge, color = colors.contentPrimary)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = icon,
-                        onValueChange = { if (it.length <= 2) icon = it },
-                        label = { Text("Icon") },
-                        modifier = Modifier.width(72.dp),
-                        colors = pulchiOutlinedTextFieldColors()
-                    )
-                    OutlinedTextField(
-                        value = name,
-                        onValueChange = { name = it },
-                        label = { Text("Wallet name") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
-                        colors = pulchiOutlinedTextFieldColors()
-                    )
-                }
+                Text(
+                    if (target == null) stringResource(R.string.set_wallet_new) else stringResource(R.string.set_wallet_edit),
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = colors.contentPrimary
+                )
+                PulchiTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = stringResource(R.string.set_name),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                PulchiIconPicker(
+                    selectedKey = icon,
+                    onSelect = { icon = it },
+                    keys = walletIconKeys
+                )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     WalletType.entries.forEach { wt ->
                         PulchiChip(
-                            label = wt.name.lowercase().replaceFirstChar { it.uppercase() },
+                            label = stringResource(wt.labelRes()),
                             selected = type == wt,
                             onClick = { type = wt }
                         )
                     }
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    walletCurrencies.forEach { sym ->
-                        PulchiChip(label = sym, selected = currency == sym, onClick = { currency = sym })
-                    }
-                }
-                OutlinedTextField(
+                PulchiCurrencyPicker(
+                    options = walletCurrencies,
+                    selected = currency,
+                    onSelect = { currency = it }
+                )
+                PulchiTextField(
                     value = balanceText,
                     onValueChange = { balanceText = it },
-                    label = { Text("Starting balance ($currency)") },
+                    label = stringResource(R.string.set_wallet_starting_balance, currency),
+                    placeholder = "0",
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
-                    colors = pulchiOutlinedTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (currency != uiState.baseCurrency) {
-                    OutlinedTextField(
+                    PulchiTextField(
                         value = rateText,
                         onValueChange = { rateText = it },
-                        label = { Text("Manual rate (1 $currency → ${uiState.baseCurrency})") },
+                        label = stringResource(R.string.set_wallet_rate, currency, uiState.baseCurrency),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
-                        colors = pulchiOutlinedTextFieldColors(),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
-                Button(
+                PulchiPrimaryButton(
+                    text = stringResource(R.string.action_save),
                     onClick = {
                         if (name.isNotBlank()) {
+                            val finalName = if (target != null && name.trim() == targetDisplayName.trim()) {
+                                target.name
+                            } else {
+                                name.trim()
+                            }
                             val startMinor = Money.fromMajor(balanceText.toDoubleOrNull() ?: 0.0).minorUnits
                             val rate = if (currency == uiState.baseCurrency) 1.0 else (rateText.toDoubleOrNull() ?: 1.0)
+                            val iconKey = icon.ifBlank { DEFAULT_WALLET_ICON }
                             viewModel.saveWallet(
-                                (target ?: Wallet(name = "", icon = icon)).copy(
-                                    name = name.trim(),
-                                    icon = icon.ifBlank { "💳" },
+                                (target ?: Wallet(name = "", icon = iconKey)).copy(
+                                    name = finalName,
+                                    icon = iconKey,
                                     type = type,
                                     currency = currency,
                                     startingBalanceMinor = startMinor,
@@ -306,10 +370,8 @@ fun WalletsScreen(
                         }
                     },
                     enabled = name.isNotBlank(),
-                    colors = pulchiPrimaryButtonColors(),
-                    shape = MaterialTheme.shapes.large,
-                    modifier = Modifier.fillMaxWidth().height(50.dp)
-                ) { Text("Save wallet", style = MaterialTheme.typography.labelLarge) }
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
     }

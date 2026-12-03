@@ -92,129 +92,143 @@ val LightTextPrimary = Color(0xFF161622)
 val LightTextSecondary = Color(0xFF5C596E)
 val LightTextHint = Color(0xFF9E9AAE)
 
+/**
+ * Inter variable with its optical-size axis, used like SF Pro Text / Display:
+ * small text gets the open "Text" cut (opsz 14), titles a middle cut, and large
+ * headings/numbers the tighter "Display" cut (opsz 32).
+ */
 @OptIn(ExperimentalTextApi::class)
-val InterNumeric = FontFamily(
-    Font(
-        resId = R.font.inter_variable,
-        weight = FontWeight.Normal,
-        variationSettings = FontVariation.Settings(FontVariation.weight(400))
-    ),
-    Font(
-        resId = R.font.inter_variable,
-        weight = FontWeight.Medium,
-        variationSettings = FontVariation.Settings(FontVariation.weight(500))
-    ),
-    Font(
-        resId = R.font.inter_variable,
-        weight = FontWeight.SemiBold,
-        variationSettings = FontVariation.Settings(FontVariation.weight(600))
-    ),
-    Font(
-        resId = R.font.inter_variable,
-        weight = FontWeight.Bold,
-        variationSettings = FontVariation.Settings(FontVariation.weight(700))
-    )
+private fun interFamily(opsz: Float) = FontFamily(
+    listOf(400, 500, 600, 700, 800).map { w ->
+        Font(
+            resId = R.font.inter_variable,
+            weight = FontWeight(w),
+            variationSettings = FontVariation.Settings(
+                FontVariation.weight(w),
+                FontVariation.Setting("opsz", opsz)
+            )
+        )
+    }
 )
+
+val InterNumeric = interFamily(14f)
+val InterTitle = interFamily(20f)
+val InterDisplay = interFamily(32f)
 
 /** Display/body family. Inter is the closest bundled stand-in for SF Pro. */
 val DmSans: FontFamily get() = InterNumeric
 
 val PulchiTypography = Typography(
+    // Big numbers (hero balance, stats): Display cut, tabular figures.
     displayLarge = TextStyle(
-        fontFamily = InterNumeric,
+        fontFamily = InterDisplay,
         fontWeight = FontWeight.Bold,
         fontSize = 44.sp,
         lineHeight = 50.sp,
-        letterSpacing = (-1.4).sp,
+        letterSpacing = (-1.0).sp,
         fontFeatureSettings = "tnum, lnum"
     ),
     displayMedium = TextStyle(
-        fontFamily = InterNumeric,
-        fontWeight = FontWeight.Medium,
+        fontFamily = InterDisplay,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 28.sp,
         lineHeight = 34.sp,
         letterSpacing = (-0.5).sp,
         fontFeatureSettings = "tnum, lnum"
     ),
     displaySmall = TextStyle(
-        fontFamily = InterNumeric,
-        fontWeight = FontWeight.Medium,
+        fontFamily = InterDisplay,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 24.sp,
         lineHeight = 30.sp,
-        letterSpacing = (-0.4).sp,
+        letterSpacing = (-0.35).sp,
         fontFeatureSettings = "tnum, lnum"
     ),
+    // Large titles ("Overview", "Stats"): heavy Display cut, tight like iOS large titles.
     headlineLarge = TextStyle(
-        fontFamily = DmSans,
-        fontWeight = FontWeight.Bold,
+        fontFamily = InterDisplay,
+        fontWeight = FontWeight.ExtraBold,
         fontSize = 32.sp,
         lineHeight = 38.sp,
-        letterSpacing = (-0.9).sp
+        letterSpacing = (-0.8).sp
     ),
     headlineMedium = TextStyle(
-        fontFamily = DmSans,
-        fontWeight = FontWeight.SemiBold,
+        fontFamily = InterDisplay,
+        fontWeight = FontWeight.Bold,
         fontSize = 22.sp,
         lineHeight = 28.sp,
-        letterSpacing = (-0.3).sp
+        letterSpacing = (-0.35).sp
     ),
     headlineSmall = TextStyle(
-        fontFamily = DmSans,
+        fontFamily = InterTitle,
         fontWeight = FontWeight.SemiBold,
         fontSize = 18.sp,
         lineHeight = 24.sp,
         letterSpacing = (-0.2).sp
     ),
     titleLarge = TextStyle(
-        fontFamily = DmSans,
-        fontWeight = FontWeight.SemiBold,
+        fontFamily = InterTitle,
+        fontWeight = FontWeight.Bold,
         fontSize = 18.sp,
-        lineHeight = 24.sp
+        lineHeight = 24.sp,
+        letterSpacing = (-0.25).sp
     ),
     titleMedium = TextStyle(
-        fontFamily = DmSans,
-        fontWeight = FontWeight.Medium,
+        fontFamily = InterTitle,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 16.sp,
-        lineHeight = 22.sp
+        lineHeight = 22.sp,
+        letterSpacing = (-0.15).sp,
+        fontFeatureSettings = "tnum"
+    ),
+    titleSmall = TextStyle(
+        fontFamily = InterNumeric,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        letterSpacing = (-0.05).sp,
+        fontFeatureSettings = "tnum"
     ),
     bodyLarge = TextStyle(
-        fontFamily = DmSans,
+        fontFamily = InterNumeric,
         fontWeight = FontWeight.Normal,
         fontSize = 15.sp,
-        lineHeight = 22.sp
+        lineHeight = 22.sp,
+        letterSpacing = (-0.1).sp
     ),
     bodyMedium = TextStyle(
-        fontFamily = DmSans,
+        fontFamily = InterNumeric,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
-        lineHeight = 20.sp
+        lineHeight = 20.sp,
+        letterSpacing = (-0.05).sp
     ),
     bodySmall = TextStyle(
-        fontFamily = DmSans,
+        fontFamily = InterNumeric,
         fontWeight = FontWeight.Normal,
         fontSize = 13.sp,
         lineHeight = 18.sp
     ),
     labelLarge = TextStyle(
-        fontFamily = DmSans,
-        fontWeight = FontWeight.Medium,
+        fontFamily = InterNumeric,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 13.sp,
         lineHeight = 18.sp,
-        letterSpacing = 0.1.sp
+        letterSpacing = 0.sp
     ),
     labelMedium = TextStyle(
-        fontFamily = DmSans,
+        fontFamily = InterNumeric,
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
         lineHeight = 16.sp,
-        letterSpacing = 0.1.sp
+        letterSpacing = 0.05.sp
     ),
     labelSmall = TextStyle(
-        fontFamily = DmSans,
-        fontWeight = FontWeight.Normal,
+        fontFamily = InterNumeric,
+        fontWeight = FontWeight.Medium,
         fontSize = 11.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.2.sp
+        lineHeight = 14.sp,
+        letterSpacing = 0.15.sp
     )
 )
 
@@ -360,11 +374,11 @@ fun pulchiBudgetProgressColor(progress: Float): Color = when {
 
 @Composable
 fun pulchiOutlinedTextFieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedContainerColor = PulchiTheme.colors.glassFillStrong,
-    unfocusedContainerColor = PulchiTheme.colors.glassFill,
-    disabledContainerColor = PulchiTheme.colors.glassFill.copy(alpha = 0.5f),
+    focusedContainerColor = PulchiTheme.colors.controlFill,
+    unfocusedContainerColor = PulchiTheme.colors.controlFill,
+    disabledContainerColor = PulchiTheme.colors.controlFill.copy(alpha = 0.04f),
     focusedBorderColor = PulchiTheme.colors.accentPrimary.copy(alpha = 0.85f),
-    unfocusedBorderColor = PulchiTheme.colors.glassRimBottom,
+    unfocusedBorderColor = Color.Transparent,
     disabledBorderColor = PulchiTheme.colors.borderHairline.copy(alpha = 0.5f),
     focusedTextColor = PulchiTheme.colors.contentPrimary,
     unfocusedTextColor = PulchiTheme.colors.contentPrimary,
@@ -379,8 +393,8 @@ fun pulchiOutlinedTextFieldColors() = OutlinedTextFieldDefaults.colors(
 fun pulchiPrimaryButtonColors(): ButtonColors = ButtonDefaults.buttonColors(
     containerColor = PulchiTheme.colors.accentButtonFill,
     contentColor = Color.White,
-    disabledContainerColor = PulchiTheme.colors.glassFill,
-    disabledContentColor = PulchiTheme.colors.contentDisabled
+    disabledContainerColor = PulchiTheme.colors.accentButtonFill.copy(alpha = 0.38f),
+    disabledContentColor = Color.White.copy(alpha = 0.85f)
 )
 
 fun Modifier.pulchiPressScale(interactionSource: InteractionSource, targetScale: Float = 0.95f): Modifier = composed {
@@ -458,11 +472,13 @@ fun PulchiTheme(
     accentPreset: PulchiAccentPreset = PulchiAccentPreset.VIOLET,
     hapticsEnabled: Boolean = true,
     privacyMode: Boolean = false,
+    glassStyle: uz.angrykitten.pulchi.ui.glass.GlassStyle = uz.angrykitten.pulchi.ui.glass.GlassStyle.FROSTED,
+    forceReducedMotion: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
     val view = LocalView.current
-    val reducedMotion = rememberPulchiReducedMotion()
+    val reducedMotion = rememberPulchiReducedMotion() || forceReducedMotion
 
     val baseSemantic = if (darkTheme) {
         darkSemanticColors(PulchiAccentPreset.VIOLET, amoled)
@@ -568,7 +584,8 @@ fun PulchiTheme(
         LocalPulchiDarkTheme provides darkTheme,
         LocalPulchiReducedMotion provides reducedMotion,
         LocalPulchiHaptics provides haptics,
-        LocalPulchiPrivacyMode provides privacyMode
+        LocalPulchiPrivacyMode provides privacyMode,
+        uz.angrykitten.pulchi.ui.glass.LocalGlassStyle provides glassStyle
     ) {
         MaterialTheme(
             colorScheme = colorScheme.copy(

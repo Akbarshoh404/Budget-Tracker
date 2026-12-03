@@ -1,24 +1,15 @@
 package uz.angrykitten.pulchi.ui.components
 
-import androidx.compose.animation.core.EaseOut
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
-import uz.angrykitten.pulchi.ui.theme.PulchiThemeDefaults
-import uz.angrykitten.pulchi.ui.theme.pulchiBudgetProgressColor
+import uz.angrykitten.pulchi.ui.theme.PulchiTheme
 import uz.angrykitten.pulchi.ui.util.formatCurrency
 
 @Composable
@@ -29,51 +20,35 @@ fun BudgetLimitBar(
     currencySymbol: String,
     modifier: Modifier = Modifier
 ) {
-    val dims = PulchiThemeDefaults.dimens
-    val progress = if (limit > 0) (spent / limit).toFloat().coerceIn(0f, 1f) else 0f
-    val animatedProgress by animateFloatAsState(
-        targetValue = progress,
-        animationSpec = tween(
-            durationMillis = PulchiThemeDefaults.motion.budgetProgressDurationMillis,
-            easing = EaseOut
-        ),
-        label = "budgetProgress"
-    )
-    val progressColor = pulchiBudgetProgressColor(progress)
+    val colors = PulchiTheme.colors
+    val ratio = if (limit > 0) (spent / limit).toFloat() else 0f
+    val progressColor = pulchiBudgetStatusColor(ratio)
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(dims.spacingXS)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         if (label.isNotBlank()) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurface
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.contentPrimary
             )
         }
-        LinearProgressIndicator(
-            progress = { animatedProgress },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(PulchiThemeDefaults.dimens.spacingXS - 2.dp)
-                .clip(RoundedCornerShape(percent = 50)),
-            color = progressColor,
-            trackColor = MaterialTheme.colorScheme.outline
-        )
+        PulchiBudgetTrack(progress = ratio, color = progressColor)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
                 text = formatCurrency(spent, currencySymbol),
-                style = MaterialTheme.typography.labelSmall,
-                color = progressColor
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.contentSecondary
             )
             Text(
                 text = formatCurrency(limit, currencySymbol),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.contentSecondary
             )
         }
     }

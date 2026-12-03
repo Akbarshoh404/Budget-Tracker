@@ -20,7 +20,10 @@ import androidx.compose.ui.Modifier
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import uz.angrykitten.pulchi.R
 import uz.angrykitten.pulchi.data.datastore.UserPreferences
 import uz.angrykitten.pulchi.security.ShakeDetector
 import uz.angrykitten.pulchi.ui.navigation.PulchiApp
@@ -52,11 +55,39 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    /**
+     * Lets the splash mark finish drawing (briefly), then lifts it into the app:
+     * the mark grows and fades while the splash dissolves.
+     */
+    private fun installSplashExit() {
+        splashScreen.setOnExitAnimationListener { view ->
+            val ease = android.view.animation.PathInterpolator(0.32f, 0.72f, 0f, 1f)
+            val remaining = view.iconAnimationStart?.let { start ->
+                start.toEpochMilli() + (view.iconAnimationDuration?.toMillis() ?: 0L) - System.currentTimeMillis()
+            } ?: 0L
+            val delay = remaining.coerceIn(0L, 420L)
+            view.iconView?.animate()
+                ?.scaleX(1.35f)?.scaleY(1.35f)?.alpha(0f)
+                ?.setStartDelay(delay)?.setDuration(320L)?.setInterpolator(ease)
+                ?.start()
+            view.animate()
+                .alpha(0f)
+                .setStartDelay(delay + 60L)
+                .setDuration(300L)
+                .setInterpolator(ease)
+                .withEndAction { view.remove() }
+                .start()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        installSplashExit()
+        // Read the saved theme before the first frame so the app never flashes the wrong mode.
+        val initialTheme = runBlocking { userPreferences.themeMode.first() }
         setContent {
-            val themeMode = userPreferences.themeMode.collectAsStateWithLifecycle(initialValue = "dark").value
+            val themeMode = userPreferences.themeMode.collectAsStateWithLifecycle(initialValue = initialTheme).value
             val amoled = userPreferences.amoledEnabled.collectAsStateWithLifecycle(initialValue = false).value
             val dynamicColor = userPreferences.dynamicColorEnabled.collectAsStateWithLifecycle(initialValue = false).value
             val accentKey = userPreferences.accentPreset.collectAsStateWithLifecycle(initialValue = "VIOLET").value
@@ -66,10 +97,13 @@ class MainActivity : FragmentActivity() {
             val biometricEnabled = userPreferences.biometricEnabled.collectAsStateWithLifecycle(initialValue = false).value
             val pinHash = userPreferences.pinHash.collectAsStateWithLifecycle(initialValue = null).value
             val pinSalt = userPreferences.pinSalt.collectAsStateWithLifecycle(initialValue = null).value
+            val pinLength = userPreferences.pinLength.collectAsStateWithLifecycle(initialValue = null).value
             val autoLockMinutes = userPreferences.autoLockMinutes.collectAsStateWithLifecycle(initialValue = 0).value
             val flagSecureEnabled = userPreferences.flagSecureEnabled.collectAsStateWithLifecycle(initialValue = false).value
             val privacyModeEnabled = userPreferences.privacyModeEnabled.collectAsStateWithLifecycle(initialValue = false).value
             val shakePrivacyEnabled = userPreferences.shakePrivacyEnabled.collectAsStateWithLifecycle(initialValue = false).value
+            val glassStyleKey = userPreferences.glassStyle.collectAsStateWithLifecycle(initialValue = "frosted").value
+            val reduceMotionPref = userPreferences.reduceMotion.collectAsStateWithLifecycle(initialValue = false).value
             val scope = rememberCoroutineScope()
 
             DisposableEffect(shakePrivacyEnabled, privacyModeEnabled) {
@@ -124,7 +158,18 @@ class MainActivity : FragmentActivity() {
                 else -> systemDark
             }
 
-            SideEffect {
+            // Next cold start shows the splash in the theme the user picked in the app.
+            LaunchedEffect(themeMode) {
+                splashScreen.setSplashScreenTheme(
+                    when (themeMode) {
+                        "light" -> R.style.Theme_Pulchi_Splash_Light
+                        "dark" -> R.style.Theme_Pulchi_Splash_Dark
+                        else -> android.content.res.Resources.ID_NULL
+                    }
+                )
+            }
+
+            LaunchedEffect(isDark) {
                 enableEdgeToEdge(
                     statusBarStyle = if (isDark)
                         SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
@@ -154,7 +199,9 @@ class MainActivity : FragmentActivity() {
                     dynamicColor = dynamicColor,
                     accentPreset = PulchiAccentPreset.fromKey(accentKey),
                     hapticsEnabled = hapticsEnabled,
-                    privacyMode = privacyModeEnabled
+                    privacyMode = privacyModeEnabled,
+                    glassStyle = uz.angrykitten.pulchi.ui.glass.GlassStyle.fromKey(glassStyleKey),
+                    forceReducedMotion = reduceMotionPref
                 ) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         PulchiApp(
@@ -166,6 +213,7 @@ class MainActivity : FragmentActivity() {
                                 biometricEnabled = biometricEnabled,
                                 pinHash = pinHash,
                                 pinSalt = pinSalt,
+                                pinLength = pinLength,
                                 onUnlocked = { isLocked = false }
                             )
                         }

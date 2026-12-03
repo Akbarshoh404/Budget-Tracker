@@ -36,6 +36,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import uz.angrykitten.pulchi.domain.model.Money
 import uz.angrykitten.pulchi.domain.model.MoneyFormatter
@@ -58,13 +59,21 @@ fun DonutChart(
     segments: List<DonutSegment>,
     centerLabel: String,
     modifier: Modifier = Modifier,
-    currencySymbol: String = "$"
+    currencySymbol: String = "$",
+    showLegend: Boolean = true,
+    chartSize: Dp = 220.dp,
+    ringWidth: Dp = 34.dp,
+    centerCaption: String = "total spent",
+    selected: Int? = null,
+    onSelect: ((Int) -> Unit)? = null
 ) {
     val colors = PulchiTheme.colors
     val haptics = LocalPulchiHaptics.current
     val reducedMotion = LocalPulchiReducedMotion.current
     var triggered by remember { mutableStateOf(false) }
-    var selectedIndex by remember(segments) { mutableIntStateOf(-1) }
+    var internalSelected by remember(segments) { mutableIntStateOf(-1) }
+    val selectedIndex = selected ?: internalSelected
+    val setSelected: (Int) -> Unit = { i -> if (onSelect != null) onSelect(i) else internalSelected = i }
 
     val progress by animateFloatAsState(
         targetValue = if (triggered) 1f else 0f,
@@ -73,20 +82,20 @@ fun DonutChart(
     )
     LaunchedEffect(Unit) { triggered = true }
 
-    val selected = segments.getOrNull(selectedIndex)
+    val selectedSeg = segments.getOrNull(selectedIndex)
     val a11ySummary = remember(segments, centerLabel) {
-        if (segments.isEmpty()) "No expenses"
-        else "Total $centerLabel. Top category: ${segments.first().label} ${segments.first().percentage.toInt()} percent."
+        if (segments.isEmpty()) centerLabel
+        else "$centerLabel · ${segments.first().label} ${segments.first().percentage.toInt()}%"
     }
 
     Column(
         modifier = modifier.semantics { contentDescription = a11ySummary },
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(220.dp)) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(chartSize)) {
             Canvas(
                 modifier = Modifier
-                    .size(220.dp)
+                    .size(chartSize)
                     .pointerInput(segments) {
                         detectTapGestures { tap ->
                             if (segments.isEmpty()) return@detectTapGestures
@@ -96,7 +105,7 @@ fun DonutChart(
                             val dy = tap.y - cy
                             val dist = hypot(dx, dy)
                             if (dist < size.width * 0.2f || dist > size.width * 0.52f) {
-                                selectedIndex = -1
+                                setSelected(-1)
                                 return@detectTapGestures
                             }
                             var angle = Math.toDegrees(atan2(dy.toDouble(), dx.toDouble())).toFloat() + 90f
@@ -110,14 +119,14 @@ fun DonutChart(
                             }
                             if (hit != selectedIndex) {
                                 haptics.tick()
-                                selectedIndex = hit
+                                setSelected(hit)
                             } else {
-                                selectedIndex = -1
+                                setSelected(-1)
                             }
                         }
                     }
             ) {
-                val baseStroke = 34.dp.toPx()
+                val baseStroke = ringWidth.toPx()
                 val radius = (size.minDimension / 2f) - baseStroke
                 val topLeft = Offset(center.x - radius, center.y - radius)
                 val arcSize = Size(radius * 2, radius * 2)
@@ -137,12 +146,12 @@ fun DonutChart(
                     segments.forEachIndexed { idx, segment ->
                         val sweep = (segment.percentage / 100f) * 360f * progress
                         val isSel = idx == selectedIndex
-                        val alpha = if (selectedIndex == -1 || isSel) 1f else 0.35f
+                        val alpha = if (selectedIndex == -1 || isSel) 1f else 0.30f
                         val width = if (isSel) baseStroke + 6.dp.toPx() else baseStroke
                         drawArc(
                             color = segment.color.copy(alpha = alpha),
-                            startAngle = startAngle,
-                            sweepAngle = (sweep - 1.5f).coerceAtLeast(0.5f),
+                            startAngle = startAngle + 1.2f,
+                            sweepAngle = (sweep - 2.4f).coerceAtLeast(0.5f),
                             useCenter = false,
                             style = Stroke(width = width, cap = StrokeCap.Butt),
                             topLeft = topLeft,
@@ -154,19 +163,20 @@ fun DonutChart(
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    text = if (selected != null) MoneyFormatter.format(Money.fromMajor(selected.amount), currencySymbol) else centerLabel,
+                    text = if (selectedSeg != null) MoneyFormatter.format(Money.fromMajor(selectedSeg.amount), currencySymbol) else centerLabel,
                     style = MaterialTheme.typography.titleLarge,
                     color = colors.contentPrimary,
                     textAlign = TextAlign.Center
                 )
                 Text(
-                    text = selected?.label ?: "total spent",
+                    text = selectedSeg?.label ?: centerCaption,
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.contentSecondary
                 )
             }
         }
 
+        if (showLegend) {
         Spacer(Modifier.height(16.dp))
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -201,5 +211,6 @@ fun DonutChart(
                 }
             }
         }
+    }
     }
 }

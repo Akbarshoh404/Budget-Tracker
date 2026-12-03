@@ -11,6 +11,9 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -35,6 +38,8 @@ class UserPreferences @Inject constructor(
         val BIOMETRIC_ENABLED = booleanPreferencesKey("biometric_enabled")
         val PIN_HASH = stringPreferencesKey("pin_hash")
         val PIN_SALT = stringPreferencesKey("pin_salt")
+        /** Digits in the stored PIN. Missing for PINs made before this was tracked (4 or 6). */
+        val PIN_LENGTH = intPreferencesKey("pin_length")
         val AUTO_LOCK_MINUTES = intPreferencesKey("auto_lock_minutes")
         val FLAG_SECURE_ENABLED = booleanPreferencesKey("flag_secure_enabled")
         val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
@@ -46,11 +51,24 @@ class UserPreferences @Inject constructor(
         val NOTIFICATION_MINUTE = intPreferencesKey("notification_minute")
         val AUTO_BACKUP_URI = stringPreferencesKey("auto_backup_uri")
         val LAST_AUTO_BACKUP_MS = longPreferencesKey("last_auto_backup_ms")
+        val GLASS_STYLE = stringPreferencesKey("glass_style")
+        val HOME_SHOW_WALLETS = booleanPreferencesKey("home_show_wallets")
+        val HOME_RECENT_COUNT = intPreferencesKey("home_recent_count")
+        val DEFAULT_ENTRY_TYPE = stringPreferencesKey("default_entry_type")
+        val REDUCE_MOTION = booleanPreferencesKey("reduce_motion")
     }
 
     val currencySymbol: Flow<String> = dataStore.data.map { it[Keys.CURRENCY_SYMBOL] ?: "$" }
     val monthStartDay: Flow<Int> = dataStore.data.map { it[Keys.MONTH_START_DAY] ?: 1 }
-    val themeMode: Flow<String> = dataStore.data.map { it[Keys.THEME_MODE] ?: "dark" }
+    // In-memory overrides make visual toggles apply on the same frame as the tap;
+    // DataStore persistence catches up asynchronously.
+    private val themeOverride = MutableStateFlow<String?>(null)
+    private val privacyOverride = MutableStateFlow<Boolean?>(null)
+
+    val themeMode: Flow<String> = combine(
+        dataStore.data.map { it[Keys.THEME_MODE] ?: "dark" },
+        themeOverride
+    ) { stored, override -> override ?: stored }.distinctUntilChanged()
     val amoledEnabled: Flow<Boolean> = dataStore.data.map { it[Keys.AMOLED_ENABLED] ?: false }
     val dynamicColorEnabled: Flow<Boolean> = dataStore.data.map { it[Keys.DYNAMIC_COLOR_ENABLED] ?: false }
     val accentPreset: Flow<String> = dataStore.data.map { it[Keys.ACCENT_PRESET] ?: "VIOLET" }
@@ -59,10 +77,14 @@ class UserPreferences @Inject constructor(
     val biometricEnabled: Flow<Boolean> = dataStore.data.map { it[Keys.BIOMETRIC_ENABLED] ?: false }
     val pinHash: Flow<String?> = dataStore.data.map { it[Keys.PIN_HASH] }
     val pinSalt: Flow<String?> = dataStore.data.map { it[Keys.PIN_SALT] }
+    val pinLength: Flow<Int?> = dataStore.data.map { it[Keys.PIN_LENGTH] }
     val autoLockMinutes: Flow<Int> = dataStore.data.map { it[Keys.AUTO_LOCK_MINUTES] ?: 0 }
     val flagSecureEnabled: Flow<Boolean> = dataStore.data.map { it[Keys.FLAG_SECURE_ENABLED] ?: false }
     val hapticsEnabled: Flow<Boolean> = dataStore.data.map { it[Keys.HAPTICS_ENABLED] ?: true }
-    val privacyModeEnabled: Flow<Boolean> = dataStore.data.map { it[Keys.PRIVACY_MODE_ENABLED] ?: false }
+    val privacyModeEnabled: Flow<Boolean> = combine(
+        dataStore.data.map { it[Keys.PRIVACY_MODE_ENABLED] ?: false },
+        privacyOverride
+    ) { stored, override -> override ?: stored }.distinctUntilChanged()
     val shakePrivacyEnabled: Flow<Boolean> = dataStore.data.map { it[Keys.SHAKE_PRIVACY_ENABLED] ?: false }
     val homeHeroMode: Flow<String> = dataStore.data.map { it[Keys.HOME_HERO_MODE] ?: "safe_to_spend" }
     val notificationsEnabled: Flow<Boolean> = dataStore.data.map { it[Keys.NOTIFICATIONS_ENABLED] ?: false }
@@ -71,32 +93,65 @@ class UserPreferences @Inject constructor(
     val autoBackupUri: Flow<String?> = dataStore.data.map { it[Keys.AUTO_BACKUP_URI] }
     val lastAutoBackupMs: Flow<Long> = dataStore.data.map { it[Keys.LAST_AUTO_BACKUP_MS] ?: 0L }
 
+    // Personalisation. Glass style uses an in-memory override so a change repaints instantly.
+    private val glassOverride = MutableStateFlow<String?>(null)
+    val glassStyle: Flow<String> = combine(
+        dataStore.data.map { it[Keys.GLASS_STYLE] ?: "frosted" },
+        glassOverride
+    ) { stored, override -> override ?: stored }
+    val homeShowWallets: Flow<Boolean> = dataStore.data.map { it[Keys.HOME_SHOW_WALLETS] ?: true }
+    val homeRecentCount: Flow<Int> = dataStore.data.map { (it[Keys.HOME_RECENT_COUNT] ?: 4).coerceIn(3, 6) }
+    /** EXPENSE, INCOME, TRANSFER or LOAN — the tab the add sheet opens on. */
+    val defaultEntryType: Flow<String> = dataStore.data.map { it[Keys.DEFAULT_ENTRY_TYPE] ?: "EXPENSE" }
+    val reduceMotion: Flow<Boolean> = dataStore.data.map { it[Keys.REDUCE_MOTION] ?: false }
+
+    suspend fun setGlassStyle(key: String) {
+        glassOverride.value = key
+        dataStore.edit { it[Keys.GLASS_STYLE] = key }
+    }
+    suspend fun setHomeShowWallets(v: Boolean) { dataStore.edit { it[Keys.HOME_SHOW_WALLETS] = v } }
+    suspend fun setHomeRecentCount(n: Int) { dataStore.edit { it[Keys.HOME_RECENT_COUNT] = n.coerceIn(3, 6) } }
+    suspend fun setDefaultEntryType(type: String) { dataStore.edit { it[Keys.DEFAULT_ENTRY_TYPE] = type } }
+    suspend fun setReduceMotion(v: Boolean) { dataStore.edit { it[Keys.REDUCE_MOTION] = v } }
+
     suspend fun setCurrencySymbol(symbol: String) { dataStore.edit { it[Keys.CURRENCY_SYMBOL] = symbol } }
     suspend fun setMonthStartDay(day: Int) { dataStore.edit { it[Keys.MONTH_START_DAY] = day } }
-    suspend fun setThemeMode(mode: String) { dataStore.edit { it[Keys.THEME_MODE] = mode } }
+    suspend fun setThemeMode(mode: String) {
+        themeOverride.value = mode
+        dataStore.edit { it[Keys.THEME_MODE] = mode }
+    }
     suspend fun setAmoledEnabled(v: Boolean) { dataStore.edit { it[Keys.AMOLED_ENABLED] = v } }
     suspend fun setDynamicColorEnabled(v: Boolean) { dataStore.edit { it[Keys.DYNAMIC_COLOR_ENABLED] = v } }
     suspend fun setAccentPreset(preset: String) { dataStore.edit { it[Keys.ACCENT_PRESET] = preset } }
     suspend fun setHasCompletedOnboarding(v: Boolean) { dataStore.edit { it[Keys.HAS_COMPLETED_ONBOARDING] = v } }
     suspend fun setAccentColorHex(hex: String) { dataStore.edit { it[Keys.ACCENT_COLOR_HEX] = hex } }
     suspend fun setBiometricEnabled(v: Boolean) { dataStore.edit { it[Keys.BIOMETRIC_ENABLED] = v } }
-    suspend fun setPin(hash: String?, salt: String?) {
+    suspend fun setPin(hash: String?, salt: String?, length: Int? = null) {
         dataStore.edit {
             if (hash == null || salt == null) {
                 it.remove(Keys.PIN_HASH)
                 it.remove(Keys.PIN_SALT)
+                it.remove(Keys.PIN_LENGTH)
             } else {
                 it[Keys.PIN_HASH] = hash
                 it[Keys.PIN_SALT] = salt
+                if (length != null) it[Keys.PIN_LENGTH] = length else it.remove(Keys.PIN_LENGTH)
             }
         }
     }
     suspend fun setAutoLockMinutes(minutes: Int) { dataStore.edit { it[Keys.AUTO_LOCK_MINUTES] = minutes } }
     suspend fun setFlagSecureEnabled(v: Boolean) { dataStore.edit { it[Keys.FLAG_SECURE_ENABLED] = v } }
     suspend fun setHapticsEnabled(v: Boolean) { dataStore.edit { it[Keys.HAPTICS_ENABLED] = v } }
-    suspend fun setPrivacyModeEnabled(v: Boolean) { dataStore.edit { it[Keys.PRIVACY_MODE_ENABLED] = v } }
+    suspend fun setPrivacyModeEnabled(v: Boolean) {
+        privacyOverride.value = v
+        dataStore.edit { it[Keys.PRIVACY_MODE_ENABLED] = v }
+    }
     suspend fun togglePrivacyMode() {
-        dataStore.edit { it[Keys.PRIVACY_MODE_ENABLED] = !(it[Keys.PRIVACY_MODE_ENABLED] ?: false) }
+        dataStore.edit {
+            val next = !(it[Keys.PRIVACY_MODE_ENABLED] ?: false)
+            privacyOverride.value = next
+            it[Keys.PRIVACY_MODE_ENABLED] = next
+        }
     }
     suspend fun setShakePrivacyEnabled(v: Boolean) { dataStore.edit { it[Keys.SHAKE_PRIVACY_ENABLED] = v } }
     suspend fun setHomeHeroMode(mode: String) { dataStore.edit { it[Keys.HOME_HERO_MODE] = mode } }

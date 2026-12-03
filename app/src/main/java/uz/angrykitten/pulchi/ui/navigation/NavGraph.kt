@@ -306,12 +306,13 @@ fun PulchiApp(
     }
 
     if (showAddSheet) {
+        val savedMsg = stringResource(R.string.main_tx_saved)
         AddEditTransactionSheet(
             transactionId = null,
             onDismiss = { showAddSheet = false },
             onSaved = {
                 showAddSheet = false
-                scope.launch { snackbarHostState.showSnackbar("Transaction saved") }
+                scope.launch { snackbarHostState.showSnackbar(savedMsg) }
             }
         )
     }
@@ -457,6 +458,7 @@ private fun QuickAddOrb(reducedMotion: Boolean, onClick: () -> Unit) {
     val colors = PulchiTheme.colors
     val haptics = LocalPulchiHaptics.current
     val interaction = remember { MutableInteractionSource() }
+    val addLabel = stringResource(R.string.main_cd_add_transaction)
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed) 0.86f else 1f,
@@ -485,7 +487,7 @@ private fun QuickAddOrb(reducedMotion: Boolean, onClick: () -> Unit) {
                 Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.7f), Color.White.copy(alpha = 0.1f))),
                 CircleShape
             )
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClickLabel = "Add transaction") {
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClickLabel = addLabel) {
                 haptics.confirm()
                 onClick()
             },
@@ -493,7 +495,7 @@ private fun QuickAddOrb(reducedMotion: Boolean, onClick: () -> Unit) {
     ) {
         Icon(
             Icons.Rounded.Add,
-            contentDescription = "Add transaction",
+            contentDescription = addLabel,
             tint = Color.White,
             modifier = Modifier.size(28.dp).graphicsLayer { rotationZ = rot }
         )

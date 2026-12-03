@@ -7,6 +7,7 @@ import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import uz.angrykitten.pulchi.MainActivity
+import uz.angrykitten.pulchi.R
 
 class QuickAddTileService : TileService() {
 
@@ -14,7 +15,7 @@ class QuickAddTileService : TileService() {
         super.onStartListening()
         qsTile?.apply {
             state = Tile.STATE_INACTIVE
-            label = "Pulchi +"
+            label = getString(R.string.qs_tile_label)
             updateTile()
         }
     }

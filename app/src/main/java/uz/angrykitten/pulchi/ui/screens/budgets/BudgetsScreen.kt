@@ -2,34 +2,36 @@
 
 package uz.angrykitten.pulchi.ui.screens.budgets
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Category
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
+import uz.angrykitten.pulchi.ui.components.PulchiSwitch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,23 +39,36 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import uz.angrykitten.pulchi.R
+import uz.angrykitten.pulchi.ui.util.displayName
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import uz.angrykitten.pulchi.domain.model.Money
 import uz.angrykitten.pulchi.domain.model.MoneyFormatter
 import uz.angrykitten.pulchi.domain.usecase.BudgetHealthTier
+import uz.angrykitten.pulchi.ui.components.GlassIconButton
 import uz.angrykitten.pulchi.ui.components.PulchiBottomSheet
-import uz.angrykitten.pulchi.ui.components.PulchiBudgetBar
+import uz.angrykitten.pulchi.ui.components.PulchiBudgetTrack
 import uz.angrykitten.pulchi.ui.components.PulchiDialog
+import uz.angrykitten.pulchi.ui.components.PulchiEmptyState
+import uz.angrykitten.pulchi.ui.components.PulchiIconBadge
+import uz.angrykitten.pulchi.ui.components.PulchiIconMapper
+import uz.angrykitten.pulchi.ui.components.PulchiPrimaryButton
 import uz.angrykitten.pulchi.ui.components.PulchiProgressRing
+import uz.angrykitten.pulchi.ui.components.PulchiScreenHeader
+import uz.angrykitten.pulchi.ui.components.PulchiSecondaryButton
 import uz.angrykitten.pulchi.ui.components.PulchiSectionHeader
 import uz.angrykitten.pulchi.ui.components.PulchiSurfaceCard
+import uz.angrykitten.pulchi.ui.components.PulchiTextField
+import uz.angrykitten.pulchi.ui.components.pulchiBudgetStatusColor
 import uz.angrykitten.pulchi.ui.theme.PulchiTheme
-import uz.angrykitten.pulchi.ui.theme.pulchiBudgetProgressColor
-import uz.angrykitten.pulchi.ui.theme.pulchiOutlinedTextFieldColors
-import uz.angrykitten.pulchi.ui.theme.pulchiPrimaryButtonColors
 import kotlin.math.roundToInt
 
 @Composable
@@ -66,6 +81,11 @@ fun BudgetsScreen(
     var editingItem by remember { mutableStateOf<CategoryBudgetItem?>(null) }
     var show503020Dialog by remember { mutableStateOf(false) }
 
+    val masked = uiState.privacyMasked
+    val fmt: (Long) -> String = { minor ->
+        if (masked) "••••" else MoneyFormatter.format(Money(minor), uiState.currencySymbol)
+    }
+
     val totalProgress = if (uiState.totalBudgetMinor > 0L) {
         (uiState.totalSpentMinor.toFloat() / uiState.totalBudgetMinor.toFloat()).coerceIn(0f, 1f)
     } else 0f
@@ -76,64 +96,56 @@ fun BudgetsScreen(
         BudgetHealthTier.CRITICAL -> colors.negative
     }
 
-    Scaffold(containerColor = androidx.compose.ui.graphics.Color.Transparent) { padding ->
+    Scaffold(containerColor = Color.Transparent) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = onBack, modifier = Modifier.defaultMinSize(48.dp, 48.dp)) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = colors.contentPrimary)
-                        }
-                        Text("Budgets", style = MaterialTheme.typography.headlineLarge, color = colors.contentPrimary)
-                    }
-                    OutlinedButton(
+            item(key = "header") {
+                PulchiScreenHeader(title = stringResource(R.string.set_budgets_title), onBack = onBack) {
+                    GlassIconButton(
+                        icon = Icons.Rounded.AutoAwesome,
+                        contentDescription = stringResource(R.string.set_budget_preset_cd),
                         onClick = { show503020Dialog = true },
-                        modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                    ) {
-                        Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = colors.accentPrimary)
-                        Spacer(Modifier.width(6.dp))
-                        Text("50/30/20", style = MaterialTheme.typography.labelLarge)
-                    }
+                        tint = colors.accentPrimary
+                    )
                 }
             }
 
-            item {
-                PulchiSurfaceCard(containerColor = colors.surface1) {
+            item(key = "health") {
+                PulchiSurfaceCard {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
-                                text = "Budget Health · ${uiState.health.score}/100",
+                                text = stringResource(R.string.set_budget_health, uiState.health.score),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = healthColor
                             )
                             Text(
                                 text = if (uiState.totalBudgetMinor > 0L) {
-                                    "${if (uiState.privacyMasked) "••••" else MoneyFormatter.format(Money((uiState.totalBudgetMinor - uiState.totalSpentMinor).coerceAtLeast(0L)), uiState.currencySymbol)} remaining"
+                                    stringResource(
+                                        R.string.set_budget_left,
+                                        fmt((uiState.totalBudgetMinor - uiState.totalSpentMinor).coerceAtLeast(0L))
+                                    )
                                 } else {
-                                    "Tap any category below to set a limit"
+                                    stringResource(R.string.set_budget_no_limits)
                                 },
                                 style = MaterialTheme.typography.titleLarge,
-                                color = colors.contentPrimary
+                                color = colors.contentPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = when (uiState.health.summaryKey) {
-                                    "health_excellent" -> "Spending pace is comfortably ahead of schedule."
-                                    "health_on_track" -> "Your spending is balanced for this point in the cycle."
-                                    "health_caution" -> "Spending is running faster than the cycle pace."
-                                    "health_critical" -> "Monthly budget limits have been exceeded."
-                                    else -> "Use 50/30/20 or set individual category caps."
+                                    "health_excellent" -> stringResource(R.string.set_budget_sum_excellent)
+                                    "health_on_track" -> stringResource(R.string.set_budget_sum_on_track)
+                                    "health_caution" -> stringResource(R.string.set_budget_sum_caution)
+                                    "health_critical" -> stringResource(R.string.set_budget_sum_critical)
+                                    else -> stringResource(R.string.set_budget_sum_start)
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.contentSecondary
@@ -142,83 +154,96 @@ fun BudgetsScreen(
                         Spacer(Modifier.width(12.dp))
                         PulchiProgressRing(
                             progress = totalProgress,
-                            size = 76.dp,
+                            size = 72.dp,
                             strokeWidth = 6.dp,
-                            ringColor = pulchiBudgetProgressColor(totalProgress)
+                            ringColor = pulchiBudgetStatusColor(totalProgress),
+                            trackColor = colors.surface3.copy(alpha = 0.5f)
                         ) {
-                            Text("${(totalProgress * 100).roundToInt()}%", style = MaterialTheme.typography.labelMedium, color = colors.contentPrimary)
+                            Text(
+                                "${(totalProgress * 100).roundToInt()}%",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = colors.contentPrimary
+                            )
                         }
                     }
                 }
             }
 
-            item { PulchiSectionHeader(title = "Category limits") }
+            item(key = "limits_header") { PulchiSectionHeader(title = stringResource(R.string.set_budget_limits)) }
+
+            if (uiState.items.isEmpty()) {
+                item(key = "limits_empty") {
+                    PulchiEmptyState(
+                        icon = Icons.Rounded.Category,
+                        title = stringResource(R.string.set_cat_empty_title),
+                        subtitle = stringResource(R.string.set_budget_empty_sub)
+                    )
+                }
+            }
 
             items(uiState.items, key = { it.category.id }) { item ->
-                PulchiSurfaceCard(
-                    containerColor = colors.surface1,
+                BudgetRow(
+                    item = item,
+                    spentText = fmt(item.spentMinor),
+                    limitText = fmt(item.effectiveLimitMinor),
                     onClick = { editingItem = item }
-                ) {
-                    if (item.hasLimit) {
-                        PulchiBudgetBar(
-                            label = "${item.category.icon} ${item.category.name}" +
-                                if (item.rolloverEnabled && item.rolloverAddedMinor > 0L) " · +Rollover" else if (item.rolloverEnabled) " · Rollover" else "",
-                            spent = Money(item.spentMinor),
-                            limit = Money(item.effectiveLimitMinor),
-                            currencySymbol = uiState.currencySymbol,
-                            privacyMasked = uiState.privacyMasked
-                        )
-                    } else {
+                )
+            }
+
+            if (uiState.detectedSubscriptions.isNotEmpty() || uiState.activeRecurring.isNotEmpty()) {
+                item(key = "bills_header") { PulchiSectionHeader(title = stringResource(R.string.set_budget_bills)) }
+                item(key = "bills") {
+                    val monthlySubTotal = uiState.activeRecurring.sumOf { it.amountMinor } +
+                        uiState.detectedSubscriptions.sumOf { it.amountMinor }
+                    PulchiSurfaceCard {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("${item.category.icon} ${item.category.name}", style = MaterialTheme.typography.bodyLarge, color = colors.contentPrimary)
-                            Column(horizontalAlignment = Alignment.End) {
-                                Text(
-                                    text = if (uiState.privacyMasked) "••••" else MoneyFormatter.format(Money(item.spentMinor), uiState.currencySymbol),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = colors.contentSecondary
-                                )
-                                Text("Set limit", style = MaterialTheme.typography.labelSmall, color = colors.accentPrimary)
-                            }
+                            Text(stringResource(R.string.set_budget_monthly), style = MaterialTheme.typography.bodyMedium, color = colors.contentSecondary)
+                            Text(fmt(monthlySubTotal), style = MaterialTheme.typography.titleLarge, color = colors.contentPrimary)
                         }
-                    }
-                }
-            }
-
-            if (uiState.detectedSubscriptions.isNotEmpty() || uiState.activeRecurring.isNotEmpty()) {
-                item { PulchiSectionHeader(title = "Detected & recurring bills") }
-                item {
-                    val monthlySubTotal = uiState.activeRecurring.sumOf { it.amountMinor } +
-                        uiState.detectedSubscriptions.sumOf { it.amountMinor }
-                    PulchiSurfaceCard(containerColor = colors.surface1) {
-                        Text(
-                            text = "Estimated monthly bills: ${if (uiState.privacyMasked) "••••" else MoneyFormatter.format(Money(monthlySubTotal), uiState.currencySymbol)}",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = colors.accentPrimary
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        uiState.detectedSubscriptions.forEachIndexed { idx, sub ->
+                        uiState.detectedSubscriptions.forEach { sub ->
+                            HorizontalDivider(
+                                modifier = Modifier.padding(vertical = 10.dp),
+                                color = colors.borderHairline
+                            )
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Text("${sub.label} (~every ${sub.estimatedPeriodDays}d)", style = MaterialTheme.typography.bodyMedium, color = colors.contentPrimary)
+                                PulchiIconBadge(
+                                    icon = Icons.Rounded.Repeat,
+                                    tint = colors.accentPrimary,
+                                    size = 36.dp,
+                                    iconSize = 18.dp
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        sub.label,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = colors.contentPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        pluralStringResource(R.plurals.set_budget_every_days, sub.estimatedPeriodDays, sub.estimatedPeriodDays),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.contentSecondary
+                                    )
+                                }
                                 Text(
-                                    if (uiState.privacyMasked) "••••" else MoneyFormatter.format(Money(sub.amountMinor), uiState.currencySymbol),
+                                    fmt(sub.amountMinor),
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = colors.contentSecondary
+                                    color = colors.contentPrimary
                                 )
                             }
-                            if (idx < uiState.detectedSubscriptions.lastIndex) HorizontalDivider(color = colors.borderHairline)
                         }
                     }
                 }
             }
-
-            item { Spacer(Modifier.height(48.dp)) }
         }
     }
 
@@ -227,20 +252,34 @@ fun BudgetsScreen(
             mutableStateOf(if (item.baseLimitMinor > 0L) (item.baseLimitMinor / 100.0).toString().trimEnd('0').trimEnd('.') else "")
         }
         var rollover by remember(item) { mutableStateOf(item.rolloverEnabled) }
+        val catColor = parseHexColor(item.category.colorHex, colors.accentPrimary)
 
         PulchiBottomSheet(onDismissRequest = { editingItem = null }) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Text("${item.category.icon} ${item.category.name} budget", style = MaterialTheme.typography.titleLarge, color = colors.contentPrimary)
-                OutlinedTextField(
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    PulchiIconBadge(icon = PulchiIconMapper.categoryIcon(item.category), tint = catColor)
+                    Text(
+                        displayName(item.category),
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = colors.contentPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                PulchiTextField(
                     value = limitText,
                     onValueChange = { limitText = it },
-                    label = { Text("Monthly limit (${uiState.currencySymbol})") },
+                    label = stringResource(R.string.set_budget_limit_label),
+                    placeholder = "0",
+                    prefix = uiState.currencySymbol,
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    colors = pulchiOutlinedTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
                 Row(
@@ -249,12 +288,17 @@ fun BudgetsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Roll over unspent balance", style = MaterialTheme.typography.bodyLarge, color = colors.contentPrimary)
-                        Text("Unused budget carries into next cycle", style = MaterialTheme.typography.bodySmall, color = colors.contentSecondary)
+                        Text(stringResource(R.string.set_budget_rollover), style = MaterialTheme.typography.bodyLarge, color = colors.contentPrimary)
+                        Text(stringResource(R.string.set_budget_rollover_sub), style = MaterialTheme.typography.bodySmall, color = colors.contentSecondary)
                     }
-                    Switch(checked = rollover, onCheckedChange = { rollover = it })
+                    PulchiSwitch(
+                        checked = rollover,
+                        onCheckedChange = { rollover = it },
+                        colors = SwitchDefaults.colors(checkedTrackColor = colors.accentPrimary)
+                    )
                 }
-                Button(
+                PulchiPrimaryButton(
+                    text = stringResource(R.string.action_save),
                     onClick = {
                         val amt = limitText.toDoubleOrNull()
                         if (amt != null && amt > 0.0) {
@@ -263,16 +307,16 @@ fun BudgetsScreen(
                         }
                     },
                     enabled = (limitText.toDoubleOrNull() ?: 0.0) > 0.0,
-                    colors = pulchiPrimaryButtonColors(),
-                    shape = MaterialTheme.shapes.large,
-                    modifier = Modifier.fillMaxWidth().height(50.dp)
-                ) { Text("Save limit", style = MaterialTheme.typography.labelLarge) }
-
+                    modifier = Modifier.fillMaxWidth()
+                )
                 if (item.hasLimit) {
-                    TextButton(
+                    PulchiSecondaryButton(
+                        text = stringResource(R.string.set_budget_remove_limit),
                         onClick = { viewModel.removeLimit(item.category.id); editingItem = null },
-                        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)
-                    ) { Text("Remove limit", color = colors.negative) }
+                        icon = Icons.Rounded.Delete,
+                        destructive = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
         }
@@ -280,31 +324,156 @@ fun BudgetsScreen(
 
     if (show503020Dialog) {
         var incomeInput by remember { mutableStateOf("") }
+        val income = incomeInput.toDoubleOrNull()
         PulchiDialog(
-            title = "50 / 30 / 20 Preset",
+            title = "50/30/20",
             onDismissRequest = { show503020Dialog = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    val inc = incomeInput.toDoubleOrNull()
-                    if (inc != null && inc > 0.0) {
-                        viewModel.apply503020Preset(inc, uiState.items.map { it.category })
-                        show503020Dialog = false
-                    }
-                }) { Text("Apply") }
-            },
-            dismissButton = { TextButton(onClick = { show503020Dialog = false }) { Text("Cancel") } }
+            icon = Icons.Rounded.AutoAwesome,
+            confirmLabel = stringResource(R.string.set_apply),
+            confirmEnabled = income != null && income > 0.0,
+            onConfirm = {
+                if (income != null && income > 0.0) {
+                    viewModel.apply503020Preset(income, uiState.items.map { it.category })
+                    show503020Dialog = false
+                }
+            }
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Allocates 50% to Needs and 30% to Wants across your categories (leaving 20% for savings).")
-                OutlinedTextField(
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                SplitVisual()
+                PulchiTextField(
                     value = incomeInput,
                     onValueChange = { incomeInput = it },
-                    label = { Text("Monthly income (${uiState.currencySymbol})") },
+                    label = stringResource(R.string.set_budget_income_label),
+                    placeholder = "0",
+                    prefix = uiState.currencySymbol,
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    colors = pulchiOutlinedTextFieldColors()
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         }
     }
 }
+
+@Composable
+private fun BudgetRow(
+    item: CategoryBudgetItem,
+    spentText: String,
+    limitText: String,
+    onClick: () -> Unit
+) {
+    val colors = PulchiTheme.colors
+    val catColor = parseHexColor(item.category.colorHex, colors.accentPrimary)
+    val ratio = if (item.effectiveLimitMinor > 0L) item.spentMinor.toFloat() / item.effectiveLimitMinor.toFloat() else 0f
+    val statusColor = pulchiBudgetStatusColor(ratio)
+
+    PulchiSurfaceCard(
+        onClick = onClick,
+        contentPadding = PaddingValues(16.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            PulchiIconBadge(icon = PulchiIconMapper.categoryIcon(item.category), tint = catColor)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    displayName(item.category),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.contentPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = if (item.hasLimit) {
+                        if (item.rolloverEnabled) {
+                            stringResource(R.string.set_budget_of_rollover, spentText, limitText)
+                        } else {
+                            stringResource(R.string.set_budget_of, spentText, limitText)
+                        }
+                    } else {
+                        stringResource(R.string.set_budget_spent, spentText)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.contentSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (item.hasLimit) {
+                Text(
+                    "${(ratio * 100).roundToInt()}%",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = statusColor
+                )
+            } else {
+                Text(
+                    stringResource(R.string.set_budget_set_limit),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.accentPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        if (item.hasLimit) {
+            Spacer(Modifier.height(12.dp))
+            PulchiBudgetTrack(progress = ratio, color = statusColor)
+        }
+    }
+}
+
+/** Compact 50 / 30 / 20 split: one segmented bar plus a dot legend. */
+@Composable
+private fun SplitVisual() {
+    val colors = PulchiTheme.colors
+    val parts = listOf(
+        Triple(stringResource(R.string.set_budget_needs), 50, colors.accentPrimary),
+        Triple(stringResource(R.string.set_budget_wants), 30, colors.accentPrimary.copy(alpha = 0.5f)),
+        Triple(stringResource(R.string.set_budget_savings), 20, colors.positive)
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().height(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            parts.forEach { (_, pct, color) ->
+                Box(
+                    modifier = Modifier
+                        .weight(pct.toFloat())
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .background(color)
+                )
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            parts.forEach { (label, pct, color) ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(color))
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.contentSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        "$pct%",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.contentPrimary
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun parseHexColor(hex: String, fallback: Color): Color =
+    runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrDefault(fallback)

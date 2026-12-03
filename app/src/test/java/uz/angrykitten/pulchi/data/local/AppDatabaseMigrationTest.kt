@@ -9,14 +9,54 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Test
+import org.json.JSONObject
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.File
+import uz.angrykitten.pulchi.domain.model.DebtDirection
+import uz.angrykitten.pulchi.domain.model.LoanEventKind
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class AppDatabaseMigrationTest {
+
+    /** Builds a database exactly as Room created it at [version], from the exported schema JSON. */
+    private fun createFromExportedSchema(
+        context: android.content.Context,
+        dbName: String,
+        version: Int,
+        seed: (SupportSQLiteDatabase) -> Unit
+    ) {
+        val rel = "schemas/uz.angrykitten.pulchi.data.local.AppDatabase/$version.json"
+        val file = listOf(File(rel), File("app/$rel")).first { it.exists() }
+        val database = JSONObject(file.readText()).getJSONObject("database")
+        val config = SupportSQLiteOpenHelper.Configuration.builder(context)
+            .name(dbName)
+            .callback(object : SupportSQLiteOpenHelper.Callback(version) {
+                override fun onCreate(db: SupportSQLiteDatabase) {
+                    val entities = database.getJSONArray("entities")
+                    for (i in 0 until entities.length()) {
+                        val e = entities.getJSONObject(i)
+                        val table = e.getString("tableName")
+                        db.execSQL(e.getString("createSql").replace("\${TABLE_NAME}", table))
+                        val indices = e.optJSONArray("indices") ?: continue
+                        for (j in 0 until indices.length()) {
+                            db.execSQL(indices.getJSONObject(j).getString("createSql").replace("\${TABLE_NAME}", table))
+                        }
+                    }
+                    val setup = database.getJSONArray("setupQueries")
+                    for (i in 0 until setup.length()) db.execSQL(setup.getString(i))
+                    seed(db)
+                }
+
+                override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+            })
+            .build()
+        FrameworkSQLiteOpenHelperFactory().create(config).writableDatabase.close()
+    }
 
     @Test
     fun `migrate v2 to v3 converts Double amounts to Long minor units and seeds default Cash wallet`(): Unit = runBlocking {
@@ -134,9 +174,9 @@ class AppDatabaseMigrationTest {
         val helper = FrameworkSQLiteOpenHelperFactory().create(config)
         helper.writableDatabase.close()
 
-        // Open via Room v3 with MIGRATION_2_3
+        // Open via Room (latest) with MIGRATION_2_3 + MIGRATION_3_4
         val roomDb = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
-            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3)
+            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4)
             .allowMainThreadQueries()
             .build()
 
@@ -160,7 +200,70 @@ class AppDatabaseMigrationTest {
         assertEquals(50000L, debts.first().totalAmountMinor)
         assertEquals(12345L, debts.first().remainingAmountMinor)
 
+        // v3 -> v4 backfill: one contact + origin BORROWED (v2 debts are I_OWE) + PAID repayment
+        val contacts = roomDb.loanContactDao().getAll()
+        assertEquals(1, contacts.size)
+        assertEquals("Card", contacts.first().name)
+        assertEquals("card", contacts.first().nameKey)
+
+        val events = roomDb.loanEventDao().getAll()
+        assertEquals(2, events.size)
+        val origin = events.single { it.kind == LoanEventKind.BORROWED }
+        assertEquals(50000L, origin.amountMinor)
+        assertEquals(debts.first().id, origin.debtId)
+        assertEquals("card", origin.personKey)
+        val paid = events.single { it.kind == LoanEventKind.PAID }
+        assertEquals(37655L, paid.amountMinor)
+        assertEquals(debts.first().id, paid.debtId)
+        assertEquals("", paid.note)
+
         assertNotNull(roomDb.savedSearchDao())
+        roomDb.close()
+        context.deleteDatabase(dbName)
+    }
+
+    @Test
+    fun `migrate v3 to v4 matches exported schema and backfills people and history`(): Unit = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val dbName = "migration_test_v3_v4"
+        context.deleteDatabase(dbName)
+        createFromExportedSchema(context, dbName, 3) { db ->
+            db.execSQL("INSERT INTO debts (id, name, totalAmountMinor, remainingAmountMinor, interestRate, dueDate, colorHex, direction) VALUES (1, 'Ali', 10000, 10000, 0.0, NULL, '#EB5353', 'OWED_TO_ME')")
+            db.execSQL("INSERT INTO debts (id, name, totalAmountMinor, remainingAmountMinor, interestRate, dueDate, colorHex, direction) VALUES (2, ' ali  ', 5000, 2000, 0.0, NULL, '#EB5353', 'I_OWE')")
+            db.execSQL("INSERT INTO debts (id, name, totalAmountMinor, remainingAmountMinor, interestRate, dueDate, colorHex, direction) VALUES (3, 'Bob', 3000, 0, 0.0, NULL, '#EB5353', 'OWED_TO_ME')")
+        }
+
+        // Opening runs MIGRATION_3_4; Room then validates every table + index against the v4
+        // entities and the identity hash in room_master_table (throws on any mismatch).
+        val roomDb = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
+            .addMigrations(AppDatabase.MIGRATION_3_4)
+            .allowMainThreadQueries()
+            .build()
+
+        val contacts = roomDb.loanContactDao().getAll()
+        assertEquals(listOf("ali", "bob"), contacts.map { it.nameKey })
+        assertEquals("ali", contacts[0].name) // newest debt's (trimmed) name wins
+        assertEquals("Bob", contacts[1].name)
+
+        val events = roomDb.loanEventDao().getAll().sortedBy { it.id }
+        assertEquals(
+            listOf(
+                Triple(1L, LoanEventKind.LENT, 10000L),
+                Triple(2L, LoanEventKind.BORROWED, 5000L),
+                Triple(2L, LoanEventKind.PAID, 3000L),
+                Triple(3L, LoanEventKind.LENT, 3000L),
+                Triple(3L, LoanEventKind.RECEIVED, 3000L)
+            ),
+            events.map { Triple(it.debtId, it.kind, it.amountMinor) }
+        )
+        assertEquals(listOf("ali", "ali", "ali", "bob", "bob"), events.map { it.personKey })
+
+        // Debts are untouched
+        val debts = roomDb.debtDao().getAllOnce()
+        assertEquals(3, debts.size)
+        assertEquals(DebtDirection.OWED_TO_ME, debts[0].direction)
+        assertEquals(2000L, debts[1].remainingAmountMinor)
+        assertNull(debts[2].dueDate)
         roomDb.close()
         context.deleteDatabase(dbName)
     }

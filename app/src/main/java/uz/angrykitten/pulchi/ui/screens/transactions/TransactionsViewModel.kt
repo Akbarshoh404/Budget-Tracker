@@ -16,6 +16,10 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import uz.angrykitten.pulchi.data.datastore.UserPreferences
 import uz.angrykitten.pulchi.data.repository.CategoryTagRepository
+import uz.angrykitten.pulchi.data.repository.GoalsRepository
+import uz.angrykitten.pulchi.data.repository.LoanRepository
+import uz.angrykitten.pulchi.domain.model.DebtDirection
+import uz.angrykitten.pulchi.domain.model.loanPersonKey
 import uz.angrykitten.pulchi.data.repository.TransactionRepository
 import uz.angrykitten.pulchi.data.repository.WalletRepository
 import uz.angrykitten.pulchi.domain.model.Category
@@ -32,6 +36,16 @@ import java.util.UUID
 import javax.inject.Inject
 
 enum class SortOrder { NEWEST, OLDEST, HIGHEST, LOWEST }
+
+/** A person in the loans book and where you stand with them. */
+@Immutable
+data class LoanBalance(
+    val key: String,
+    val name: String,
+    /** Positive: they owe you. Negative: you owe them. */
+    val netMinor: Long,
+    val lastActivity: Long
+)
 enum class TypeFilter { ALL, INCOME, EXPENSE, TRANSFER }
 
 @Immutable
@@ -76,8 +90,56 @@ class TransactionsViewModel @Inject constructor(
     private val transactionRepository: TransactionRepository,
     private val categoryTagRepository: CategoryTagRepository,
     private val walletRepository: WalletRepository,
-    private val prefs: UserPreferences
+    private val prefs: UserPreferences,
+    private val loanRepository: LoanRepository,
+    private val goalsRepository: GoalsRepository
 ) : ViewModel() {
+
+    /** Tab the add sheet opens on (Profile > Appearance): EXPENSE, INCOME, TRANSFER or LOAN. */
+    val defaultEntryType: StateFlow<String> = prefs.defaultEntryType
+        .stateIn(viewModelScope, SharingStarted.Eagerly, "EXPENSE")
+
+    /** Everyone in the loans book with their current net balance (positive = they owe you). */
+    val loanPeople: StateFlow<List<LoanBalance>> = combine(
+        loanRepository.observeContacts(),
+        goalsRepository.getAllDebts()
+    ) { contacts, debts ->
+        val byKey = debts.groupBy { loanPersonKey(it.name) }
+        val names = LinkedHashMap<String, String>()
+        contacts.forEach { names[it.nameKey] = it.name }
+        byKey.forEach { (key, list) -> if (key !in names) names[key] = list.maxByOrNull { it.id }!!.name.trim() }
+        names.map { (key, name) ->
+            val list = byKey[key].orEmpty()
+            val owedToMe = list.filter { it.direction == DebtDirection.OWED_TO_ME }.sumOf { it.remainingAmountMinor }
+            val iOwe = list.filter { it.direction == DebtDirection.I_OWE }.sumOf { it.remainingAmountMinor }
+            LoanBalance(key = key, name = name, netMinor = owedToMe - iOwe, lastActivity = list.maxOfOrNull { it.id } ?: 0L)
+        }.sortedWith(compareByDescending<LoanBalance> { it.netMinor != 0L }.thenByDescending { it.lastActivity }.thenBy { it.name.lowercase() })
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun recordLoan(
+        personName: String,
+        direction: DebtDirection,
+        amountMinor: Long,
+        date: Long,
+        dueDate: Long?,
+        note: String,
+        onDone: () -> Unit
+    ) = viewModelScope.launch {
+        loanRepository.recordLoan(personName.trim(), direction, amountMinor, date, dueDate, note.trim())
+        onDone()
+    }
+
+    fun recordRepayment(
+        personName: String,
+        direction: DebtDirection,
+        amountMinor: Long,
+        date: Long,
+        note: String,
+        onDone: () -> Unit
+    ) = viewModelScope.launch {
+        loanRepository.recordRepayment(personName.trim(), direction, amountMinor, date, note.trim())
+        onDone()
+    }
 
     private val initYear = currentYearMonth().first
     private val initMonth = currentYearMonth().second

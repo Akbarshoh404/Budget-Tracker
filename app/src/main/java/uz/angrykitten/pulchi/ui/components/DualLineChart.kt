@@ -1,5 +1,7 @@
 package uz.angrykitten.pulchi.ui.components
 
+import uz.angrykitten.pulchi.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -75,7 +77,7 @@ fun DualLineChart(
 
     if (data.isEmpty()) {
         Text(
-            text = "No data",
+            text = stringResource(R.string.st_no_spending),
             style = MaterialTheme.typography.bodyMedium,
             color = colors.contentSecondary,
             textAlign = TextAlign.Center,
@@ -91,7 +93,8 @@ fun DualLineChart(
     val pathEffect = remember(cornerRadius) { PathEffect.cornerPathEffect(cornerRadius) }
     val scrubbed = data.getOrNull(scrubIndex)
 
-    Column(modifier = modifier.semantics { contentDescription = "Income versus expense trend chart across ${data.size} periods" }) {
+    val a11y = stringResource(R.string.st_chart_a11y)
+    Column(modifier = modifier.semantics { contentDescription = a11y }) {
         if (scrubbed != null) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
@@ -201,12 +204,12 @@ fun DualLineChart(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(8.dp).clip(CircleShape).background(colors.positive))
                 Spacer(Modifier.width(6.dp))
-                Text("Income", style = MaterialTheme.typography.labelSmall, color = colors.contentSecondary)
+                Text(stringResource(R.string.st_income_legend), style = MaterialTheme.typography.labelSmall, color = colors.contentSecondary)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(8.dp).clip(CircleShape).background(colors.negative))
                 Spacer(Modifier.width(6.dp))
-                Text("Expenses", style = MaterialTheme.typography.labelSmall, color = colors.contentSecondary)
+                Text(stringResource(R.string.st_expenses_legend), style = MaterialTheme.typography.labelSmall, color = colors.contentSecondary)
             }
         }
     }

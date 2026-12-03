@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sec_title">Security</string>
+    <string name="sec_biometric">Biometric unlock</string>
+    <string name="sec_biometric_sub">Fingerprint, face or device PIN</string>
+    <string name="sec_not_available">Not available</string>
+    <string name="sec_change_pin">Change passcode</string>
+    <string name="sec_set_pin">Set passcode</string>
+    <string name="sec_pin_on">Passcode is on</string>
+    <string name="sec_pin_optional">Adds an extra layer of protection</string>
+    <string name="sec_remove_pin">Turn passcode off</string>
+    <string name="sec_block_screens">Block screenshots</string>
+    <string name="sec_block_screens_sub">Also hides Pulchi in recent apps</string>
+    <string name="sec_autolock">Auto-lock</string>
+    <string name="sec_autolock_sub">After you leave the app</string>
+    <string name="sec_instant">Instant</string>
+    <string name="sec_minutes">%1$d min</string>
+    <string name="pin_enter_current">Enter your passcode</string>
+    <string name="pin_enter_current_sub">Confirm it’s you</string>
+    <string name="pin_create">Create a passcode</string>
+    <string name="pin_create_sub">You’ll use it to unlock Pulchi</string>
+    <string name="pin_confirm">Confirm passcode</string>
+    <string name="pin_confirm_sub">Enter it once more</string>
+    <string name="pin_mismatch">Passcodes didn’t match. Try again.</string>
+    <string name="pin_wrong">Wrong passcode</string>
+    <string name="pin_use_six">Use 6 digits</string>
+    <string name="pin_use_four">Use 4 digits</string>
+    <string name="pin_done">Passcode set</string>
+    <string name="pin_off_done">Passcode turned off</string>
+    <string name="pin_cancel">Cancel</string>
+    <string name="pin_delete">Delete digit</string>
+    <string name="pin_digits_entered">%1$d of %2$d entered</string>
+</resources>

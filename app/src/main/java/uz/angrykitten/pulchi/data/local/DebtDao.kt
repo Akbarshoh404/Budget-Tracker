@@ -9,6 +9,15 @@ interface DebtDao {
     @Query("SELECT * FROM debts ORDER BY dueDate ASC")
     fun getAll(): Flow<List<Debt>>
 
+    @Query("SELECT * FROM debts ORDER BY id ASC")
+    suspend fun getAllOnce(): List<Debt>
+
+    @Query("UPDATE debts SET name = :name WHERE id IN (:ids)")
+    suspend fun renameAll(ids: List<Long>, name: String)
+
+    @Query("DELETE FROM debts WHERE id IN (:ids)")
+    suspend fun deleteAllByIds(ids: List<Long>)
+
     @Query("SELECT * FROM debts WHERE id = :id")
     suspend fun getById(id: Long): Debt?
 

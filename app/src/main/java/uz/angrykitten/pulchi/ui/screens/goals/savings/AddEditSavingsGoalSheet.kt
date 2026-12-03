@@ -1,38 +1,73 @@
 package uz.angrykitten.pulchi.ui.screens.goals.savings
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CalendarToday
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import uz.angrykitten.pulchi.ui.components.PulchiSwitch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import uz.angrykitten.pulchi.R
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import uz.angrykitten.pulchi.domain.model.Money
 import uz.angrykitten.pulchi.domain.model.SavingsGoal
-import uz.angrykitten.pulchi.ui.theme.PulchiPurple
-import uz.angrykitten.pulchi.ui.theme.expense
-import uz.angrykitten.pulchi.ui.theme.pulchiOutlinedTextFieldColors
-import uz.angrykitten.pulchi.ui.theme.pulchiPrimaryButtonColors
+import uz.angrykitten.pulchi.ui.components.PulchiBottomSheet
+import uz.angrykitten.pulchi.ui.components.PulchiChip
+import uz.angrykitten.pulchi.ui.components.PulchiDatePickerDialog
+import uz.angrykitten.pulchi.ui.components.PulchiTextField
+import uz.angrykitten.pulchi.ui.components.PulchiIconMapper
+import uz.angrykitten.pulchi.ui.components.PulchiIconPicker
+import uz.angrykitten.pulchi.ui.components.PulchiPrimaryButton
+import uz.angrykitten.pulchi.ui.components.PulchiSecondaryButton
+import uz.angrykitten.pulchi.ui.theme.PulchiTheme
 import uz.angrykitten.pulchi.ui.util.formatShortDate
-import uz.angrykitten.pulchi.ui.util.utcMidnightToLocalNoon
 
 private val goalColorPalette = listOf(
     "#00E5A0", "#60A5FA", "#F472B6", "#F5A623",
     "#A78BFA", "#34D399", "#FF6B6B", "#38BDF8"
 )
+
+private const val DEFAULT_GOAL_ICON = "goal"
+
+private val goalIconKeys = listOf(
+    "goal", "savings", "home", "travel", "transport",
+    "education", "gift", "heart", "invest", "fun"
+)
+
+/** Resolves a stored goal icon (catalog key, legacy emoji or blank) to a catalog key. */
+private fun initialGoalIconKey(goal: SavingsGoal?): String {
+    if (goal == null) return DEFAULT_GOAL_ICON
+    if (PulchiIconMapper.catalog.containsKey(goal.icon)) return goal.icon
+    val vector = PulchiIconMapper.goalIcon(goal.icon, goal.name)
+    return PulchiIconMapper.catalog.entries.firstOrNull { it.value == vector }?.key ?: DEFAULT_GOAL_ICON
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -42,177 +77,149 @@ fun AddEditSavingsGoalSheet(
     onDelete: ((SavingsGoal) -> Unit)?,
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val colors = PulchiTheme.colors
 
     var name by remember { mutableStateOf(goal?.name ?: "") }
-    var icon by remember { mutableStateOf(goal?.icon ?: "\uD83C\uDFAF") }
+    val initialIcon = remember { initialGoalIconKey(goal) }
+    var icon by remember { mutableStateOf(initialIcon) }
+    val iconKeys = remember {
+        if (initialIcon in goalIconKeys) goalIconKeys else listOf(initialIcon) + goalIconKeys
+    }
     var targetText by remember { mutableStateOf(goal?.targetMoney?.toMajorDouble()?.let { if (it == 0.0) "" else it.toString() } ?: "") }
     var colorHex by remember { mutableStateOf(goal?.colorHex ?: "#00E5A0") }
     var hasDeadline by remember { mutableStateOf(goal?.deadline != null) }
     var deadlineMs by remember { mutableStateOf(goal?.deadline ?: System.currentTimeMillis()) }
     var showDatePicker by remember { mutableStateOf(false) }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceVariant
-    ) {
+    val selectedColor = runCatching { Color(android.graphics.Color.parseColor(colorHex)) }
+        .getOrDefault(colors.accentPrimary)
+    val parsedTarget = targetText.replace(",", ".").toDoubleOrNull() ?: 0.0
+
+    PulchiBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
-                if (goal == null) "New Savings Goal" else "Edit Goal",
+                if (goal == null) stringResource(R.string.set_goal_new) else stringResource(R.string.set_goal_edit),
                 style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface
+                color = colors.contentPrimary
             )
 
-            // Icon + Name row
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = icon,
-                    onValueChange = { if (it.length <= 2) icon = it },
-                    modifier = Modifier.width(76.dp),
-                    label = { Text("Icon") },
-                    singleLine = true,
-                    colors = pulchiOutlinedTextFieldColors()
-                )
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    modifier = Modifier.weight(1f),
-                    label = { Text("Goal name") },
-                    singleLine = true,
-                    colors = pulchiOutlinedTextFieldColors()
-                )
-            }
+            PulchiTextField(
+                value = name,
+                onValueChange = { name = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = stringResource(R.string.set_name),
+                singleLine = true
+            )
 
-            // Target amount
-            OutlinedTextField(
+            PulchiTextField(
                 value = targetText,
                 onValueChange = { targetText = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Target amount") },
+                label = stringResource(R.string.set_goal_target),
+                placeholder = "0",
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                colors = pulchiOutlinedTextFieldColors()
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
             )
 
-            // Color picker
-            Text(
-                "Color",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            Text(stringResource(R.string.set_icon), style = MaterialTheme.typography.labelLarge, color = colors.contentSecondary)
+            PulchiIconPicker(
+                selectedKey = icon,
+                onSelect = { icon = it },
+                keys = iconKeys,
+                tint = selectedColor
             )
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(goalColorPalette) { hex ->
-                    val c = runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrDefault(Color.Gray)
+
+            Text(stringResource(R.string.set_color), style = MaterialTheme.typography.labelLarge, color = colors.contentSecondary)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                goalColorPalette.forEach { hex ->
+                    val c = runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrDefault(colors.accentPrimary)
+                    val selected = colorHex == hex
                     Box(
                         modifier = Modifier
-                            .size(36.dp)
+                            .size(34.dp)
                             .clip(CircleShape)
                             .background(c)
                             .then(
-                                if (colorHex == hex)
-                                    Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+                                if (selected) Modifier.border(2.5.dp, colors.contentPrimary, CircleShape)
                                 else Modifier
                             )
-                            .clickable { colorHex = hex }
+                            .clickable(role = Role.RadioButton) { colorHex = hex }
                     )
                 }
             }
 
-            // Deadline toggle
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    "Set deadline",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Switch(
-                    checked = hasDeadline,
-                    onCheckedChange = { hasDeadline = it },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color.White,
-                        checkedTrackColor = PulchiPurple,
-                        checkedIconColor = PulchiPurple
+                Text(stringResource(R.string.set_goal_deadline), style = MaterialTheme.typography.bodyLarge, color = colors.contentPrimary)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (hasDeadline) {
+                        PulchiChip(
+                            label = formatShortDate(deadlineMs),
+                            selected = true,
+                            leadingIcon = Icons.Rounded.CalendarToday,
+                            onClick = { showDatePicker = true }
+                        )
+                    }
+                    PulchiSwitch(
+                        checked = hasDeadline,
+                        onCheckedChange = { hasDeadline = it },
+                        colors = SwitchDefaults.colors(checkedTrackColor = colors.accentPrimary)
                     )
-                )
-            }
-
-            if (hasDeadline) {
-                OutlinedButton(
-                    onClick = { showDatePicker = true },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
-                ) {
-                    Text("Deadline: ${formatShortDate(deadlineMs)}")
                 }
             }
 
-            // Save button
-            Button(
+            PulchiPrimaryButton(
+                text = stringResource(R.string.action_save),
                 onClick = {
-                    val amount = targetText.toDoubleOrNull() ?: 0.0
                     val newGoal = (goal ?: SavingsGoal(
                         name = "",
                         targetAmountMinor = 0L
                     )).copy(
                         name = name.trim(),
-                        icon = icon.ifEmpty { "\uD83C\uDFAF" },
-                        targetAmountMinor = Money.fromMajor(amount).minorUnits,
+                        icon = icon.ifEmpty { DEFAULT_GOAL_ICON },
+                        targetAmountMinor = Money.fromMajor(parsedTarget).minorUnits,
                         colorHex = colorHex,
                         deadline = if (hasDeadline) deadlineMs else null
                     )
                     onSave(newGoal)
                     onDismiss()
                 },
-                enabled = name.isNotBlank() && (targetText.toDoubleOrNull() ?: 0.0) > 0,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                colors = pulchiPrimaryButtonColors(),
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Text("Save", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onPrimary)
-            }
+                enabled = name.isNotBlank() && parsedTarget > 0,
+                modifier = Modifier.fillMaxWidth()
+            )
 
             if (goal != null && onDelete != null) {
-                OutlinedButton(
+                PulchiSecondaryButton(
+                    text = stringResource(R.string.action_delete),
                     onClick = { onDelete(goal); onDismiss() },
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.expense),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.expense),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Text("Delete goal", style = MaterialTheme.typography.headlineSmall)
-                }
+                    icon = Icons.Rounded.Delete,
+                    destructive = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
     }
 
     if (showDatePicker) {
-        val dpState = rememberDatePickerState(initialSelectedDateMillis = deadlineMs)
-        DatePickerDialog(
-            onDismissRequest = { showDatePicker = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    dpState.selectedDateMillis?.let { deadlineMs = utcMidnightToLocalNoon(it) }
-                    showDatePicker = false
-                }) { Text("OK", color = MaterialTheme.colorScheme.primary) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }
-            }
-        ) {
-            DatePicker(state = dpState)
-        }
+        PulchiDatePickerDialog(
+            initialMillis = deadlineMs,
+            title = stringResource(R.string.set_goal_deadline),
+            onDismiss = { showDatePicker = false },
+            onConfirm = { deadlineMs = it; showDatePicker = false },
+            onClear = { hasDeadline = false; showDatePicker = false }
+        )
     }
 }

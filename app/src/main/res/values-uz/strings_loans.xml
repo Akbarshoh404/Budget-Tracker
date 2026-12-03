@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="loan_you_owe">Siz qarzdorsiz</string>
+    <string name="loan_owed_to_you">Sizga qarzdor</string>
+    <string name="loan_filter_all">Barchasi</string>
+    <string name="loan_filter_owe_me">Menga qarzdor</string>
+    <string name="loan_filter_i_owe">Men qarzdorman</string>
+    <string name="loan_people">Odamlar</string>
+    <string name="loan_owes_you_amount">Sizga %1$s qarzdor</string>
+    <string name="loan_you_owe_amount">Siz %1$s qarzdorsiz</string>
+    <string name="loan_settled">Yopilgan</string>
+    <string name="loan_all_square">Hisob-kitob teng</string>
+    <string name="loan_empty_title">Hozircha qarzlar yo‘q</string>
+    <string name="loan_empty_sub">Bergan va olgan qarzlaringizni kuzating</string>
+    <string name="loan_new">Yangi qarz</string>
+    <string name="loan_edit_title">Qarzni tahrirlash</string>
+    <string name="loan_lend">Qarz berish</string>
+    <string name="loan_borrow">Qarz olish</string>
+    <string name="loan_i_borrowed">Qarz oldim</string>
+    <string name="loan_i_lent">Qarz berdim</string>
+    <string name="loan_borrowed_from">Kimdan</string>
+    <string name="loan_lent_to">Kimga</string>
+    <string name="loan_amount">Summa</string>
+    <string name="loan_due_date">Muddat</string>
+    <string name="loan_due">Muddat: %1$s</string>
+    <string name="loan_left_of">%2$s dan %1$s qoldi</string>
+    <string name="loan_record">Yozish</string>
+    <string name="loan_edit">Tahrirlash</string>
+    <string name="loan_repay_title">%1$s ga qaytarish</string>
+    <string name="loan_paid_back_title">%1$s qaytardi</string>
+    <string name="loan_history">Qarzlar</string>
+    <string name="loan_add">Qarz qo‘shish</string>
+    <string name="loan_ok">OK</string>
+    <plurals name="loan_count">
+        <item quantity="one">%d ta qarz</item>
+        <item quantity="other">%d ta qarz</item>
+    </plurals>
+</resources>

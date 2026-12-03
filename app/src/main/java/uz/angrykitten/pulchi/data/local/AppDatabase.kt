@@ -9,6 +9,9 @@ import uz.angrykitten.pulchi.domain.model.BudgetLimit
 import uz.angrykitten.pulchi.domain.model.Category
 import uz.angrykitten.pulchi.domain.model.CategoryGroup
 import uz.angrykitten.pulchi.domain.model.Debt
+import uz.angrykitten.pulchi.domain.model.DebtDirection
+import uz.angrykitten.pulchi.domain.model.LoanContact
+import uz.angrykitten.pulchi.domain.model.LoanEvent
 import uz.angrykitten.pulchi.domain.model.RecurringTransaction
 import uz.angrykitten.pulchi.domain.model.SavedSearch
 import uz.angrykitten.pulchi.domain.model.SavingsGoal
@@ -31,9 +34,11 @@ import uz.angrykitten.pulchi.domain.model.Wallet
         TransactionTemplate::class,
         Tag::class,
         TransactionTag::class,
-        SavedSearch::class
+        SavedSearch::class,
+        LoanContact::class,
+        LoanEvent::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -49,6 +54,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun transactionTemplateDao(): TransactionTemplateDao
     abstract fun tagDao(): TagDao
     abstract fun savedSearchDao(): SavedSearchDao
+    abstract fun loanContactDao(): LoanContactDao
+    abstract fun loanEventDao(): LoanEventDao
 
     companion object {
         const val DATABASE_NAME = "flo_database"
@@ -290,6 +297,63 @@ abstract class AppDatabase : RoomDatabase() {
                 )
                 db.execSQL("DROP TABLE transaction_templates")
                 db.execSQL("ALTER TABLE transaction_templates_new RENAME TO transaction_templates")
+            }
+        }
+
+        /** v4: loan people + loan interaction history, backfilled from existing debts. */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `loan_people` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`name` TEXT NOT NULL, " +
+                        "`nameKey` TEXT NOT NULL, " +
+                        "`phone` TEXT NOT NULL, " +
+                        "`note` TEXT NOT NULL, " +
+                        "`createdAt` INTEGER NOT NULL)"
+                )
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_loan_people_nameKey` ON `loan_people` (`nameKey`)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `loan_events` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`personKey` TEXT NOT NULL, " +
+                        "`debtId` INTEGER, " +
+                        "`kind` TEXT NOT NULL, " +
+                        "`amountMinor` INTEGER NOT NULL, " +
+                        "`date` INTEGER NOT NULL, " +
+                        "`note` TEXT NOT NULL)"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_loan_events_personKey` ON `loan_events` (`personKey`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_loan_events_debtId` ON `loan_events` (`debtId`)")
+
+                // Backfill in Kotlin (not SQL lower()/trim()) so keys match loanPersonKey() exactly.
+                val debts = mutableListOf<Debt>()
+                db.query("SELECT id, name, totalAmountMinor, remainingAmountMinor, direction FROM debts ORDER BY id ASC").use { c ->
+                    while (c.moveToNext()) {
+                        debts += Debt(
+                            id = c.getLong(0),
+                            name = c.getString(1),
+                            totalAmountMinor = c.getLong(2),
+                            remainingAmountMinor = c.getLong(3),
+                            direction = runCatching { DebtDirection.valueOf(c.getString(4)) }
+                                .getOrDefault(DebtDirection.I_OWE)
+                        )
+                    }
+                }
+                if (debts.isEmpty()) return
+                val now = System.currentTimeMillis()
+                LoanBackfill.contactsFor(debts, now).forEach { p ->
+                    db.execSQL(
+                        "INSERT OR IGNORE INTO loan_people (name, nameKey, phone, note, createdAt) VALUES (?, ?, ?, ?, ?)",
+                        arrayOf<Any?>(p.name, p.nameKey, p.phone, p.note, p.createdAt)
+                    )
+                }
+                LoanBackfill.eventsFor(debts, now).forEach { e ->
+                    db.execSQL(
+                        "INSERT INTO loan_events (personKey, debtId, kind, amountMinor, date, note) VALUES (?, ?, ?, ?, ?, ?)",
+                        arrayOf<Any?>(e.personKey, e.debtId, e.kind.name, e.amountMinor, e.date, e.note)
+                    )
+                }
             }
         }
     }

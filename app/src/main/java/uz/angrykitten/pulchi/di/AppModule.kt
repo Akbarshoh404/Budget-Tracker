@@ -19,6 +19,8 @@ import uz.angrykitten.pulchi.data.local.CategoryDao
 import uz.angrykitten.pulchi.data.local.CategoryGroupDao
 import uz.angrykitten.pulchi.data.local.DebtDao
 import uz.angrykitten.pulchi.data.local.DefaultData
+import uz.angrykitten.pulchi.data.local.LoanContactDao
+import uz.angrykitten.pulchi.data.local.LoanEventDao
 import uz.angrykitten.pulchi.data.local.RecurringTransactionDao
 import uz.angrykitten.pulchi.data.local.SavedSearchDao
 import uz.angrykitten.pulchi.data.local.SavingsGoalDao
@@ -50,7 +52,7 @@ object AppModule {
     ): AppDatabase {
         var db: AppDatabase? = null
         db = Room.databaseBuilder(context, AppDatabase::class.java, AppDatabase.DATABASE_NAME)
-            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3)
+            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4)
             .addCallback(object : RoomDatabase.Callback() {
                 override fun onCreate(database: SupportSQLiteDatabase) {
                     super.onCreate(database)
@@ -96,4 +98,10 @@ object AppModule {
 
     @Provides
     fun provideSavedSearchDao(db: AppDatabase): SavedSearchDao = db.savedSearchDao()
+
+    @Provides
+    fun provideLoanContactDao(db: AppDatabase): LoanContactDao = db.loanContactDao()
+
+    @Provides
+    fun provideLoanEventDao(db: AppDatabase): LoanEventDao = db.loanEventDao()
 }

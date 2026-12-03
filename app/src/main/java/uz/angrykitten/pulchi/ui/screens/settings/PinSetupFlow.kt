@@ -1,0 +1,426 @@
+package uz.angrykitten.pulchi.ui.screens.settings
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Backspace
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import uz.angrykitten.pulchi.R
+import uz.angrykitten.pulchi.security.PinCrypto
+import uz.angrykitten.pulchi.ui.glass.PulchiBackdrop
+import uz.angrykitten.pulchi.ui.glass.glass
+import uz.angrykitten.pulchi.ui.motion.LocalPulchiHaptics
+import uz.angrykitten.pulchi.ui.motion.LocalPulchiReducedMotion
+import uz.angrykitten.pulchi.ui.theme.PulchiTheme
+import uz.angrykitten.pulchi.ui.theme.pulchiPressScale
+
+/** Every new PIN has exactly this many digits. */
+const val PIN_DIGITS = 4
+
+enum class PinFlowMode { SET, CHANGE, REMOVE }
+
+private enum class PinStep { VERIFY, CREATE, CONFIRM, DONE }
+
+private val IosEase = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
+
+/**
+ * Full-screen, iOS-style passcode flow: (verify current) → create → confirm → done.
+ * Mismatches shake the dots and restart the step; success shows a check and closes itself.
+ */
+@Composable
+fun PinSetupFlow(
+    mode: PinFlowMode,
+    currentHash: String?,
+    currentSalt: String?,
+    onSave: (String) -> Unit,
+    onRemove: () -> Unit,
+    onDismiss: () -> Unit,
+    currentLength: Int? = null
+) {
+    // Full-screen in-app page (host animates it in). Back = Cancel; swallow taps
+    // so nothing underneath is reachable.
+    androidx.activity.compose.BackHandler(onBack = onDismiss)
+    PulchiBackdrop(
+        modifier = Modifier
+            .fillMaxSize()
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
+            ) {}
+    ) {
+        PinFlowContent(mode, currentHash, currentSalt, currentLength, onSave, onRemove, onDismiss)
+    }
+}
+
+@Composable
+private fun PinFlowContent(
+    mode: PinFlowMode,
+    currentHash: String?,
+    currentSalt: String?,
+    currentLength: Int?,
+    onSave: (String) -> Unit,
+    onRemove: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = PulchiTheme.colors
+    val haptics = LocalPulchiHaptics.current
+    val reduced = LocalPulchiReducedMotion.current
+    val scope = rememberCoroutineScope()
+
+    val canVerify = !currentHash.isNullOrBlank() && !currentSalt.isNullOrBlank()
+    var step by remember { mutableStateOf(if (mode != PinFlowMode.SET && canVerify) PinStep.VERIFY else PinStep.CREATE) }
+    // New PINs are always 4 digits. The stored PIN may be a legacy 4-or-6 (length unknown).
+    val length = PIN_DIGITS
+    var entry by remember { mutableStateOf("") }
+    var firstPin by remember { mutableStateOf("") }
+    var errorRes by remember { mutableStateOf<Int?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    val shake = remember { Animatable(0f) }
+
+    fun fail(messageRes: Int, restartTo: PinStep) {
+        busy = true
+        haptics.threshold()
+        scope.launch {
+            if (!reduced) {
+                shake.animateTo(0f, keyframes {
+                    durationMillis = 420
+                    -22f at 50; 20f at 110; -16f at 170; 12f at 230; -6f at 300; 0f at 420
+                })
+            }
+            delay(120)
+            entry = ""
+            firstPin = if (restartTo == PinStep.CREATE) "" else firstPin
+            errorRes = messageRes
+            step = restartTo
+            busy = false
+        }
+    }
+
+    fun finish() {
+        haptics.success()
+        step = PinStep.DONE
+        scope.launch {
+            delay(1000)
+            onDismiss()
+        }
+    }
+
+    fun onEntryComplete() {
+        when (step) {
+            PinStep.VERIFY -> {
+                val ok = PinCrypto.verifyPin(entry, currentHash.orEmpty(), currentSalt.orEmpty())
+                when {
+                    ok && mode == PinFlowMode.REMOVE -> { onRemove(); finish() }
+                    ok -> { busy = true; scope.launch { delay(140); entry = ""; errorRes = null; step = PinStep.CREATE; busy = false } }
+                    entry.length >= (currentLength ?: 6) -> fail(R.string.pin_wrong, PinStep.VERIFY)
+                }
+            }
+            PinStep.CREATE -> {
+                busy = true
+                scope.launch {
+                    delay(140)
+                    firstPin = entry; entry = ""; errorRes = null; step = PinStep.CONFIRM
+                    busy = false
+                }
+            }
+            PinStep.CONFIRM -> {
+                if (entry == firstPin) { onSave(entry); finish() }
+                else fail(R.string.pin_mismatch, PinStep.CREATE)
+            }
+            PinStep.DONE -> Unit
+        }
+    }
+
+    // VERIFY shows the stored PIN's length; legacy PINs (unknown length) get 6 slots and match at 4 or 6.
+    val slots = if (step == PinStep.VERIFY) (currentLength ?: 6) else length
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .systemBarsPadding()
+            .padding(horizontal = 24.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        // Top bar: Cancel (iOS places it top-left)
+        Box(Modifier.fillMaxWidth().height(48.dp)) {
+            if (step != PinStep.DONE) {
+                Text(
+                    stringResource(R.string.pin_cancel),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.accentPrimary,
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .clip(CircleShape)
+                        .clickable(role = Role.Button) { onDismiss() }
+                        .padding(horizontal = 4.dp, vertical = 10.dp)
+                )
+            }
+        }
+
+        Spacer(Modifier.weight(0.6f))
+
+        AnimatedContent(
+            targetState = step,
+            transitionSpec = {
+                if (targetState == PinStep.DONE) {
+                    (fadeIn(tween(220)) + scaleIn(spring(0.6f, 380f), initialScale = 0.85f)) togetherWith fadeOut(tween(120))
+                } else {
+                    val forward = targetState.ordinal > initialState.ordinal
+                    (slideInHorizontally(tween(380, easing = IosEase)) { w -> if (forward) w / 3 else -w / 3 } + fadeIn(tween(260))) togetherWith
+                        (slideOutHorizontally(tween(380, easing = IosEase)) { w -> if (forward) -w / 3 else w / 3 } + fadeOut(tween(180)))
+                }
+            },
+            label = "pin_step"
+        ) { s ->
+            if (s == PinStep.DONE) {
+                DoneMark(if (mode == PinFlowMode.REMOVE) R.string.pin_off_done else R.string.pin_done)
+            } else {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                    Box(
+                        Modifier
+                            .size(64.dp)
+                            .glass(shape = CircleShape, elevation = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Rounded.Lock, null, tint = colors.accentPrimary, modifier = Modifier.size(28.dp))
+                    }
+                    Spacer(Modifier.height(20.dp))
+                    Text(
+                        stringResource(
+                            when (s) {
+                                PinStep.VERIFY -> R.string.pin_enter_current
+                                PinStep.CREATE -> R.string.pin_create
+                                else -> R.string.pin_confirm
+                            }
+                        ),
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = colors.contentPrimary,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    // Fixed-height line: the error replaces the hint so nothing below moves.
+                    Text(
+                        text = errorRes?.let { stringResource(it) } ?: stringResource(
+                            when (s) {
+                                PinStep.VERIFY -> R.string.pin_enter_current_sub
+                                PinStep.CREATE -> R.string.pin_create_sub
+                                else -> R.string.pin_confirm_sub
+                            }
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (errorRes != null) colors.negative else colors.contentSecondary,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        modifier = Modifier.heightIn(min = 22.dp)
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(28.dp))
+
+        // Dots
+        Box(Modifier.height(24.dp), contentAlignment = Alignment.Center) {
+            if (step != PinStep.DONE) {
+                PinDots(
+                    filled = entry.length,
+                    total = slots,
+                    modifier = Modifier.offset { IntOffset(shake.value.dp.roundToPx(), 0) }
+                )
+            }
+        }
+
+        Spacer(Modifier.height(44.dp))
+
+        Spacer(Modifier.weight(0.4f))
+
+        PulchiPinPad(
+            enabled = step != PinStep.DONE && !busy,
+            onDigit = { d ->
+                if (!busy && step != PinStep.DONE && entry.length < slots) {
+                    errorRes = null
+                    entry += d
+                    val complete = when (step) {
+                        PinStep.VERIFY -> if (currentLength != null) entry.length == currentLength
+                            else entry.length == 4 || entry.length == 6
+                        else -> entry.length == length
+                    }
+                    if (complete) onEntryComplete()
+                }
+            },
+            onDelete = { if (entry.isNotEmpty()) entry = entry.dropLast(1) },
+            modifier = Modifier.padding(bottom = 12.dp)
+        )
+    }
+}
+
+@Composable
+private fun DoneMark(textRes: Int) {
+    val colors = PulchiTheme.colors
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { shown = true }
+    val scale by animateFloatAsState(if (shown) 1f else 0.4f, spring(0.5f, 300f), label = "done")
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+        Box(
+            Modifier
+                .size((88 * scale).dp)
+                .clip(CircleShape)
+                .background(colors.accentPrimary),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size((44 * scale).dp))
+        }
+        Spacer(Modifier.height(20.dp))
+        Text(stringResource(textRes), style = MaterialTheme.typography.headlineSmall, color = colors.contentPrimary)
+    }
+}
+
+/** Row of passcode dots: outlined when empty, filled with a springy pop when entered. */
+@Composable
+fun PinDots(filled: Int, total: Int, modifier: Modifier = Modifier) {
+    val colors = PulchiTheme.colors
+    val desc = stringResource(R.string.pin_digits_entered, filled, total)
+    Row(
+        modifier = modifier.semantics { contentDescription = desc },
+        horizontalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
+        repeat(total) { i ->
+            val on = i < filled
+            val size by animateDpAsState(if (on) 15.dp else 13.dp, spring(0.45f, 700f), label = "dot")
+            Box(
+                Modifier
+                    .size(15.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    Modifier
+                        .size(size)
+                        .clip(CircleShape)
+                        .background(if (on) colors.contentPrimary else Color.Transparent)
+                        .border(1.5.dp, colors.contentPrimary.copy(alpha = if (on) 1f else 0.55f), CircleShape)
+                )
+            }
+        }
+    }
+}
+
+/** iOS-style round passcode keypad (glass keys, 1–9, 0 and delete). */
+@Composable
+fun PulchiPinPad(
+    onDigit: (Char) -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    bottomLeft: (@Composable () -> Unit)? = null
+) {
+    val rows = listOf("123", "456", "789")
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        rows.forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(26.dp)) {
+                row.forEach { d -> PinKey(enabled = enabled, onClick = { onDigit(d) }) { DigitLabel(d) } }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(26.dp)) {
+            Box(Modifier.size(78.dp), contentAlignment = Alignment.Center) { bottomLeft?.invoke() }
+            PinKey(enabled = enabled, onClick = { onDigit('0') }) { DigitLabel('0') }
+            val desc = stringResource(R.string.pin_delete)
+            Box(
+                Modifier
+                    .size(78.dp)
+                    .clip(CircleShape)
+                    .clickable(enabled = enabled, role = Role.Button, onClickLabel = desc) { onDelete() },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Rounded.Backspace,
+                    contentDescription = desc,
+                    tint = PulchiTheme.colors.contentPrimary,
+                    modifier = Modifier.size(26.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DigitLabel(d: Char) {
+    Text(
+        d.toString(),
+        style = MaterialTheme.typography.headlineMedium.copy(fontSize = 32.sp),
+        color = PulchiTheme.colors.contentPrimary
+    )
+}
+
+@Composable
+private fun PinKey(enabled: Boolean, onClick: () -> Unit, content: @Composable () -> Unit) {
+    val haptics = LocalPulchiHaptics.current
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        modifier = Modifier
+            .size(78.dp)
+            .pulchiPressScale(interaction, 0.9f)
+            .glass(shape = CircleShape, elevation = 4.dp)
+            .clip(CircleShape)
+            .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button) {
+                haptics.tick()
+                onClick()
+            },
+        contentAlignment = Alignment.Center
+    ) { content() }
+}

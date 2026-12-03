@@ -22,7 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -32,7 +32,14 @@ import uz.angrykitten.pulchi.ui.motion.LocalPulchiHaptics
 import uz.angrykitten.pulchi.ui.theme.PulchiTheme
 import java.util.Calendar
 
-private val DAY_HEADERS = listOf("Mo", "Tu", "We", "Th", "Fr", "Sa", "Su")
+/** Monday-first two-letter weekday headers in the current locale. */
+private fun dayHeaders(): List<String> {
+    val names = java.text.DateFormatSymbols.getInstance(java.util.Locale.getDefault()).shortWeekdays
+    // shortWeekdays is indexed by Calendar.SUNDAY(1)..SATURDAY(7)
+    return listOf(2, 3, 4, 5, 6, 7, 1).map { idx ->
+        names[idx].trimEnd('.').take(2).replaceFirstChar { it.titlecase(java.util.Locale.getDefault()) }
+    }
+}
 
 @Composable
 fun CalendarHeatmap(
@@ -59,7 +66,7 @@ fun CalendarHeatmap(
 
     Column(modifier = modifier) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            DAY_HEADERS.forEach { day ->
+            remember { dayHeaders() }.forEach { day ->
                 Text(
                     text = day,
                     style = MaterialTheme.typography.labelSmall,
@@ -78,27 +85,26 @@ fun CalendarHeatmap(
                         val cellIndex = row * 7 + col
                         val dayOfMonth = cellIndex - startOffset + 1
                         if (cellIndex < startOffset || dayOfMonth > daysInMonth) {
-                            Box(modifier = Modifier.weight(1f).aspectRatio(1f))
+                            Box(modifier = Modifier.weight(1f).aspectRatio(1.3f))
                         } else {
                             val spend = spendByDay[dayOfMonth] ?: 0.0
                             val fraction = if (maxSpend > 0.0) (spend / maxSpend).toFloat().coerceIn(0f, 1f) else 0f
                             val cellColor = when {
-                                fraction <= 0f -> colors.surface2
-                                fraction <= 0.5f -> lerp(colors.surface2, colors.warning, fraction * 2f)
-                                else -> lerp(colors.warning, colors.negative, (fraction - 0.5f) * 2f)
+                                fraction <= 0f -> colors.contentTertiary.copy(alpha = 0.10f)
+                                else -> colors.accentPrimary.copy(alpha = 0.18f + 0.82f * fraction)
                             }
                             val isSelected = selectedDay == dayOfMonth
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .aspectRatio(1f)
-                                    .clip(RoundedCornerShape(6.dp))
+                                    .aspectRatio(1.3f)
+                                    .clip(RoundedCornerShape(8.dp))
                                     .background(cellColor)
                                     .then(
-                                        if (isSelected) Modifier.border(1.5.dp, colors.accentPrimary, RoundedCornerShape(6.dp))
+                                        if (isSelected) Modifier.border(2.dp, colors.contentPrimary, RoundedCornerShape(8.dp))
                                         else Modifier
                                     )
-                                    .semantics { contentDescription = "Day $dayOfMonth" }
+                                    .semantics { contentDescription = dayOfMonth.toString() }
                                     .clickable {
                                         haptics.tick()
                                         selectedDay = dayOfMonth
@@ -109,7 +115,7 @@ fun CalendarHeatmap(
                                 Text(
                                     text = dayOfMonth.toString(),
                                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                    color = if (fraction > 0.45f) colors.contentPrimary else colors.contentSecondary
+                                    color = if (fraction > 0.5f) Color.White else colors.contentSecondary
                                 )
                             }
                         }

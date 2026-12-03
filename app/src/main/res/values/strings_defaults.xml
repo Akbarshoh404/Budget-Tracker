@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Display names for built-in categories / wallet (stored in English in the DB) -->
+    <string name="default_name_food">Food</string>
+    <string name="default_name_transport">Transport</string>
+    <string name="default_name_shopping">Shopping</string>
+    <string name="default_name_bills">Bills</string>
+    <string name="default_name_health">Health</string>
+    <string name="default_name_entertainment">Entertainment</string>
+    <string name="default_name_education">Education</string>
+    <string name="default_name_fitness">Fitness</string>
+    <string name="default_name_travel">Travel</string>
+    <string name="default_name_other">Other</string>
+    <string name="default_name_salary">Salary</string>
+    <string name="default_name_freelance">Freelance</string>
+    <string name="default_name_gift">Gift</string>
+    <string name="default_name_cash">Cash</string>
+</resources>

@@ -109,10 +109,15 @@ data class PulchiSemanticColors(
     val glassRimTop: Color = Color.Unspecified,
     val glassRimBottom: Color = Color.Unspecified,
     val glassShadow: Color = Color.Unspecified,
+    val glassEdge: Color = Color.Unspecified,
     val auroraA: Color = Color.Unspecified,
     val auroraB: Color = Color.Unspecified,
     val auroraC: Color = Color.Unspecified
-)
+) {
+    /** iOS "tertiarySystemFill": visible on white sheets, glass and dark surfaces alike. */
+    val controlFill: Color
+        get() = if (isDark) Color.White.copy(alpha = 0.09f) else Color(0x14787880)
+}
 
 @Immutable
 data class PulchiSpacing(
@@ -160,7 +165,8 @@ fun darkSemanticColors(accent: PulchiAccentPreset, amoled: Boolean): PulchiSeman
         glassTint = Color(0xFF0B0B14).copy(alpha = if (amoled) 0.45f else 0.38f),
         glassRimTop = Color(0x66FFFFFF),
         glassRimBottom = Color(0x0FFFFFFF),
-        glassShadow = Color(0x66000000),
+        glassShadow = Color(0x8C000000),
+        glassEdge = Color(0x40000000),
         auroraA = accent.darkPrimary.copy(alpha = if (amoled) 0.20f else 0.30f),
         auroraB = Color(0xFF2E7BFF).copy(alpha = if (amoled) 0.12f else 0.20f),
         auroraC = Color(0xFFE26DD0).copy(alpha = if (amoled) 0.08f else 0.14f)
@@ -170,7 +176,7 @@ fun lightSemanticColors(accent: PulchiAccentPreset): PulchiSemanticColors =
     PulchiSemanticColors(
         isDark = false,
         isAmoled = false,
-        surface0 = Color(0xFFF2F2F7),
+        surface0 = Color(0xFFEEEDF5),
         surface1 = Color(0xFFFFFFFF),
         surface2 = Color(0xFFF0EEE9),
         surface3 = Color(0xFFE7E4DD),
@@ -193,13 +199,14 @@ fun lightSemanticColors(accent: PulchiAccentPreset): PulchiSemanticColors =
         borderStrong = Color(0xFFCCC7BC),
         topHighlight = Color(0xB3FFFFFF),
         scrim = Color(0x59161622),
-        glassFill = Color(0x8CFFFFFF),
-        glassFillStrong = Color(0xBFFFFFFF),
-        glassTint = Color(0xFFFFFFFF).copy(alpha = 0.30f),
+        glassFill = Color(0x61FFFFFF),
+        glassFillStrong = Color(0xA8FFFFFF),
+        glassTint = Color(0xFFFFFFFF).copy(alpha = 0.50f),
         glassRimTop = Color(0xFFFFFFFF),
-        glassRimBottom = Color(0x33FFFFFF),
-        glassShadow = Color(0x2E1F1B3A),
-        auroraA = accent.lightPrimary.copy(alpha = 0.26f),
-        auroraB = Color(0xFF3B9BFF).copy(alpha = 0.22f),
-        auroraC = Color(0xFFFF8FB8).copy(alpha = 0.20f)
+        glassRimBottom = Color(0x99FFFFFF),
+        glassShadow = Color(0x523A2F6B),
+        glassEdge = Color(0x261C1640),
+        auroraA = accent.lightPrimary.copy(alpha = 0.42f),
+        auroraB = Color(0xFF3B9BFF).copy(alpha = 0.34f),
+        auroraC = Color(0xFFFF7EB3).copy(alpha = 0.30f)
     )

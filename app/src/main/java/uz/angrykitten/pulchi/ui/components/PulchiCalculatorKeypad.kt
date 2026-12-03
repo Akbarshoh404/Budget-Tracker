@@ -1,7 +1,6 @@
 package uz.angrykitten.pulchi.ui.components
 
 import androidx.compose.foundation.background
-import uz.angrykitten.pulchi.ui.glass.glass
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -12,20 +11,23 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Backspace
+import androidx.compose.material.icons.automirrored.rounded.Backspace
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import uz.angrykitten.pulchi.R
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import uz.angrykitten.pulchi.ui.glass.GlassShapes
+import uz.angrykitten.pulchi.ui.glass.glass
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -33,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import uz.angrykitten.pulchi.ui.motion.LocalPulchiHaptics
 import uz.angrykitten.pulchi.ui.theme.InterNumeric
+import uz.angrykitten.pulchi.ui.theme.InterDisplay
 import uz.angrykitten.pulchi.ui.theme.PulchiTheme
 import uz.angrykitten.pulchi.ui.theme.pulchiPressScale
 
@@ -116,7 +119,7 @@ fun PulchiCalculatorKeypad(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        rows.forEachIndexed { rowIndex, row ->
+        rows.forEach { row ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -137,11 +140,9 @@ fun PulchiCalculatorKeypad(
                         modifier = Modifier.weight(1f)
                     )
                 }
-                if (rowIndex == 2 && hasPendingExpression) {
-                    // '+' remains reachable when '=' takes bottom-right
-                }
             }
         }
+        // '+' stays reachable while '=' takes the bottom-right key.
         if (hasPendingExpression) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -170,16 +171,36 @@ private fun KeypadButton(
     val colors = PulchiTheme.colors
     val haptics = LocalPulchiHaptics.current
     val interactionSource = remember { MutableInteractionSource() }
-
-    val bg = when {
-        isEquals -> colors.accentButtonFill
-        isOperator -> colors.accentSubtle
-        else -> colors.surface2
+    val keyDescription = when (label) {
+        "⌫" -> stringResource(R.string.main_key_backspace)
+        "=" -> stringResource(R.string.main_key_equals)
+        "÷" -> stringResource(R.string.main_key_divide)
+        "×" -> stringResource(R.string.main_key_multiply)
+        "−" -> stringResource(R.string.main_key_minus)
+        "+" -> stringResource(R.string.main_key_plus)
+        else -> label
     }
+
+    val shape = GlassShapes.capsule
     val fg = when {
-        isEquals -> androidx.compose.ui.graphics.Color.White
+        isEquals -> Color.White
         isOperator -> colors.accentPrimary
         else -> colors.contentPrimary
+    }
+
+    val surface = if (isEquals) {
+        Modifier
+            .clip(shape)
+            .background(Brush.verticalGradient(listOf(colors.accentPrimary, colors.accentButtonFill)))
+            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.Transparent)))
+            .border(0.75.dp, Color.White.copy(alpha = 0.4f), shape)
+    } else {
+        Modifier.glass(
+            shape = shape,
+            strong = !isOperator,
+            tint = if (isOperator) colors.accentSubtle else Color.Unspecified,
+            elevation = 0.dp
+        )
     }
 
     Box(
@@ -187,23 +208,10 @@ private fun KeypadButton(
             .defaultMinSize(minWidth = 48.dp, minHeight = 52.dp)
             .height(52.dp)
             .pulchiPressScale(interactionSource, 0.93f)
-            .glass(
-                shape = RoundedCornerShape(22.dp),
-                strong = !isOperator && !isEquals,
-                tint = if (isEquals || isOperator) bg else androidx.compose.ui.graphics.Color.Unspecified,
-                elevation = 0.dp
-            )
-            .clip(RoundedCornerShape(22.dp))
+            .then(surface)
+            .clip(shape)
             .semantics {
-                contentDescription = when (label) {
-                    "⌫" -> "Backspace"
-                    "=" -> "Equals"
-                    "÷" -> "Divide"
-                    "×" -> "Multiply"
-                    "−" -> "Minus"
-                    "+" -> "Plus"
-                    else -> label
-                }
+                contentDescription = keyDescription
             }
             .clickable(
                 interactionSource = interactionSource,
@@ -217,15 +225,15 @@ private fun KeypadButton(
     ) {
         if (label == "⌫") {
             Icon(
-                imageVector = Icons.AutoMirrored.Filled.Backspace,
-                contentDescription = "Backspace",
+                imageVector = Icons.AutoMirrored.Rounded.Backspace,
+                contentDescription = null,
                 tint = colors.contentPrimary,
                 modifier = Modifier.size(20.dp)
             )
         } else {
             Text(
                 text = label,
-                fontFamily = InterNumeric,
+                fontFamily = InterDisplay,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Medium,
                 color = fg

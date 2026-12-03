@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Display names for built-in categories / wallet (stored in English in the DB) -->
+    <string name="default_name_food">Еда</string>
+    <string name="default_name_transport">Транспорт</string>
+    <string name="default_name_shopping">Покупки</string>
+    <string name="default_name_bills">Счета</string>
+    <string name="default_name_health">Здоровье</string>
+    <string name="default_name_entertainment">Развлечения</string>
+    <string name="default_name_education">Образование</string>
+    <string name="default_name_fitness">Фитнес</string>
+    <string name="default_name_travel">Путешествия</string>
+    <string name="default_name_other">Другое</string>
+    <string name="default_name_salary">Зарплата</string>
+    <string name="default_name_freelance">Фриланс</string>
+    <string name="default_name_gift">Подарок</string>
+    <string name="default_name_cash">Наличные</string>
+</resources>

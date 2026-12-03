@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="goals_tab_loans">Qarzlar</string>
+    <string name="goals_manage_recurring">Takroriy to‘lovlarni boshqarish</string>
+    <string name="goals_active">Faol</string>
+    <string name="goals_outflow">Chiqim</string>
+    <string name="goals_total_saved">Jami jamg‘arilgan</string>
+    <string name="goals_of_total">%1$s dan</string>
+    <string name="goals_progress">%1$s / %2$s</string>
+    <string name="goals_milestone">%1$d%% bajarildi</string>
+    <string name="goals_left">%1$s qoldi</string>
+    <string name="goals_recorded">%1$s qayd etildi</string>
+    <string name="goals_deleted">«%1$s» o‘chirildi</string>
+</resources>

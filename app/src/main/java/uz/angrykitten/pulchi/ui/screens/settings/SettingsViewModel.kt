@@ -36,7 +36,12 @@ data class SettingsUiState(
     val shakePrivacyEnabled: Boolean = false,
     val categories: List<Category> = emptyList(),
     val categoryGroups: List<CategoryGroup> = emptyList(),
-    val tags: List<Tag> = emptyList()
+    val tags: List<Tag> = emptyList(),
+    val glassStyle: String = "frosted",
+    val homeShowWallets: Boolean = true,
+    val homeRecentCount: Int = 4,
+    val defaultEntryType: String = "EXPENSE",
+    val reduceMotion: Boolean = false
 )
 
 val currencyOptions = listOf("$", "€", "£", "₸", "UZS", "₩", "¥")
@@ -89,13 +94,22 @@ class SettingsViewModel @Inject constructor(
         )
     }
 
+    private val personalFlow = combine(
+        prefs.glassStyle,
+        prefs.homeShowWallets,
+        prefs.homeRecentCount,
+        prefs.defaultEntryType,
+        prefs.reduceMotion
+    ) { glass, wallets, recent, entry, motion -> PersonalPrefs(glass, wallets, recent, entry, motion) }
+
     val uiState: StateFlow<SettingsUiState> = combine(
         appearanceFlow,
         generalFlow,
+        personalFlow,
         categoryTagRepository.getAllCategories(),
-        categoryTagRepository.getAllGroups(),
-        categoryTagRepository.getAllTags()
-    ) { appearance, general, categories, groups, tags ->
+        combine(categoryTagRepository.getAllGroups(), categoryTagRepository.getAllTags()) { g, t -> g to t }
+    ) { appearance, general, personal, categories, groupsTags ->
+        val (groups, tags) = groupsTags
         SettingsUiState(
             currencySymbol = general.currency,
             monthStartDay = general.monthStartDay,
@@ -112,7 +126,12 @@ class SettingsViewModel @Inject constructor(
             shakePrivacyEnabled = general.shakePrivacy,
             categories = categories,
             categoryGroups = groups,
-            tags = tags
+            tags = tags,
+            glassStyle = personal.glassStyle,
+            homeShowWallets = personal.homeShowWallets,
+            homeRecentCount = personal.homeRecentCount,
+            defaultEntryType = personal.defaultEntryType,
+            reduceMotion = personal.reduceMotion
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SettingsUiState())
 
@@ -128,6 +147,11 @@ class SettingsViewModel @Inject constructor(
     fun setHapticsEnabled(v: Boolean) = viewModelScope.launch { prefs.setHapticsEnabled(v) }
     fun setPrivacyModeEnabled(v: Boolean) = viewModelScope.launch { prefs.setPrivacyModeEnabled(v) }
     fun setShakePrivacyEnabled(v: Boolean) = viewModelScope.launch { prefs.setShakePrivacyEnabled(v) }
+    fun setGlassStyle(key: String) = viewModelScope.launch { prefs.setGlassStyle(key) }
+    fun setHomeShowWallets(v: Boolean) = viewModelScope.launch { prefs.setHomeShowWallets(v) }
+    fun setHomeRecentCount(n: Int) = viewModelScope.launch { prefs.setHomeRecentCount(n) }
+    fun setDefaultEntryType(type: String) = viewModelScope.launch { prefs.setDefaultEntryType(type) }
+    fun setReduceMotion(v: Boolean) = viewModelScope.launch { prefs.setReduceMotion(v) }
 
     fun setNotificationsEnabled(enabled: Boolean, hour: Int, minute: Int) = viewModelScope.launch {
         prefs.setNotificationsEnabled(enabled)
@@ -198,6 +222,14 @@ class SettingsViewModel @Inject constructor(
         val accentPreset: PulchiAccentPreset,
         val homeHeroMode: String,
         val hapticsEnabled: Boolean
+    )
+
+    private data class PersonalPrefs(
+        val glassStyle: String,
+        val homeShowWallets: Boolean,
+        val homeRecentCount: Int,
+        val defaultEntryType: String,
+        val reduceMotion: Boolean
     )
 
     private data class GeneralPrefs(

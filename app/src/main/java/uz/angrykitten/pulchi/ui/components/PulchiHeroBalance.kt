@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import uz.angrykitten.pulchi.R
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -54,7 +56,7 @@ fun PulchiMoneyText(
         MoneyFormatter.splitParts(money, currencySymbol)
     }
     val accessibleText = if (effectiveMasked) {
-        "Amount hidden"
+        stringResource(R.string.main_amount_hidden)
     } else {
         MoneyFormatter.format(money, currencySymbol, showPlus = showPositiveSign)
     }
@@ -76,19 +78,10 @@ fun PulchiMoneyText(
         color = color.copy(alpha = 0.72f)
     )
 
-    if (effectiveMasked) {
-        Text(
-            text = "••••",
-            style = style.copy(fontFamily = InterNumeric, color = color),
-            modifier = modifier.semantics { contentDescription = accessibleText }
-        )
-        return
-    }
-
     Row(
-        modifier = modifier.semantics(mergeDescendants = true) {
-            contentDescription = accessibleText
-        },
+        modifier = modifier
+            .semantics(mergeDescendants = true) { contentDescription = accessibleText }
+            .privacyRedact(effectiveMasked, color.copy(alpha = 0.16f)),
         verticalAlignment = Alignment.Bottom
     ) {
         if (displaySign.isNotEmpty()) {
@@ -105,7 +98,7 @@ fun PulchiMoneyText(
                 modifier = Modifier.alignByBaseline()
             )
         }
-        if (animateOdometer && !reducedMotion) {
+        if (animateOdometer && !reducedMotion && !effectiveMasked) {
             parts.integer.forEachIndexed { index, ch ->
                 AnimatedContent(
                     targetState = ch,

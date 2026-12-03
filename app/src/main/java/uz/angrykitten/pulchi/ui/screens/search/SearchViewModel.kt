@@ -1,5 +1,6 @@
 package uz.angrykitten.pulchi.ui.screens.search
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -9,6 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import uz.angrykitten.pulchi.R
 import uz.angrykitten.pulchi.data.datastore.UserPreferences
 import uz.angrykitten.pulchi.data.repository.CategoryTagRepository
 import uz.angrykitten.pulchi.data.repository.TransactionRepository
@@ -22,11 +24,11 @@ import uz.angrykitten.pulchi.domain.model.TransactionType
 import uz.angrykitten.pulchi.domain.model.Wallet
 import javax.inject.Inject
 
-enum class SearchDateRange(val label: String, val days: Int?) {
-    ALL("All time", null),
-    DAYS_7("7d", 7),
-    DAYS_30("30d", 30),
-    DAYS_90("90d", 90)
+enum class SearchDateRange(@StringRes val labelRes: Int, val days: Int?) {
+    ALL(R.string.main_range_all, null),
+    DAYS_7(R.string.main_range_7d, 7),
+    DAYS_30(R.string.main_range_30d, 30),
+    DAYS_90(R.string.main_range_90d, 90)
 }
 
 data class SearchUiState(

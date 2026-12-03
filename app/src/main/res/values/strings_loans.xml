@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="loan_you_owe">You owe</string>
+    <string name="loan_owed_to_you">Owed to you</string>
+    <string name="loan_filter_all">All</string>
+    <string name="loan_filter_owe_me">Owe me</string>
+    <string name="loan_filter_i_owe">I owe</string>
+    <string name="loan_people">People</string>
+    <string name="loan_owes_you_amount">Owes you %1$s</string>
+    <string name="loan_you_owe_amount">You owe %1$s</string>
+    <string name="loan_settled">Settled</string>
+    <string name="loan_all_square">All settled</string>
+    <string name="loan_empty_title">No loans yet</string>
+    <string name="loan_empty_sub">Keep track of money you lend or borrow</string>
+    <string name="loan_new">New loan</string>
+    <string name="loan_edit_title">Edit loan</string>
+    <string name="loan_lend">Lend</string>
+    <string name="loan_borrow">Borrow</string>
+    <string name="loan_i_borrowed">I borrowed</string>
+    <string name="loan_i_lent">I lent</string>
+    <string name="loan_borrowed_from">Borrowed from</string>
+    <string name="loan_lent_to">Lent to</string>
+    <string name="loan_amount">Amount</string>
+    <string name="loan_due_date">Due date</string>
+    <string name="loan_due">Due %1$s</string>
+    <string name="loan_left_of">%1$s left of %2$s</string>
+    <string name="loan_record">Record</string>
+    <string name="loan_edit">Edit</string>
+    <string name="loan_repay_title">Repay %1$s</string>
+    <string name="loan_paid_back_title">%1$s paid back</string>
+    <string name="loan_history">Loans</string>
+    <string name="loan_add">Add loan</string>
+    <string name="loan_ok">OK</string>
+    <plurals name="loan_count">
+        <item quantity="one">%d loan</item>
+        <item quantity="other">%d loans</item>
+    </plurals>
+</resources>

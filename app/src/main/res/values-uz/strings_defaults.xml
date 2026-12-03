@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Display names for built-in categories / wallet (stored in English in the DB) -->
+    <string name="default_name_food">Oziq-ovqat</string>
+    <string name="default_name_transport">Transport</string>
+    <string name="default_name_shopping">Xaridlar</string>
+    <string name="default_name_bills">To‘lovlar</string>
+    <string name="default_name_health">Salomatlik</string>
+    <string name="default_name_entertainment">Ko‘ngilochar</string>
+    <string name="default_name_education">Ta’lim</string>
+    <string name="default_name_fitness">Sport</string>
+    <string name="default_name_travel">Sayohat</string>
+    <string name="default_name_other">Boshqa</string>
+    <string name="default_name_salary">Maosh</string>
+    <string name="default_name_freelance">Frilans</string>
+    <string name="default_name_gift">Sovg‘a</string>
+    <string name="default_name_cash">Naqd pul</string>
+</resources>

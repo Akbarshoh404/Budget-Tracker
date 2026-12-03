@@ -15,9 +15,12 @@ import kotlinx.coroutines.launch
 import uz.angrykitten.pulchi.data.datastore.UserPreferences
 import uz.angrykitten.pulchi.data.repository.CategoryTagRepository
 import uz.angrykitten.pulchi.data.repository.GoalsRepository
+import uz.angrykitten.pulchi.data.repository.LoanRepository
 import uz.angrykitten.pulchi.domain.model.Category
 import uz.angrykitten.pulchi.domain.model.Debt
 import uz.angrykitten.pulchi.domain.model.DebtDirection
+import uz.angrykitten.pulchi.domain.model.LoanContact
+import uz.angrykitten.pulchi.domain.model.LoanEvent
 import uz.angrykitten.pulchi.domain.model.RecurringFrequency
 import uz.angrykitten.pulchi.domain.model.RecurringTransaction
 import uz.angrykitten.pulchi.domain.model.SavingsGoal
@@ -26,10 +29,10 @@ import uz.angrykitten.pulchi.domain.usecase.SimulateDebtPayoffUseCase
 import java.util.Calendar
 import javax.inject.Inject
 
-enum class GoalsTab(val label: String) {
-    SAVINGS("Savings"),
-    DEBTS("Loans"),
-    RECURRING("Recurring")
+enum class GoalsTab(@androidx.annotation.StringRes val labelRes: Int) {
+    SAVINGS(uz.angrykitten.pulchi.R.string.set_savings_title),
+    DEBTS(uz.angrykitten.pulchi.R.string.goals_tab_loans),
+    RECURRING(uz.angrykitten.pulchi.R.string.set_recurring_title)
 }
 
 data class MilestoneEvent(
@@ -44,12 +47,22 @@ data class GoalsUiState(
     val categories: List<Category> = emptyList(),
     val currencySymbol: String = "$",
     val monthlyPayoffBudgetMinor: Long = 0L,
-    val debtSimulation: DebtSimulationComparison? = null
+    val debtSimulation: DebtSimulationComparison? = null,
+    /** Lend & Borrow people, sorted by name (case-insensitive). */
+    val contacts: List<LoanContact> = emptyList(),
+    /** Lend & Borrow history, newest first (date DESC, id DESC). */
+    val loanEvents: List<LoanEvent> = emptyList()
+)
+
+private data class LoanData(
+    val contacts: List<LoanContact>,
+    val events: List<LoanEvent>
 )
 
 @HiltViewModel
 class GoalsViewModel @Inject constructor(
     private val goalsRepository: GoalsRepository,
+    private val loanRepository: LoanRepository,
     private val categoryTagRepository: CategoryTagRepository,
     private val prefs: UserPreferences,
     private val simulateDebtPayoff: SimulateDebtPayoffUseCase
@@ -59,13 +72,19 @@ class GoalsViewModel @Inject constructor(
     private val _milestoneEvents = MutableSharedFlow<MilestoneEvent>(extraBufferCapacity = 4)
     val milestoneEvents: SharedFlow<MilestoneEvent> = _milestoneEvents.asSharedFlow()
 
+    private val loanData = combine(
+        loanRepository.observeContacts(),
+        loanRepository.observeEvents()
+    ) { contacts, events -> LoanData(contacts, events) }
+
     val uiState: StateFlow<GoalsUiState> = combine(
         goalsRepository.getAllSavingsGoals(),
         goalsRepository.getAllDebts(),
         goalsRepository.getAllRecurring(),
         categoryTagRepository.getAllCategories(),
         prefs.currencySymbol,
-        customBudgetMinor
+        customBudgetMinor,
+        loanData
     ) { values ->
         @Suppress("UNCHECKED_CAST")
         val goals = values[0] as List<SavingsGoal>
@@ -77,6 +96,7 @@ class GoalsViewModel @Inject constructor(
         val categories = values[3] as List<Category>
         val currency = values[4] as String
         val customBudget = values[5] as Long?
+        val loans = values[6] as LoanData
 
         val iOweTotal = debts.filter { it.direction == DebtDirection.I_OWE && it.remainingAmountMinor > 0L }
             .sumOf { it.remainingAmountMinor }
@@ -95,7 +115,9 @@ class GoalsViewModel @Inject constructor(
             categories = categories,
             currencySymbol = currency,
             monthlyPayoffBudgetMinor = effectiveBudget,
-            debtSimulation = simulation
+            debtSimulation = simulation,
+            contacts = loans.contacts,
+            loanEvents = loans.events
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), GoalsUiState())
 
@@ -152,6 +174,56 @@ class GoalsViewModel @Inject constructor(
 
     fun updateDebtRemaining(debtId: Long, remainingMinor: Long) = viewModelScope.launch {
         goalsRepository.updateDebtRemaining(debtId, remainingMinor.coerceAtLeast(0L))
+    }
+
+    // ---- Lend & Borrow: people + history ----
+
+    fun addContact(name: String, phone: String = "", note: String = "") = viewModelScope.launch {
+        if (name.isBlank()) return@launch
+        loanRepository.addContact(name, phone, note)
+    }
+
+    fun updateContact(id: Long, name: String, phone: String, note: String) = viewModelScope.launch {
+        if (name.isBlank()) return@launch
+        loanRepository.updateContact(id, name, phone, note)
+    }
+
+    /** Deletes the person, their history and all their loans. Confirm in the UI first. */
+    fun deleteContact(nameKey: String) = viewModelScope.launch {
+        loanRepository.deleteContact(nameKey)
+    }
+
+    fun recordLoan(
+        personName: String,
+        direction: DebtDirection,
+        amountMinor: Long,
+        date: Long = System.currentTimeMillis(),
+        dueDate: Long? = null,
+        note: String = ""
+    ) = viewModelScope.launch {
+        if (personName.isBlank() || amountMinor <= 0L) return@launch
+        loanRepository.recordLoan(personName, direction, amountMinor, date, dueDate, note)
+    }
+
+    fun recordRepayment(
+        personName: String,
+        direction: DebtDirection,
+        amountMinor: Long,
+        date: Long = System.currentTimeMillis(),
+        note: String = ""
+    ) = viewModelScope.launch {
+        if (personName.isBlank() || amountMinor <= 0L) return@launch
+        loanRepository.recordRepayment(personName, direction, amountMinor, date, note)
+    }
+
+    fun recordRepaymentOnDebt(
+        debtId: Long,
+        amountMinor: Long,
+        date: Long = System.currentTimeMillis(),
+        note: String = ""
+    ) = viewModelScope.launch {
+        if (amountMinor <= 0L) return@launch
+        loanRepository.recordRepaymentOnDebt(debtId, amountMinor, date, note)
     }
 
     fun togglePauseRecurring(r: RecurringTransaction) = viewModelScope.launch {

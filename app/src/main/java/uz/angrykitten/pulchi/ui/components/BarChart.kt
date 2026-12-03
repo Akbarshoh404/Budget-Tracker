@@ -1,5 +1,7 @@
 package uz.angrykitten.pulchi.ui.components
 
+import uz.angrykitten.pulchi.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -63,15 +65,16 @@ fun BarChart(
     LaunchedEffect(Unit) { animTarget = 1f }
 
     val maxAmount = data.maxOf { it.amount }.coerceAtLeast(1.0)
-    val a11ySummary = remember(data) {
+    val a11yTitle = stringResource(R.string.st_chart_a11y)
+    val a11ySummary = remember(data, a11yTitle) {
         val peak = data.maxByOrNull { it.amount }
-        "6-period bar chart. Peak ${peak?.label ?: ""}: ${MoneyFormatter.format(Money.fromMajor(peak?.amount ?: 0.0), currencySymbol)}"
+        "$a11yTitle. ${peak?.label ?: ""}: ${MoneyFormatter.format(Money.fromMajor(peak?.amount ?: 0.0), currencySymbol)}"
     }
 
     Canvas(
         modifier = modifier
             .fillMaxWidth()
-            .height(200.dp)
+            .height(180.dp)
             .semantics { contentDescription = a11ySummary }
             .pointerInput(data) {
                 detectTapGestures { offset ->
@@ -110,8 +113,8 @@ fun BarChart(
             val isSelected = index == selectedIndex
             val barColor = when {
                 isSelected -> colors.accentPrimary
-                bar.isCurrent -> colors.positive
-                else -> colors.surface3
+                bar.isCurrent -> colors.accentPrimary.copy(alpha = 0.55f)
+                else -> colors.accentPrimary.copy(alpha = 0.22f)
             }
 
             drawRoundRect(

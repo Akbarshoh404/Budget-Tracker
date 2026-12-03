@@ -10,6 +10,7 @@ import androidx.work.WorkerParameters
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.flow.first
+import uz.angrykitten.pulchi.R
 import uz.angrykitten.pulchi.data.repository.BudgetRepository
 import java.util.Calendar
 
@@ -45,15 +46,15 @@ class DailyReminderWorker @AssistedInject constructor(
 
         val channel = NotificationChannel(
             channelId,
-            "Daily Reminder",
+            context.getString(R.string.main_notif_channel_reminder),
             NotificationManager.IMPORTANCE_DEFAULT
         )
         nm.createNotificationChannel(channel)
 
         val notification = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("Daily check-in")
-            .setContentText("Nothing logged today. Tap to add a transaction.")
+            .setContentTitle(context.getString(R.string.main_notif_reminder_title))
+            .setContentText(context.getString(R.string.main_notif_reminder_body))
             .setAutoCancel(true)
             .build()
 

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sec_title">Защита</string>
+    <string name="sec_biometric">Вход по биометрии</string>
+    <string name="sec_biometric_sub">Отпечаток, лицо или код устройства</string>
+    <string name="sec_not_available">Недоступно</string>
+    <string name="sec_change_pin">Сменить код-пароль</string>
+    <string name="sec_set_pin">Задать код-пароль</string>
+    <string name="sec_pin_on">Код-пароль включён</string>
+    <string name="sec_pin_optional">Дополнительная защита</string>
+    <string name="sec_remove_pin">Выключить код-пароль</string>
+    <string name="sec_block_screens">Запрет скриншотов</string>
+    <string name="sec_block_screens_sub">Pulchi также скрыт в недавних приложениях</string>
+    <string name="sec_autolock">Автоблокировка</string>
+    <string name="sec_autolock_sub">После выхода из приложения</string>
+    <string name="sec_instant">Сразу</string>
+    <string name="sec_minutes">%1$d мин</string>
+    <string name="pin_enter_current">Введите код-пароль</string>
+    <string name="pin_enter_current_sub">Подтвердите, что это вы</string>
+    <string name="pin_create">Придумайте код-пароль</string>
+    <string name="pin_create_sub">Он нужен для входа в Pulchi</string>
+    <string name="pin_confirm">Повторите код-пароль</string>
+    <string name="pin_confirm_sub">Введите его ещё раз</string>
+    <string name="pin_mismatch">Коды не совпали. Попробуйте ещё раз.</string>
+    <string name="pin_wrong">Неверный код-пароль</string>
+    <string name="pin_use_six">6 цифр</string>
+    <string name="pin_use_four">4 цифры</string>
+    <string name="pin_done">Код-пароль задан</string>
+    <string name="pin_off_done">Код-пароль выключен</string>
+    <string name="pin_cancel">Отмена</string>
+    <string name="pin_delete">Удалить цифру</string>
+    <string name="pin_digits_entered">Введено %1$d из %2$d</string>
+</resources>

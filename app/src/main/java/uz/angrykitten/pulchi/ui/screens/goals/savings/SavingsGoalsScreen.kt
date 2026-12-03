@@ -1,40 +1,72 @@
 package uz.angrykitten.pulchi.ui.screens.goals.savings
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.rounded.Savings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
+import uz.angrykitten.pulchi.R
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
+import uz.angrykitten.pulchi.domain.model.MoneyFormatter
 import uz.angrykitten.pulchi.domain.model.SavingsGoal
-import uz.angrykitten.pulchi.ui.theme.pulchiOutlinedTextFieldColors
+import uz.angrykitten.pulchi.ui.components.PulchiAddButton
+import uz.angrykitten.pulchi.ui.components.PulchiDialog
+import uz.angrykitten.pulchi.ui.components.PulchiEmptyState
+import uz.angrykitten.pulchi.ui.components.PulchiIconMapper
+import uz.angrykitten.pulchi.ui.components.PulchiProgressRing
+import uz.angrykitten.pulchi.ui.components.PulchiScreenHeader
+import uz.angrykitten.pulchi.ui.components.PulchiSecondaryButton
+import uz.angrykitten.pulchi.ui.components.PulchiSurfaceCard
+import uz.angrykitten.pulchi.ui.components.PulchiTextField
+import uz.angrykitten.pulchi.ui.theme.PulchiTheme
 import uz.angrykitten.pulchi.ui.util.formatCurrency
 import uz.angrykitten.pulchi.ui.util.formatShortDate
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SavingsGoalsScreen(
     navController: androidx.navigation.NavHostController? = null,
     viewModel: SavingsGoalsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val colors = PulchiTheme.colors
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     var showAddSheet by remember { mutableStateOf(false) }
     var editingGoal by remember { mutableStateOf<SavingsGoal?>(null) }
@@ -42,83 +74,54 @@ fun SavingsGoalsScreen(
     var depositText by remember { mutableStateOf("") }
     var deletedGoal by remember { mutableStateOf<SavingsGoal?>(null) }
 
+    val onBack: (() -> Unit)? = navController?.let { nc ->
+        { nc.popBackStack(); Unit }
+    }
+
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        containerColor = MaterialTheme.colorScheme.background,
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = { showAddSheet = true },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
-            ) {
-                Icon(Icons.Default.Add, contentDescription = "Add goal")
-            }
-        }
+        containerColor = Color.Transparent
     ) { padding ->
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
+                .padding(padding),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (navController != null) {
-                    IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = MaterialTheme.colorScheme.onSurface
+            item(key = "header") {
+                PulchiScreenHeader(
+                    title = stringResource(R.string.set_savings_title),
+                    onBack = onBack,
+                    actions = {
+                        PulchiAddButton(
+                            contentDescription = stringResource(R.string.set_goal_add_cd),
+                            onClick = { showAddSheet = true }
                         )
                     }
-                }
-                Text(
-                    "Savings Goals",
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f)
                 )
             }
 
             if (uiState.goals.isEmpty()) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("\uD83C\uDFAF", fontSize = 48.sp)
-                        Spacer(Modifier.height(12.dp))
-                        Text(
-                            "No savings goals yet",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center
-                        )
-                        Text(
-                            "Tap + to create your first goal",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                            textAlign = TextAlign.Center
-                        )
-                    }
+                item(key = "empty") {
+                    PulchiEmptyState(
+                        icon = Icons.Rounded.Savings,
+                        title = stringResource(R.string.set_goal_empty_title),
+                        subtitle = stringResource(R.string.set_goal_empty_sub),
+                        modifier = Modifier.padding(top = 48.dp)
+                    )
                 }
             } else {
-                LazyColumn(
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(uiState.goals, key = { it.id }) { goal ->
-                        SavingsGoalCard(
-                            goal = goal,
-                            currencySymbol = uiState.currencySymbol,
-                            onDeposit = {
-                                depositGoal = goal
-                                depositText = ""
-                            },
-                            onEdit = { editingGoal = goal }
-                        )
-                    }
-                    item { Spacer(Modifier.height(80.dp)) }
+                items(uiState.goals, key = { it.id }) { goal ->
+                    SavingsGoalCard(
+                        goal = goal,
+                        currencySymbol = uiState.currencySymbol,
+                        onDeposit = {
+                            depositGoal = goal
+                            depositText = ""
+                        },
+                        onEdit = { editingGoal = goal }
+                    )
                 }
             }
         }
@@ -126,34 +129,36 @@ fun SavingsGoalsScreen(
 
     // Deposit dialog
     depositGoal?.let { goal ->
-        AlertDialog(
+        val amount = depositText.replace(",", ".").toDoubleOrNull()
+        val valid = amount != null && amount > 0
+        PulchiDialog(
+            title = stringResource(R.string.set_goal_add_to, goal.name),
             onDismissRequest = { depositGoal = null },
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-            title = { Text("Deposit to ${goal.name}") },
-            text = {
-                OutlinedTextField(
-                    value = depositText,
-                    onValueChange = { depositText = it },
-                    label = { Text("Amount") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    colors = pulchiOutlinedTextFieldColors()
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    val amount = depositText.toDoubleOrNull()
-                    if (amount != null && amount > 0) {
-                        viewModel.addToSaved(goal.id, amount)
-                        scope.launch { snackbarHostState.showSnackbar("${formatCurrency(amount, uiState.currencySymbol)} deposited!") }
+            confirmLabel = stringResource(R.string.action_add),
+            confirmEnabled = valid,
+            onConfirm = {
+                if (amount != null && amount > 0) {
+                    viewModel.addToSaved(goal.id, amount)
+                    scope.launch {
+                        snackbarHostState.showSnackbar(
+                            context.getString(R.string.set_goal_added, formatCurrency(amount, uiState.currencySymbol))
+                        )
                     }
-                    depositGoal = null
-                }) { Text("Deposit", color = MaterialTheme.colorScheme.primary) }
-            },
-            dismissButton = {
-                TextButton(onClick = { depositGoal = null }) { Text("Cancel") }
+                }
+                depositGoal = null
             }
-        )
+        ) {
+            PulchiTextField(
+                value = depositText,
+                onValueChange = { depositText = it },
+                label = stringResource(R.string.set_amount),
+                placeholder = "0",
+                prefix = uiState.currencySymbol,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
     }
 
     // Add sheet
@@ -176,8 +181,8 @@ fun SavingsGoalsScreen(
                 viewModel.deleteGoal(g)
                 scope.launch {
                     val result = snackbarHostState.showSnackbar(
-                        message = "${g.name} deleted",
-                        actionLabel = "Undo",
+                        message = context.getString(R.string.set_goal_deleted, g.name),
+                        actionLabel = context.getString(R.string.set_undo),
                         duration = SnackbarDuration.Short
                     )
                     if (result == SnackbarResult.ActionPerformed) {
@@ -198,81 +203,89 @@ private fun SavingsGoalCard(
     onDeposit: () -> Unit,
     onEdit: () -> Unit
 ) {
+    val colors = PulchiTheme.colors
     val progress = if (goal.targetAmountMinor > 0) {
         (goal.savedAmountMinor.toDouble() / goal.targetAmountMinor.toDouble()).toFloat().coerceIn(0f, 1f)
     } else 0f
+    val done = goal.targetAmountMinor > 0L && goal.savedAmountMinor >= goal.targetAmountMinor
 
     val goalColor = runCatching {
         Color(android.graphics.Color.parseColor(goal.colorHex))
-    }.getOrDefault(MaterialTheme.colorScheme.primary)
+    }.getOrDefault(colors.accentPrimary)
 
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
+    PulchiSurfaceCard(contentPadding = PaddingValues(16.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            PulchiProgressRing(
+                progress = progress,
+                size = 52.dp,
+                strokeWidth = 5.dp,
+                ringColor = goalColor
             ) {
-                Text(goal.icon, fontSize = 32.sp)
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        goal.name,
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = if (goal.deadline != null) "Due ${formatShortDate(goal.deadline)}" else "No deadline",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Text(
-                    "${(progress * 100).toInt()}%",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = goalColor
+                Icon(
+                    imageVector = PulchiIconMapper.goalIcon(goal.icon, goal.name),
+                    contentDescription = null,
+                    tint = goalColor,
+                    modifier = Modifier.size(22.dp)
                 )
             }
-
-            LinearProgressIndicator(
-                progress = { progress },
-                modifier = Modifier.fillMaxWidth().height(8.dp),
-                color = goalColor,
-                trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
-            )
-
-            Text(
-                "Saved: ${formatCurrency(goal.savedMoney.toMajorDouble(), currencySymbol)} / ${formatCurrency(goal.targetMoney.toMajorDouble(), currencySymbol)}",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Button(
-                    onClick = onDeposit,
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Text("Deposit", color = MaterialTheme.colorScheme.onPrimary)
-                }
-                OutlinedButton(
-                    onClick = onEdit,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
-                ) {
-                    Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(14.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Edit")
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    goal.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.contentPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    stringResource(
+                        R.string.set_budget_of,
+                        MoneyFormatter.format(goal.savedMoney, currencySymbol),
+                        MoneyFormatter.format(goal.targetMoney, currencySymbol)
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.contentSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (goal.deadline != null && !done) {
+                    Text(
+                        stringResource(R.string.set_goal_due, formatShortDate(goal.deadline)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.contentTertiary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
+            Text(
+                if (done) stringResource(R.string.set_goal_done) else "${(progress * 100).toInt()}%",
+                style = MaterialTheme.typography.titleMedium,
+                color = if (done) colors.positive else colors.accentPrimary,
+                maxLines = 1
+            )
+        }
+
+        Spacer(Modifier.height(14.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            PulchiSecondaryButton(
+                text = stringResource(R.string.set_goal_deposit),
+                onClick = onDeposit,
+                height = 40.dp,
+                modifier = Modifier.weight(1f)
+            )
+            PulchiSecondaryButton(
+                text = stringResource(R.string.set_edit),
+                onClick = onEdit,
+                height = 40.dp
+            )
         }
     }
 }

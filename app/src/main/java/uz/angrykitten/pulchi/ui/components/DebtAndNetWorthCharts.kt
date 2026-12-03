@@ -119,12 +119,13 @@ fun NetWorthLineChart(
     val minVal = pointsMinor.min()
     val maxVal = pointsMinor.max()
     val span = (maxVal - minVal).coerceAtLeast(1L).toFloat()
+    val a11y = androidx.compose.ui.res.stringResource(uz.angrykitten.pulchi.R.string.st_net_worth)
 
     Canvas(
         modifier = modifier
             .fillMaxWidth()
             .height(96.dp)
-            .semantics { contentDescription = "Net worth trend line" }
+            .semantics { contentDescription = a11y }
     ) {
         val pad = 8.dp.toPx()
         val w = size.width - pad * 2

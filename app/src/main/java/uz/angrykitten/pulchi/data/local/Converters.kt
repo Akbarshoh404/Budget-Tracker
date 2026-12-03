@@ -2,6 +2,7 @@ package uz.angrykitten.pulchi.data.local
 
 import androidx.room.TypeConverter
 import uz.angrykitten.pulchi.domain.model.DebtDirection
+import uz.angrykitten.pulchi.domain.model.LoanEventKind
 import uz.angrykitten.pulchi.domain.model.RecurringFrequency
 import uz.angrykitten.pulchi.domain.model.TransactionType
 import uz.angrykitten.pulchi.domain.model.WalletType
@@ -30,4 +31,10 @@ class Converters {
 
     @TypeConverter
     fun toDebtDirection(v: String): DebtDirection = runCatching { DebtDirection.valueOf(v) }.getOrDefault(DebtDirection.I_OWE)
+
+    @TypeConverter
+    fun fromLoanEventKind(k: LoanEventKind): String = k.name
+
+    @TypeConverter
+    fun toLoanEventKind(v: String): LoanEventKind = LoanEventKind.valueOf(v)
 }

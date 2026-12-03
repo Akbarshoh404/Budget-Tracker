@@ -34,7 +34,8 @@ class BudgetRepository @Inject constructor(
     private val savingsGoalDao: SavingsGoalDao,
     private val debtDao: DebtDao,
     private val transactionTemplateDao: TransactionTemplateDao,
-    private val tagDao: TagDao
+    private val tagDao: TagDao,
+    private val loanRepository: LoanRepository
 ) {
     // Transactions
     fun getTransactionsByMonth(startDate: Long, endDate: Long): Flow<List<Transaction>> =
@@ -132,11 +133,11 @@ class BudgetRepository @Inject constructor(
 
     suspend fun getDebtById(id: Long): Debt? = debtDao.getById(id)
 
-    suspend fun insertDebt(debt: Debt): Long = debtDao.insert(debt)
+    suspend fun insertDebt(debt: Debt): Long = loanRepository.insertDebtWithHistory(debt)
 
-    suspend fun updateDebt(debt: Debt) = debtDao.update(debt)
+    suspend fun updateDebt(debt: Debt) = loanRepository.updateDebtWithHistory(debt)
 
-    suspend fun deleteDebt(debt: Debt) = debtDao.delete(debt)
+    suspend fun deleteDebt(debt: Debt) = loanRepository.deleteDebtWithHistory(debt)
 
     suspend fun updateDebtRemaining(debtId: Long, remainingMinor: Long) = debtDao.updateRemaining(debtId, remainingMinor)
 

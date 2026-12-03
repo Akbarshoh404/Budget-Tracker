@@ -1,5 +1,8 @@
 package uz.angrykitten.pulchi.ui.util
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import uz.angrykitten.pulchi.R
 import uz.angrykitten.pulchi.domain.model.Money
 import uz.angrykitten.pulchi.domain.model.MoneyFormatter
 import java.text.SimpleDateFormat
@@ -31,7 +34,16 @@ fun formatCurrency(amount: Double, symbol: String): String {
 
 fun formatMoney(money: Money, symbol: String): String = MoneyFormatter.format(money, symbol)
 
-fun formatTransactionDate(epochMillis: Long): String {
+/** Day header for transaction lists: localized "Today" / "Yesterday", otherwise a locale date. */
+@Composable
+fun formatTransactionDate(epochMillis: Long): String = formatTransactionDate(
+    epochMillis,
+    todayLabel = stringResource(R.string.main_today),
+    yesterdayLabel = stringResource(R.string.main_yesterday)
+)
+
+/** Non-composable variant: pass the already-resolved "Today" / "Yesterday" labels. */
+fun formatTransactionDate(epochMillis: Long, todayLabel: String, yesterdayLabel: String): String {
     val today = Calendar.getInstance().apply {
         set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
         set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
@@ -43,15 +55,15 @@ fun formatTransactionDate(epochMillis: Long): String {
         set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
     }
     return when {
-        txDate.timeInMillis == today.timeInMillis -> "Today"
-        txDate.timeInMillis == yesterday.timeInMillis -> "Yesterday"
+        txDate.timeInMillis == today.timeInMillis -> todayLabel
+        txDate.timeInMillis == yesterday.timeInMillis -> yesterdayLabel
         // Use the normalized local-midnight time so timezone offsets don't bleed into neighbouring months
-        else -> SimpleDateFormat("MMMM d", Locale.getDefault()).format(Date(txDate.timeInMillis))
+        else -> SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(), "MMMMd"), Locale.getDefault()).format(Date(txDate.timeInMillis))
     }
 }
 
 fun formatShortDate(epochMillis: Long): String =
-    SimpleDateFormat("MMM d, yyyy", Locale.getDefault()).format(Date(epochMillis))
+    SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(), "yMMMd"), Locale.getDefault()).format(Date(epochMillis))
 
 fun daysElapsedInMonth(year: Int, month: Int, monthStartDay: Int): Int {
     val cal = Calendar.getInstance()
@@ -86,15 +98,33 @@ fun currentYearMonth(): Pair<Int, Int> {
     return Pair(cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1)
 }
 
+/** Standalone month name in the app locale, capitalized (e.g. "December", "Декабрь", "Dekabr"). */
 fun monthName(month: Int): String =
-    SimpleDateFormat("MMMM", Locale.getDefault()).format(
-        Calendar.getInstance().apply { set(Calendar.MONTH, month - 1) }.time
-    )
+    SimpleDateFormat("LLLL", Locale.getDefault()).format(monthDate(month)).capitalizeFirst()
 
 fun shortMonthName(month: Int): String =
-    SimpleDateFormat("MMM", Locale.getDefault()).format(
-        Calendar.getInstance().apply { set(Calendar.MONTH, month - 1) }.time
-    )
+    SimpleDateFormat("LLL", Locale.getDefault()).format(monthDate(month)).capitalizeFirst()
+
+/** Month + year in the locale's own order and grammar (e.g. "December 2026", "декабрь 2026 г."). */
+fun formatMonthYear(year: Int, month: Int): String {
+    val locale = Locale.getDefault()
+    val pattern = android.text.format.DateFormat.getBestDateTimePattern(locale, "LLLLy")
+    val date = Calendar.getInstance().apply {
+        clear()
+        set(year, month - 1, 1, 12, 0, 0)
+    }.time
+    return SimpleDateFormat(pattern, locale).format(date).capitalizeFirst()
+}
+
+// Day pinned to 1 so e.g. month = 2 on the 31st doesn't roll over into March.
+private fun monthDate(month: Int): Date =
+    Calendar.getInstance().apply {
+        set(Calendar.DAY_OF_MONTH, 1)
+        set(Calendar.MONTH, month - 1)
+    }.time
+
+private fun String.capitalizeFirst(): String =
+    replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }
 
 /** Convert a UTC-midnight epoch (from DatePickerDialog) to local-noon epoch.
  *  This prevents timezone drift from placing the chosen date in the wrong month. */

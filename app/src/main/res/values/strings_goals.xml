@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="goals_tab_loans">Loans</string>
+    <string name="goals_manage_recurring">Manage recurring payments</string>
+    <string name="goals_active">Active</string>
+    <string name="goals_outflow">Outflow</string>
+    <string name="goals_total_saved">Total saved</string>
+    <string name="goals_of_total">of %1$s</string>
+    <string name="goals_progress">%1$s of %2$s</string>
+    <string name="goals_milestone">%1$d%% reached</string>
+    <string name="goals_left">%1$s left</string>
+    <string name="goals_recorded">%1$s recorded</string>
+    <string name="goals_deleted">%1$s deleted</string>
+</resources>

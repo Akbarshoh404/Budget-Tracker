@@ -39,11 +39,11 @@ import uz.angrykitten.pulchi.ui.util.shortMonthName
 import java.util.Calendar
 import javax.inject.Inject
 
-enum class AnalyticsPeriod(val label: String) {
-    WEEK("Week"),
-    CYCLE("Cycle"),
-    MONTH("Month"),
-    YEAR("Year")
+enum class AnalyticsPeriod(val label: String, @androidx.annotation.StringRes val labelRes: Int) {
+    WEEK("Week", uz.angrykitten.pulchi.R.string.st_period_week),
+    CYCLE("Cycle", uz.angrykitten.pulchi.R.string.st_period_cycle),
+    MONTH("Month", uz.angrykitten.pulchi.R.string.st_period_month),
+    YEAR("Year", uz.angrykitten.pulchi.R.string.st_period_year)
 }
 
 @Immutable
@@ -80,7 +80,19 @@ data class AnalyticsUiState(
     val netWorth: NetWorthResult = NetWorthResult(0L, 0L, 0L),
     val netWorthHistoryMinor: List<Long> = emptyList(),
     val insights: List<FinancialInsight> = emptyList(),
-    val topPayees: List<PayeeSummary> = emptyList()
+    val topPayees: List<PayeeSummary> = emptyList(),
+    /** Total spent in the comparable previous period (prev week / cycle / month / year). */
+    val prevSpentMinor: Long = 0L,
+    /** Short label for the comparison period, e.g. "Nov", "last week", "2025". */
+    val prevLabel: String = "",
+    /** Cumulative spend per bucket (days, or months for YEAR) up to now. */
+    val paceCumulativeMinor: List<Long> = emptyList(),
+    /** Number of buckets in the whole period. */
+    val paceTotalBuckets: Int = 0,
+    /** Spend totals Monday..Sunday within the period. */
+    val weekdaySpendMinor: List<Long> = List(7) { 0L },
+    /** Start of the selected period (for labelling pace-chart points). */
+    val periodStartMs: Long = 0L
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -110,11 +122,7 @@ class AnalyticsViewModel @Inject constructor(
         AnalyticsParams(currency, privacy, startDay, year, month, period)
     }.flatMapLatest { p ->
         val (periodStart, periodEnd) = computePeriodRange(p.year, p.month, p.startDay, p.period)
-        val prevCal = Calendar.getInstance().apply {
-            set(p.year, p.month - 1, 1)
-            add(Calendar.MONTH, -1)
-        }
-        val (prevStart, prevEnd) = getMonthRange(prevCal.get(Calendar.YEAR), prevCal.get(Calendar.MONTH) + 1, p.startDay)
+        val (prevStart, prevEnd, prevLabel) = computePrevRange(p.year, p.month, p.startDay, p.period, periodStart)
 
         val coreStreams = combine(
             transactionRepository.getByMonth(periodStart, periodEnd),
@@ -195,6 +203,15 @@ class AnalyticsViewModel @Inject constructor(
                 .sortedByDescending { it.totalMinor }
                 .take(5)
 
+            val prevSpentMinor = core.prevTx.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amountMinor }
+            val pace = buildPace(expenses, periodStart, periodEnd, p.period)
+            val weekday = LongArray(7)
+            val wCal = Calendar.getInstance()
+            expenses.forEach { tx ->
+                wCal.timeInMillis = tx.date
+                weekday[(wCal.get(Calendar.DAY_OF_WEEK) + 5) % 7] += tx.amountMinor
+            }
+
             AnalyticsUiState(
                 currencySymbol = p.currency,
                 privacyMasked = p.privacyMasked,
@@ -213,7 +230,13 @@ class AnalyticsViewModel @Inject constructor(
                 netWorth = netWorth,
                 netWorthHistoryMinor = nwTrend,
                 insights = insights,
-                topPayees = topPayees
+                topPayees = topPayees,
+                prevSpentMinor = prevSpentMinor,
+                prevLabel = prevLabel,
+                paceCumulativeMinor = pace.first,
+                paceTotalBuckets = pace.second,
+                weekdaySpendMinor = weekday.toList(),
+                periodStartMs = periodStart
             )
         }
     }.stateIn(
@@ -253,6 +276,59 @@ class AnalyticsViewModel @Inject constructor(
             }
         }
     }
+
+    private fun computePrevRange(
+        year: Int, month: Int, startDay: Int, period: AnalyticsPeriod, periodStart: Long
+    ): Triple<Long, Long, String> = when (period) {
+        AnalyticsPeriod.WEEK -> Triple(periodStart - 7L * 86_400_000L, periodStart, "last week")
+        AnalyticsPeriod.YEAR -> {
+            val cal = Calendar.getInstance().apply { set(year - 1, Calendar.JANUARY, 1, 0, 0, 0); set(Calendar.MILLISECOND, 0) }
+            Triple(cal.timeInMillis, periodStart, (year - 1).toString())
+        }
+        else -> {
+            val prevCal = Calendar.getInstance().apply { set(year, month - 1, 1); add(Calendar.MONTH, -1) }
+            val pm = prevCal.get(Calendar.MONTH) + 1
+            val (s, e) = getMonthRange(prevCal.get(Calendar.YEAR), pm, if (period == AnalyticsPeriod.MONTH) 1 else startDay)
+            Triple(s, e, shortMonthName(pm))
+        }
+    }
+
+    /** Cumulative spend per day (per month for YEAR) from period start up to now or period end. */
+    private fun buildPace(
+        expenses: List<Transaction>, start: Long, end: Long, period: AnalyticsPeriod
+    ): Pair<List<Long>, Int> {
+        val now = System.currentTimeMillis()
+        if (period == AnalyticsPeriod.YEAR) {
+            val cal = Calendar.getInstance()
+            val buckets = LongArray(12)
+            expenses.forEach { cal.timeInMillis = it.date; buckets[cal.get(Calendar.MONTH)] += it.amountMinor }
+            cal.timeInMillis = start
+            val startYear = cal.get(Calendar.YEAR)
+            cal.timeInMillis = now
+            val elapsed = when {
+                now >= end -> 12
+                now < start -> 0
+                else -> if (cal.get(Calendar.YEAR) == startYear) cal.get(Calendar.MONTH) + 1 else 12
+            }
+            return buckets.take(elapsed).runningReduceOrEmpty() to 12
+        }
+        val day = 86_400_000L
+        val total = ((end - start + day - 1) / day).toInt().coerceAtLeast(1)
+        val buckets = LongArray(total)
+        expenses.forEach {
+            val idx = ((it.date - start) / day).toInt()
+            if (idx in 0 until total) buckets[idx] += it.amountMinor
+        }
+        val elapsed = when {
+            now >= end -> total
+            now < start -> 0
+            else -> (((now - start) / day).toInt() + 1).coerceIn(1, total)
+        }
+        return buckets.take(elapsed).runningReduceOrEmpty() to total
+    }
+
+    private fun List<Long>.runningReduceOrEmpty(): List<Long> =
+        if (isEmpty()) emptyList() else runningReduce { acc, v -> acc + v }
 
     private fun buildBarData(transactions: List<Transaction>, year: Int, month: Int, startDay: Int): List<BarData> {
         return (5 downTo 0).map { offset ->

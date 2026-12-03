@@ -1,5 +1,10 @@
 package uz.angrykitten.pulchi.ui.screens.goals.debt
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import uz.angrykitten.pulchi.R
+import uz.angrykitten.pulchi.ui.components.PulchiPrimaryButton
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.CallMade
 import androidx.compose.material.icons.rounded.CallReceived
 import androidx.compose.material3.Button
@@ -20,7 +26,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
+import uz.angrykitten.pulchi.ui.components.PulchiSwitch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -55,14 +61,17 @@ fun AddEditDebtSheet(
     debt: Debt?,
     onSave: (Debt) -> Unit,
     onDelete: ((Debt) -> Unit)?,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    initialName: String = "",
+    initialDirection: DebtDirection? = null,
+    knownPeople: List<String> = emptyList()
 ) {
     val colors = PulchiTheme.colors
-    var name by remember { mutableStateOf(debt?.name ?: "") }
+    var name by remember { mutableStateOf(debt?.name ?: initialName) }
     var amountText by remember {
         mutableStateOf(debt?.totalMoney?.toMajorDouble()?.let { if (it == 0.0) "" else it.toString() } ?: "")
     }
-    var direction by remember { mutableStateOf(debt?.direction ?: DebtDirection.I_OWE) }
+    var direction by remember { mutableStateOf(debt?.direction ?: initialDirection ?: DebtDirection.OWED_TO_ME) }
     var hasDueDate by remember { mutableStateOf(debt?.dueDate != null) }
     var dueDateMs by remember { mutableStateOf(debt?.dueDate ?: System.currentTimeMillis()) }
     var showDatePicker by remember { mutableStateOf(false) }
@@ -76,14 +85,14 @@ fun AddEditDebtSheet(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
-                if (debt == null) "New loan" else "Edit loan",
+                stringResource(if (debt == null) R.string.loan_new else R.string.loan_edit_title),
                 style = MaterialTheme.typography.headlineSmall,
                 color = colors.contentPrimary
             )
 
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 DirectionCard(
-                    label = "I borrowed",
+                    label = stringResource(R.string.loan_i_borrowed),
                     icon = Icons.Rounded.CallReceived,
                     selected = direction == DebtDirection.I_OWE,
                     tint = colors.negative,
@@ -91,7 +100,7 @@ fun AddEditDebtSheet(
                     modifier = Modifier.weight(1f)
                 )
                 DirectionCard(
-                    label = "I lent",
+                    label = stringResource(R.string.loan_i_lent),
                     icon = Icons.Rounded.CallMade,
                     selected = direction == DebtDirection.OWED_TO_ME,
                     tint = colors.positive,
@@ -100,24 +109,34 @@ fun AddEditDebtSheet(
                 )
             }
 
-            OutlinedTextField(
+            uz.angrykitten.pulchi.ui.components.PulchiTextField(
                 value = name,
                 onValueChange = { name = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text(if (direction == DebtDirection.I_OWE) "Borrowed from" else "Lent to") },
-                singleLine = true,
-                shape = RoundedCornerShape(18.dp),
-                colors = pulchiOutlinedTextFieldColors()
+                label = stringResource(if (direction == DebtDirection.I_OWE) R.string.loan_borrowed_from else R.string.loan_lent_to),
+                singleLine = true
             )
-            OutlinedTextField(
+            // Quick-pick someone you already have loans with.
+            val suggestions = knownPeople.filter { it.isNotBlank() && !it.equals(name.trim(), ignoreCase = true) }
+                .filter { name.isBlank() || it.contains(name.trim(), ignoreCase = true) }
+                .take(8)
+            if (debt == null && suggestions.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    suggestions.forEach { person ->
+                        PulchiChip(label = person, selected = false, onClick = { name = person })
+                    }
+                }
+            }
+            uz.angrykitten.pulchi.ui.components.PulchiTextField(
                 value = amountText,
-                onValueChange = { amountText = it },
+                onValueChange = { amountText = it.filter { c -> c.isDigit() || c == '.' || c == ',' } },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Amount") },
+                label = stringResource(R.string.loan_amount),
                 singleLine = true,
-                shape = RoundedCornerShape(18.dp),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                colors = pulchiOutlinedTextFieldColors()
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
             )
 
             Row(
@@ -125,20 +144,22 @@ fun AddEditDebtSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Due date", style = MaterialTheme.typography.bodyLarge, color = colors.contentPrimary)
+                Text(stringResource(R.string.loan_due_date), style = MaterialTheme.typography.bodyLarge, color = colors.contentPrimary)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (hasDueDate) {
                         PulchiChip(label = formatShortDate(dueDateMs), selected = true, onClick = { showDatePicker = true })
                     }
-                    Switch(
+                    PulchiSwitch(
                         checked = hasDueDate,
                         onCheckedChange = { hasDueDate = it },
-                        colors = SwitchDefaults.colors(checkedTrackColor = colors.accentPrimary)
                     )
                 }
             }
 
-            Button(
+            PulchiPrimaryButton(
+                text = stringResource(R.string.action_save),
+                enabled = name.isNotBlank() && (amountText.replace(",", ".").toDoubleOrNull() ?: 0.0) > 0,
+                modifier = Modifier.fillMaxWidth(),
                 onClick = {
                     val amount = Money.fromMajor(amountText.replace(",", ".").toDoubleOrNull() ?: 0.0).minorUnits
                     val base = debt ?: Debt(name = "", totalAmountMinor = 0L, remainingAmountMinor = 0L)
@@ -154,36 +175,31 @@ fun AddEditDebtSheet(
                     )
                     onSave(saved)
                     onDismiss()
-                },
-                enabled = name.isNotBlank() && (amountText.replace(",", ".").toDoubleOrNull() ?: 0.0) > 0,
-                modifier = Modifier.fillMaxWidth().height(54.dp),
-                colors = pulchiPrimaryButtonColors(),
-                shape = RoundedCornerShape(50)
-            ) {
-                Text("Save", style = MaterialTheme.typography.titleMedium)
-            }
+                }
+            )
 
             if (debt != null && onDelete != null) {
-                TextButton(
+                uz.angrykitten.pulchi.ui.components.PulchiSecondaryButton(
+                    text = stringResource(R.string.action_delete),
+                    icon = androidx.compose.material.icons.Icons.Rounded.Delete,
+                    destructive = true,
                     onClick = { onDelete(debt); onDismiss() },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Delete", color = colors.negative) }
+                )
             }
         }
     }
 
     if (showDatePicker) {
-        val dpState = rememberDatePickerState(initialSelectedDateMillis = dueDateMs)
-        DatePickerDialog(
-            onDismissRequest = { showDatePicker = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    dpState.selectedDateMillis?.let { dueDateMs = utcMidnightToLocalNoon(it) }
-                    showDatePicker = false
-                }) { Text("OK") }
-            },
-            dismissButton = { TextButton(onClick = { showDatePicker = false }) { Text("Cancel") } }
-        ) { DatePicker(state = dpState) }
+        uz.angrykitten.pulchi.ui.components.PulchiDatePickerDialog(
+            initialMillis = dueDateMs,
+            title = stringResource(R.string.loan_due_date),
+            onDismiss = { showDatePicker = false },
+            onConfirm = {
+                dueDateMs = it
+                showDatePicker = false
+            }
+        )
     }
 }
 

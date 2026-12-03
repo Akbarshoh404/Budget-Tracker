@@ -17,6 +17,8 @@ data class SecurityUiState(
     val hasPin: Boolean = false,
     val pinHash: String? = null,
     val pinSalt: String? = null,
+    /** Null for legacy PINs (4 or 6 digits). */
+    val pinLength: Int? = null,
     val autoLockMinutes: Int = 0,
     val flagSecureEnabled: Boolean = false
 )
@@ -28,12 +30,12 @@ class SecurityViewModel @Inject constructor(
 
     val uiState: StateFlow<SecurityUiState> = combine(
         prefs.biometricEnabled,
-        prefs.pinHash,
-        prefs.pinSalt,
+        combine(prefs.pinHash, prefs.pinSalt, prefs.pinLength) { h, s, l -> Triple(h, s, l) },
         prefs.autoLockMinutes,
         prefs.flagSecureEnabled
-    ) { biometric, hash, salt, autoLock, flagSecure ->
+    ) { biometric, (hash, salt, length), autoLock, flagSecure ->
         SecurityUiState(
+            pinLength = length,
             biometricEnabled = biometric,
             hasPin = !hash.isNullOrBlank() && !salt.isNullOrBlank(),
             pinHash = hash,
@@ -50,7 +52,7 @@ class SecurityViewModel @Inject constructor(
     fun setPin(pin: String) = viewModelScope.launch {
         val salt = PinCrypto.generateSalt()
         val hash = PinCrypto.hashPin(pin, salt)
-        prefs.setPin(hash, salt)
+        prefs.setPin(hash, salt, pin.length)
     }
 
     fun clearPin() = viewModelScope.launch {

@@ -1,34 +1,38 @@
 package uz.angrykitten.pulchi.ui.screens.onboarding
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CurrencyExchange
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.Savings
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,346 +42,261 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import uz.angrykitten.pulchi.R
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
-import uz.angrykitten.pulchi.ui.components.PulchiChip
+import uz.angrykitten.pulchi.ui.components.GlassIconButton
+import uz.angrykitten.pulchi.ui.components.PulchiCurrencyPicker
+import uz.angrykitten.pulchi.ui.components.PulchiTextField
+import uz.angrykitten.pulchi.ui.components.PulchiPrimaryButton
+import uz.angrykitten.pulchi.ui.components.PulchiSecondaryButton
 import uz.angrykitten.pulchi.ui.components.PulchiSurfaceCard
-import uz.angrykitten.pulchi.ui.motion.LocalPulchiHaptics
+import uz.angrykitten.pulchi.ui.glass.glass
 import uz.angrykitten.pulchi.ui.theme.PulchiTheme
 import uz.angrykitten.pulchi.ui.theme.pulchiAmbientGlow
-import uz.angrykitten.pulchi.ui.theme.pulchiOutlinedTextFieldColors
-import uz.angrykitten.pulchi.ui.theme.pulchiPrimaryButtonColors
 
 private val currencyOptions = listOf("$", "€", "£", "₸", "UZS", "₩", "¥")
+private const val PAGE_COUNT = 3
 
 @Composable
 fun OnboardingScreen(
     onComplete: () -> Unit,
     viewModel: OnboardingViewModel = hiltViewModel()
 ) {
-    val colors = PulchiTheme.colors
-    val haptics = LocalPulchiHaptics.current
     val currencySymbol by viewModel.currencySymbol.collectAsStateWithLifecycle()
     val monthStartDay by viewModel.monthStartDay.collectAsStateWithLifecycle()
     var budgetText by remember { mutableStateOf("") }
 
-    val pagerState = rememberPagerState(pageCount = { 3 })
+    val pagerState = rememberPagerState(pageCount = { PAGE_COUNT })
     val scope = rememberCoroutineScope()
+    val isLast = pagerState.currentPage == PAGE_COUNT - 1
 
-    Scaffold(containerColor = androidx.compose.ui.graphics.Color.Transparent) { padding ->
-        Column(
+    // PulchiPrimaryButton already plays the confirm haptic.
+    val finish = {
+        viewModel.setOptionalMonthlyBudget(budgetText.replace(",", ".").toDoubleOrNull())
+        onComplete()
+    }
+    val skip = {
+        viewModel.completeOnboarding()
+        onComplete()
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .imePadding()
+    ) {
+        HorizontalPager(
+            state = pagerState,
             modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-        ) {
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-            ) { page ->
-                when (page) {
-                    0 -> WelcomePrivacyPage(pagerOffset = pagerState.currentPageOffsetFraction)
-                    1 -> CurrencyAndCyclePage(
+                .weight(1f)
+                .fillMaxWidth()
+        ) { page ->
+            when (page) {
+                0 -> OnboardingPage(
+                    icon = Icons.Rounded.Shield,
+                    showLogo = true,
+                    headline = stringResource(R.string.set_onb_private_title),
+                    line = stringResource(R.string.set_onb_private_line)
+                )
+                1 -> OnboardingPage(
+                    icon = Icons.Rounded.CurrencyExchange,
+                    headline = stringResource(R.string.set_onb_currency_title),
+                    line = stringResource(R.string.set_onb_currency_line)
+                ) {
+                    CurrencyAndCycleCard(
                         currencySymbol = currencySymbol,
                         monthStartDay = monthStartDay,
                         onCurrencySelected = viewModel::setCurrency,
                         onDayChanged = viewModel::setMonthStartDay
                     )
-                    2 -> OptionalBudgetPage(
-                        currencySymbol = currencySymbol,
-                        budgetText = budgetText,
-                        onBudgetChange = { budgetText = it },
-                        onFinish = {
-                            haptics.confirm()
-                            viewModel.setOptionalMonthlyBudget(budgetText.toDoubleOrNull())
-                            onComplete()
-                        }
+                }
+                else -> OnboardingPage(
+                    icon = Icons.Rounded.Savings,
+                    headline = stringResource(R.string.set_onb_budget_title),
+                    line = stringResource(R.string.set_onb_budget_line)
+                ) {
+                    PulchiTextField(
+                        value = budgetText,
+                        onValueChange = { budgetText = it },
+                        label = stringResource(R.string.set_budget_limit_label),
+                        placeholder = "0",
+                        prefix = currencySymbol,
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
             }
+        }
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(20.dp)
+        ) {
+            PageIndicator(current = pagerState.currentPage, count = PAGE_COUNT)
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    repeat(3) { index ->
-                        val active = pagerState.currentPage == index
-                        Box(
-                            modifier = Modifier
-                                .size(width = if (active) 24.dp else 8.dp, height = 8.dp)
-                                .clip(CircleShape)
-                                .background(if (active) colors.accentPrimary else colors.surface3)
-                        )
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (pagerState.currentPage > 0) {
-                        TextButton(
-                            onClick = { scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) } },
-                            modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                        ) {
-                            Text("Back", color = colors.contentSecondary)
+                PulchiSecondaryButton(
+                    text = stringResource(R.string.set_onb_skip),
+                    onClick = skip,
+                    modifier = Modifier.weight(1f),
+                    height = 54.dp
+                )
+                PulchiPrimaryButton(
+                    text = if (isLast) stringResource(R.string.set_onb_get_started) else stringResource(R.string.set_continue),
+                    onClick = {
+                        if (isLast) {
+                            finish()
+                        } else {
+                            scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
                         }
-                    } else {
-                        TextButton(
-                            onClick = {
-                                viewModel.completeOnboarding()
-                                onComplete()
-                            },
-                            modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                        ) {
-                            Text("Skip", color = colors.contentTertiary)
-                        }
-                    }
-
-                    if (pagerState.currentPage < 2) {
-                        Button(
-                            onClick = {
-                                haptics.tick()
-                                scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
-                            },
-                            colors = pulchiPrimaryButtonColors(),
-                            shape = MaterialTheme.shapes.medium,
-                            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                        ) {
-                            Text("Continue", style = MaterialTheme.typography.labelLarge)
-                        }
-                    } else {
-                        Spacer(Modifier.width(64.dp))
-                    }
-                }
+                    },
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
     }
 }
 
 @Composable
-private fun WelcomePrivacyPage(pagerOffset: Float) {
+private fun OnboardingPage(
+    icon: ImageVector,
+    headline: String,
+    line: String,
+    showLogo: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit = {}
+) {
     val colors = PulchiTheme.colors
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 28.dp),
+            .padding(horizontal = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
         Box(
             modifier = Modifier
-                .size(160.dp)
-                .pulchiAmbientGlow(colors.accentPrimary, peakAlpha = 0.08f),
+                .size(168.dp)
+                .pulchiAmbientGlow(colors.accentPrimary, peakAlpha = 0.14f),
             contentAlignment = Alignment.Center
         ) {
-            Canvas(modifier = Modifier.size(110.dp)) {
-                val shift = pagerOffset * 18.dp.toPx()
-                drawCircle(
-                    color = colors.accentPrimary.copy(alpha = 0.28f),
-                    radius = size.minDimension * 0.44f,
-                    center = Offset(center.x - shift * 0.4f, center.y),
-                    style = Stroke(width = 2.dp.toPx())
-                )
-                drawCircle(
-                    color = colors.positive.copy(alpha = 0.7f),
-                    radius = size.minDimension * 0.28f,
-                    center = Offset(center.x + shift * 0.6f, center.y),
-                    style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
-                )
+            if (showLogo) {
+                uz.angrykitten.pulchi.ui.components.PulchiLogoMark(size = 108.dp)
+            } else Box(
+                modifier = Modifier
+                    .size(116.dp)
+                    .glass(shape = CircleShape, strong = true, tint = colors.accentSubtle, elevation = 16.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, contentDescription = null, tint = colors.accentPrimary, modifier = Modifier.size(52.dp))
             }
-            Icon(
-                imageVector = Icons.Default.Lock,
-                contentDescription = null,
-                tint = colors.accentPrimary,
-                modifier = Modifier.size(30.dp)
-            )
         }
         Spacer(Modifier.height(24.dp))
         Text(
-            text = "Pulchi",
+            text = headline,
             style = MaterialTheme.typography.headlineLarge,
             color = colors.contentPrimary,
             textAlign = TextAlign.Center
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
-            text = "No account. No internet. Just you.",
-            style = MaterialTheme.typography.titleMedium,
-            color = colors.accentPrimary,
-            textAlign = TextAlign.Center
-        )
-        Spacer(Modifier.height(12.dp))
-        Text(
-            text = "Quiet, fast money tracking that never leaves your phone.",
+            text = line,
             style = MaterialTheme.typography.bodyMedium,
             color = colors.contentSecondary,
             textAlign = TextAlign.Center
         )
+        Spacer(Modifier.height(24.dp))
+        content()
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CurrencyAndCyclePage(
+private fun CurrencyAndCycleCard(
     currencySymbol: String,
     monthStartDay: Int,
     onCurrencySelected: (String) -> Unit,
     onDayChanged: (Int) -> Unit
 ) {
     val colors = PulchiTheme.colors
-    val haptics = LocalPulchiHaptics.current
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 24.dp, vertical = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
-    ) {
-        Text(
-            text = "Your currency & cycle",
-            style = MaterialTheme.typography.headlineLarge,
-            color = colors.contentPrimary
+    PulchiSurfaceCard(contentPadding = PaddingValues(16.dp)) {
+        PulchiCurrencyPicker(
+            options = currencyOptions,
+            selected = currencySymbol,
+            onSelect = onCurrencySelected
         )
-        Text(
-            text = "Pick your main currency and the day your monthly budget resets.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = colors.contentSecondary
-        )
-
-        PulchiSurfaceCard {
+        Spacer(Modifier.height(16.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Text(
-                text = "Primary currency",
-                style = MaterialTheme.typography.labelLarge,
-                color = colors.contentSecondary
+                text = stringResource(R.string.set_onb_month_starts),
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.contentPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
             )
-            Spacer(Modifier.height(12.dp))
-            FlowRow(
-                maxItemsInEachRow = 4,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                currencyOptions.forEach { symbol ->
-                    PulchiChip(
-                        label = symbol,
-                        selected = currencySymbol == symbol,
-                        onClick = { onCurrencySelected(symbol) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-        }
-
-        PulchiSurfaceCard {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Month starts on",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = colors.contentPrimary
-                    )
-                    Text(
-                        text = "Day $monthStartDay of each month",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.contentSecondary
-                    )
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(
-                        onClick = {
-                            if (monthStartDay > 1) {
-                                haptics.tick()
-                                onDayChanged(monthStartDay - 1)
-                            }
-                        },
-                        modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                    ) { Text("−", style = MaterialTheme.typography.headlineSmall) }
-                    Text(
-                        text = "$monthStartDay",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = colors.accentPrimary,
-                        modifier = Modifier.padding(horizontal = 8.dp)
-                    )
-                    TextButton(
-                        onClick = {
-                            if (monthStartDay < 28) {
-                                haptics.tick()
-                                onDayChanged(monthStartDay + 1)
-                            }
-                        },
-                        modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                    ) { Text("+", style = MaterialTheme.typography.headlineSmall) }
-                }
-            }
+            GlassIconButton(
+                icon = Icons.Rounded.Remove,
+                contentDescription = stringResource(R.string.set_onb_earlier_day),
+                onClick = { if (monthStartDay > 1) onDayChanged(monthStartDay - 1) }
+            )
+            Text(
+                text = stringResource(R.string.set_day_n, monthStartDay),
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.accentPrimary,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.width(72.dp)
+            )
+            GlassIconButton(
+                icon = Icons.Rounded.Add,
+                contentDescription = stringResource(R.string.set_onb_later_day),
+                onClick = { if (monthStartDay < 28) onDayChanged(monthStartDay + 1) }
+            )
         }
     }
 }
 
 @Composable
-private fun OptionalBudgetPage(
-    currencySymbol: String,
-    budgetText: String,
-    onBudgetChange: (String) -> Unit,
-    onFinish: () -> Unit
-) {
+private fun PageIndicator(current: Int, count: Int) {
     val colors = PulchiTheme.colors
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 24.dp, vertical = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
-    ) {
-        Text(
-            text = "Set a starting budget",
-            style = MaterialTheme.typography.headlineLarge,
-            color = colors.contentPrimary
-        )
-        Text(
-            text = "Optional. Helps calculate your Safe to spend today figure right away.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = colors.contentSecondary
-        )
-
-        PulchiSurfaceCard {
-            OutlinedTextField(
-                value = budgetText,
-                onValueChange = onBudgetChange,
-                label = { Text("Monthly spending limit ($currencySymbol)") },
-                placeholder = { Text("Leave blank to skip") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                colors = pulchiOutlinedTextFieldColors(),
-                modifier = Modifier.fillMaxWidth()
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        repeat(count) { index ->
+            val active = current == index
+            val width by animateDpAsState(
+                targetValue = if (active) 24.dp else 8.dp,
+                animationSpec = spring(dampingRatio = 0.8f, stiffness = 420f),
+                label = "dotWidth"
             )
-        }
-
-        Spacer(Modifier.weight(1f))
-
-        Button(
-            onClick = onFinish,
-            colors = pulchiPrimaryButtonColors(),
-            shape = MaterialTheme.shapes.large,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(54.dp)
-        ) {
-            Text("Start using Pulchi", style = MaterialTheme.typography.labelLarge)
+            val tint by animateColorAsState(
+                targetValue = if (active) colors.accentPrimary else colors.contentTertiary.copy(alpha = 0.35f),
+                label = "dotColor"
+            )
+            Box(
+                modifier = Modifier
+                    .size(width = width, height = 8.dp)
+                    .clip(CircleShape)
+                    .background(tint)
+            )
         }
     }
 }

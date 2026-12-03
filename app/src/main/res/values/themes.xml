@@ -1,5 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.Pulchi" parent="android:Theme.Material.NoActionBar" />
+    <!-- Before the app knows the in-app theme, the splash follows the system (values-night overrides). -->
+    <style name="Theme.Pulchi" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowSplashScreenBackground">#FFF3F0FF</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_mark_light</item>
+        <item name="android:windowSplashScreenAnimationDuration">950</item>
+        <item name="android:windowSplashScreenBehavior">icon_preferred</item>
+    </style>
+
+    <!-- Splash: light -->
+    <style name="Theme.Pulchi.Splash.Light" parent="Theme.Pulchi">
+        <item name="android:windowSplashScreenBackground">#FFF3F0FF</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_mark_light</item>
+        <item name="android:windowSplashScreenAnimationDuration">950</item>
+        <item name="android:windowSplashScreenBehavior">icon_preferred</item>
+    </style>
+
+    <!-- Splash: dark -->
+    <style name="Theme.Pulchi.Splash.Dark" parent="Theme.Pulchi">
+        <item name="android:windowSplashScreenBackground">#FF0D0B1E</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_mark_dark</item>
+        <item name="android:windowSplashScreenAnimationDuration">950</item>
+        <item name="android:windowSplashScreenBehavior">icon_preferred</item>
+    </style>
 </resources>

@@ -25,15 +25,24 @@ import uz.angrykitten.pulchi.ui.util.getMonthRange
 import uz.angrykitten.pulchi.ui.util.monthName
 import uz.angrykitten.pulchi.worker.WorkScheduler
 import kotlinx.coroutines.flow.first
+import androidx.annotation.PluralsRes
+import androidx.annotation.StringRes
+import uz.angrykitten.pulchi.R
 import java.util.Calendar
 import javax.inject.Inject
+
+/** Localizable message produced outside composition; resolve with [SetUiText.asString]. */
+sealed interface SetUiText {
+    data class Res(@StringRes val id: Int, val args: List<Any> = emptyList()) : SetUiText
+    data class Plural(@PluralsRes val id: Int, val count: Int, val args: List<Any> = listOf(count)) : SetUiText
+}
 
 data class BackupRestoreUiState(
     val autoBackupUri: String? = null,
     val lastAutoBackupMs: Long = 0L,
     val pendingRestoreBytes: ByteArray? = null,
     val pendingPreview: BackupPreview? = null,
-    val statusMessage: String? = null,
+    val statusMessage: SetUiText? = null,
     val isBusy: Boolean = false
 )
 
@@ -49,7 +58,7 @@ class BackupRestoreViewModel @Inject constructor(
 
     private val pendingBytes = MutableStateFlow<ByteArray?>(null)
     private val pendingPreview = MutableStateFlow<BackupPreview?>(null)
-    private val statusMsg = MutableStateFlow<String?>(null)
+    private val statusMsg = MutableStateFlow<SetUiText?>(null)
     private val busy = MutableStateFlow(false)
 
     val uiState: StateFlow<BackupRestoreUiState> = combine(
@@ -65,7 +74,7 @@ class BackupRestoreViewModel @Inject constructor(
             lastAutoBackupMs = values[1] as Long,
             pendingRestoreBytes = values[2] as ByteArray?,
             pendingPreview = values[3] as BackupPreview?,
-            statusMessage = values[4] as String?,
+            statusMessage = values[4] as SetUiText?,
             isBusy = values[5] as Boolean
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), BackupRestoreUiState())
@@ -79,9 +88,9 @@ class BackupRestoreViewModel @Inject constructor(
                 } ?: error("Unable to open destination file")
             }
         }.onSuccess { preview ->
-            statusMsg.value = "Exported ${preview.transactionCount} transactions"
+            statusMsg.value = SetUiText.Plural(R.plurals.set_backup_exported, preview.transactionCount)
         }.onFailure { err ->
-            statusMsg.value = "Export failed: ${err.message}"
+            statusMsg.value = SetUiText.Res(R.string.set_backup_export_failed, listOf(err.message.orEmpty()))
         }
         busy.value = false
     }
@@ -99,7 +108,7 @@ class BackupRestoreViewModel @Inject constructor(
             pendingPreview.value = preview
             statusMsg.value = null
         }.onFailure { err ->
-            statusMsg.value = "Invalid backup: ${err.message}"
+            statusMsg.value = SetUiText.Res(R.string.set_backup_invalid, listOf(err.message.orEmpty()))
         }
         busy.value = false
     }
@@ -114,7 +123,7 @@ class BackupRestoreViewModel @Inject constructor(
             pendingPreview.value = preview
             statusMsg.value = null
         }.onFailure {
-            statusMsg.value = "Wrong passphrase or corrupted archive"
+            statusMsg.value = SetUiText.Res(R.string.set_backup_wrong_pass)
         }
     }
 
@@ -128,9 +137,12 @@ class BackupRestoreViewModel @Inject constructor(
         }.onSuccess { preview ->
             pendingBytes.value = null
             pendingPreview.value = null
-            statusMsg.value = "Restored ${preview.transactionCount} transactions & ${preview.walletCount} wallets"
+            statusMsg.value = SetUiText.Res(
+                R.string.set_backup_restored,
+                listOf(preview.transactionCount, preview.walletCount)
+            )
         }.onFailure { err ->
-            statusMsg.value = "Restore failed: ${err.message}"
+            statusMsg.value = SetUiText.Res(R.string.set_backup_restore_failed, listOf(err.message.orEmpty()))
         }
         busy.value = false
     }
@@ -147,13 +159,13 @@ class BackupRestoreViewModel @Inject constructor(
         }
         prefs.setAutoBackupUri(uri.toString())
         workScheduler.scheduleDailyAutoBackup()
-        statusMsg.value = "Daily SAF auto-backup enabled"
+        statusMsg.value = SetUiText.Res(R.string.set_backup_auto_enabled)
     }
 
     fun disableAutoBackup() = viewModelScope.launch {
         prefs.setAutoBackupUri(null)
         workScheduler.cancelDailyAutoBackup()
-        statusMsg.value = "Auto-backup disabled"
+        statusMsg.value = SetUiText.Res(R.string.set_backup_auto_disabled)
     }
 
     fun generateMonthlyPdfReport(onUriReady: (Uri) -> Unit) = viewModelScope.launch {
@@ -177,10 +189,10 @@ class BackupRestoreViewModel @Inject constructor(
                 )
             }
         }.onSuccess { uri ->
-            statusMsg.value = "PDF monthly report ready"
+            statusMsg.value = SetUiText.Res(R.string.set_backup_pdf_ready)
             onUriReady(uri)
         }.onFailure { err ->
-            statusMsg.value = "PDF export failed: ${err.message}"
+            statusMsg.value = SetUiText.Res(R.string.set_backup_pdf_failed, listOf(err.message.orEmpty()))
         }
         busy.value = false
     }

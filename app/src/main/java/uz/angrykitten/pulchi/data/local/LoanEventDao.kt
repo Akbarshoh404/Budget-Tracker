@@ -1,0 +1,38 @@
+package uz.angrykitten.pulchi.data.local
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
+import uz.angrykitten.pulchi.domain.model.LoanEvent
+
+@Dao
+interface LoanEventDao {
+    @Query("SELECT * FROM loan_events ORDER BY date DESC, id DESC")
+    fun observeAll(): Flow<List<LoanEvent>>
+
+    @Query("SELECT * FROM loan_events WHERE personKey = :personKey ORDER BY date DESC, id DESC")
+    fun observeForPerson(personKey: String): Flow<List<LoanEvent>>
+
+    @Query("SELECT * FROM loan_events ORDER BY date DESC, id DESC")
+    suspend fun getAll(): List<LoanEvent>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(event: LoanEvent): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(events: List<LoanEvent>)
+
+    @Query("UPDATE loan_events SET personKey = :newKey WHERE personKey = :oldKey")
+    suspend fun renamePersonKey(oldKey: String, newKey: String)
+
+    @Query("UPDATE loan_events SET personKey = :newKey WHERE debtId = :debtId")
+    suspend fun setPersonKeyForDebt(debtId: Long, newKey: String)
+
+    @Query("DELETE FROM loan_events WHERE personKey = :personKey")
+    suspend fun deleteByPersonKey(personKey: String)
+
+    @Query("DELETE FROM loan_events WHERE debtId = :debtId")
+    suspend fun deleteByDebtId(debtId: Long)
+}

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="goals_tab_loans">Долги</string>
+    <string name="goals_manage_recurring">Регулярные платежи</string>
+    <string name="goals_active">Активные</string>
+    <string name="goals_outflow">Списания</string>
+    <string name="goals_total_saved">Всего накоплено</string>
+    <string name="goals_of_total">из %1$s</string>
+    <string name="goals_progress">%1$s из %2$s</string>
+    <string name="goals_milestone">Достигнуто %1$d%%</string>
+    <string name="goals_left">Осталось %1$s</string>
+    <string name="goals_recorded">Записано: %1$s</string>
+    <string name="goals_deleted">«%1$s» удалено</string>
+</resources>

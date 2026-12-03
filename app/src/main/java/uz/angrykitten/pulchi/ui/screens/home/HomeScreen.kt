@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -42,11 +43,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
+import uz.angrykitten.pulchi.R
 import uz.angrykitten.pulchi.domain.model.Money
 import uz.angrykitten.pulchi.ui.components.GlassIconButton
 import uz.angrykitten.pulchi.ui.components.PulchiHeroBalance
@@ -57,8 +61,10 @@ import uz.angrykitten.pulchi.ui.components.PulchiSectionHeader
 import uz.angrykitten.pulchi.ui.components.PulchiSurfaceCard
 import uz.angrykitten.pulchi.ui.components.PulchiTransactionRow
 import uz.angrykitten.pulchi.ui.components.StaggerIn
+import uz.angrykitten.pulchi.ui.components.bleedHorizontal
 import uz.angrykitten.pulchi.ui.theme.PulchiTheme
 import uz.angrykitten.pulchi.ui.theme.pulchiBudgetProgressColor
+import uz.angrykitten.pulchi.ui.util.displayName
 import uz.angrykitten.pulchi.ui.util.monthName
 import java.util.Calendar
 import kotlin.math.roundToInt
@@ -74,17 +80,22 @@ fun HomeScreen(
     onQuickAdd: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val homeLayout by viewModel.homeLayout.collectAsStateWithLifecycle()
+    val showWallets = homeLayout.first
+    val recentCount = homeLayout.second
     val colors = PulchiTheme.colors
     var showDetails by remember { mutableStateOf(false) }
 
     val cal = Calendar.getInstance()
     val hour = cal.get(Calendar.HOUR_OF_DAY)
-    val greeting = when {
-        hour < 5 -> "Late night"
-        hour < 12 -> "Good morning"
-        hour < 18 -> "Good afternoon"
-        else -> "Good evening"
-    }
+    val greeting = stringResource(
+        when {
+            hour < 5 -> R.string.main_greeting_night
+            hour < 12 -> R.string.main_greeting_morning
+            hour < 18 -> R.string.main_greeting_afternoon
+            else -> R.string.main_greeting_evening
+        }
+    )
     val cycleTitle = monthName(cal.get(Calendar.MONTH) + 1)
 
     val budgetProgress = if (uiState.totalBudgetLimitMinor > 0L) {
@@ -107,7 +118,7 @@ fun HomeScreen(
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
                 .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 108.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // ── Header ──
             StaggerIn(index = 0, enabled = playIntro) {
@@ -118,12 +129,12 @@ fun HomeScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "$greeting · $cycleTitle",
+                            text = stringResource(R.string.main_home_greeting_line, greeting, cycleTitle),
                             style = MaterialTheme.typography.bodyMedium,
                             color = colors.contentSecondary
                         )
                         Text(
-                            text = "Overview",
+                            text = stringResource(R.string.main_home_overview),
                             style = MaterialTheme.typography.headlineLarge,
                             color = colors.contentPrimary
                         )
@@ -131,13 +142,13 @@ fun HomeScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         GlassIconButton(
                             icon = if (uiState.privacyMasked) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                            contentDescription = if (uiState.privacyMasked) "Show amounts" else "Hide amounts",
+                            contentDescription = stringResource(if (uiState.privacyMasked) R.string.main_cd_show_amounts else R.string.main_cd_hide_amounts),
                             onClick = { viewModel.togglePrivacyMode() },
                             tint = colors.contentPrimary
                         )
                         GlassIconButton(
                             icon = Icons.Default.Search,
-                            contentDescription = "Search",
+                            contentDescription = stringResource(R.string.main_cd_search),
                             onClick = onNavigateSearch,
                             tint = colors.contentPrimary
                         )
@@ -149,8 +160,9 @@ fun HomeScreen(
             StaggerIn(index = 1, enabled = playIntro) {
                 val isSafeHero = uiState.heroMode == "safe_to_spend"
                 val heroMoney = if (isSafeHero) uiState.safeToSpend.dailySafeMoney else uiState.balanceMoney
-                val heroLabel = if (isSafeHero) "Safe to spend today" else "Balance this month"
-                val heroSub = if (isSafeHero) "${uiState.safeToSpend.daysRemaining} days left in cycle" else null
+                val heroLabel = stringResource(if (isSafeHero) R.string.safe_to_spend_today else R.string.main_balance_this_month)
+                val daysRemaining = uiState.safeToSpend.daysRemaining
+                val heroSub = if (isSafeHero) pluralStringResource(R.plurals.main_days_left_in_cycle, daysRemaining, daysRemaining) else null
 
                 PulchiSurfaceCard(
                     containerColor = colors.accentSubtle,
@@ -158,7 +170,6 @@ fun HomeScreen(
                     shape = RoundedCornerShape(32.dp),
                     contentPadding = PaddingValues(22.dp),
                     onClick = { showDetails = !showDetails },
-                    modifier = Modifier.animateContentSize(spring(dampingRatio = 0.8f, stiffness = 400f))
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -169,7 +180,7 @@ fun HomeScreen(
                             label = heroLabel,
                             money = heroMoney,
                             currencySymbol = uiState.currencySymbol,
-                            subtitle = if (uiState.privacyMasked) null else heroSub,
+                            subtitle = heroSub, // not sensitive; keeping it stops the card resizing on privacy toggle
                             privacyMasked = uiState.privacyMasked,
                             modifier = Modifier.weight(1f)
                         )
@@ -195,7 +206,7 @@ fun HomeScreen(
 
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         FlowStat(
-                            label = "In",
+                            label = stringResource(R.string.main_flow_in),
                             tint = colors.positive,
                             up = true,
                             value = uiState.incomeMoney,
@@ -204,7 +215,7 @@ fun HomeScreen(
                             modifier = Modifier.weight(1f)
                         )
                         FlowStat(
-                            label = "Out",
+                            label = stringResource(R.string.main_flow_out),
                             tint = colors.negative,
                             up = false,
                             value = uiState.expensesMoney,
@@ -216,7 +227,7 @@ fun HomeScreen(
 
                     AnimatedVisibility(visible = showDetails) {
                         Text(
-                            text = "(Budget − spent) ÷ days left",
+                            text = stringResource(R.string.main_safe_formula),
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.contentSecondary,
                             modifier = Modifier.padding(top = 12.dp)
@@ -226,46 +237,40 @@ fun HomeScreen(
             }
 
             // ── Wallets ──
-            if (uiState.walletSummaries.isNotEmpty()) {
+            if (showWallets && uiState.walletSummaries.isNotEmpty()) {
                 StaggerIn(index = 2, enabled = playIntro) {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(uiState.walletSummaries, key = { it.wallet.id }) { summary ->
-                            val selected = uiState.selectedWalletId == summary.wallet.id
-                            PulchiSurfaceCard(
-                                containerColor = if (selected) colors.accentSubtle else Color.Unspecified,
-                                borderColor = if (selected) colors.accentPrimary else Color.Unspecified,
-                                shape = RoundedCornerShape(22.dp),
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
-                                onClick = { viewModel.selectWallet(summary.wallet.id) }
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = PulchiIconMapper.walletIcon(summary.wallet),
-                                        contentDescription = null,
-                                        tint = if (selected) colors.accentPrimary else colors.contentSecondary,
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                    Column {
-                                        Text(
-                                            text = summary.wallet.name,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = colors.contentSecondary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        PulchiMoneyText(
-                                            money = Money(summary.currentBalanceMinor),
-                                            currencySymbol = summary.wallet.currency,
-                                            style = MaterialTheme.typography.titleMedium,
-                                            color = colors.contentPrimary,
-                                            privacyMasked = uiState.privacyMasked,
-                                            animateOdometer = false
-                                        )
-                                    }
-                                }
+                    val wallets = uiState.walletSummaries
+                    // One or two wallets share the row evenly so no card sits stranded;
+                    // more scroll horizontally at a uniform width.
+                    if (wallets.size <= 2) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            wallets.forEach { summary ->
+                                WalletChip(
+                                    summary = summary,
+                                    selected = uiState.selectedWalletId == summary.wallet.id,
+                                    privacyMasked = uiState.privacyMasked,
+                                    onClick = { viewModel.selectWallet(summary.wallet.id) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    } else {
+                        LazyRow(
+                            modifier = Modifier.bleedHorizontal(20.dp),
+                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            items(wallets, key = { it.wallet.id }) { summary ->
+                                WalletChip(
+                                    summary = summary,
+                                    selected = uiState.selectedWalletId == summary.wallet.id,
+                                    privacyMasked = uiState.privacyMasked,
+                                    onClick = { viewModel.selectWallet(summary.wallet.id) },
+                                    modifier = Modifier.width(168.dp)
+                                )
                             }
                         }
                     }
@@ -276,44 +281,33 @@ fun HomeScreen(
             StaggerIn(index = 3, enabled = playIntro) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     PulchiSectionHeader(
-                        title = "Recent",
-                        actionLabel = if (uiState.recentTransactions.isNotEmpty()) "See all" else null,
+                        title = stringResource(R.string.main_recent),
+                        actionLabel = if (uiState.recentTransactions.isNotEmpty()) stringResource(R.string.see_all) else null,
                         onActionClick = onSeeAll
                     )
                     if (uiState.recentTransactions.isEmpty()) {
                         PulchiSurfaceCard(onClick = onQuickAdd, modifier = Modifier.fillMaxWidth()) {
                             Text(
-                                "Nothing yet",
+                                stringResource(R.string.main_home_empty_title),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = colors.contentPrimary
                             )
                             Text(
-                                "Tap + to log your first expense",
+                                stringResource(R.string.main_home_empty_body),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = colors.contentSecondary
                             )
                         }
                     } else {
-                        val shown = uiState.recentTransactions.take(4)
-                        PulchiSurfaceCard(contentPadding = PaddingValues(vertical = 4.dp)) {
-                            shown.forEachIndexed { idx, tx ->
-                                val cat = uiState.categories.find { it.id == tx.categoryId }
-                                val wallet = uiState.walletSummaries.find { it.wallet.id == tx.walletId }?.wallet
-                                PulchiTransactionRow(
-                                    transaction = tx,
-                                    category = cat,
-                                    currencySymbol = wallet?.currency ?: uiState.currencySymbol,
-                                    privacyMasked = uiState.privacyMasked,
-                                    onClick = { onOpenTransaction(tx.id) }
-                                )
-                                if (idx < shown.lastIndex) {
-                                    HorizontalDivider(
-                                        modifier = Modifier.padding(horizontal = 16.dp),
-                                        color = colors.contentPrimary.copy(alpha = 0.08f)
-                                    )
-                                }
-                            }
-                        }
+                        RecentActivity(
+                            transactions = uiState.recentTransactions.take(recentCount),
+                            categories = uiState.categories,
+                            wallets = uiState.walletSummaries.map { it.wallet },
+                            currencySymbol = uiState.currencySymbol,
+                            privacyMasked = uiState.privacyMasked,
+                            playIntro = playIntro,
+                            onOpen = onOpenTransaction
+                        )
                     }
                 }
             }
@@ -360,6 +354,55 @@ private fun FlowStat(
                 privacyMasked = masked,
                 animateOdometer = false
             )
+        }
+    }
+}
+
+@Composable
+private fun WalletChip(
+    summary: WalletCardSummary,
+    selected: Boolean,
+    privacyMasked: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = uz.angrykitten.pulchi.ui.theme.PulchiTheme.colors
+    PulchiSurfaceCard(
+        modifier = modifier,
+        containerColor = if (selected) colors.accentSubtle else Color.Unspecified,
+        borderColor = if (selected) colors.accentPrimary else Color.Unspecified,
+        shape = RoundedCornerShape(22.dp),
+        fillWidth = false,
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+        onClick = onClick
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(
+                imageVector = PulchiIconMapper.walletIcon(summary.wallet),
+                contentDescription = null,
+                tint = if (selected) colors.accentPrimary else colors.contentSecondary,
+                modifier = Modifier.size(22.dp)
+            )
+            Column {
+                Text(
+                    text = displayName(summary.wallet),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.contentSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                PulchiMoneyText(
+                    money = Money(summary.currentBalanceMinor),
+                    currencySymbol = summary.wallet.currency,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.contentPrimary,
+                    privacyMasked = privacyMasked,
+                    animateOdometer = false
+                )
+            }
         }
     }
 }

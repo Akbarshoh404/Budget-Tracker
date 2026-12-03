@@ -10,6 +10,7 @@ import androidx.work.WorkerParameters
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.flow.first
+import uz.angrykitten.pulchi.R
 import uz.angrykitten.pulchi.data.repository.BudgetRepository
 import uz.angrykitten.pulchi.domain.model.TransactionType
 import java.util.Calendar
@@ -79,20 +80,20 @@ class MonthlyBudgetAlertWorker @AssistedInject constructor(
 
         val channel = NotificationChannel(
             channelId,
-            "Budget Alerts",
+            context.getString(R.string.main_notif_channel_budget),
             NotificationManager.IMPORTANCE_DEFAULT
         )
         nm.createNotificationChannel(channel)
 
         val (title, body, notificationId) = when (level) {
             BudgetAlertLevel.WARNING_80 -> Triple(
-                "Budget Alert",
-                "You've used over 80% of your monthly budget.",
+                context.getString(R.string.main_notif_budget_80_title),
+                context.getString(R.string.main_notif_budget_80_body, 80),
                 1002
             )
             BudgetAlertLevel.EXCEEDED_100 -> Triple(
-                "Monthly Budget Reached",
-                "Your spending has reached 100% of your monthly budget.",
+                context.getString(R.string.main_notif_budget_100_title),
+                context.getString(R.string.main_notif_budget_100_body, 100),
                 1003
             )
         }

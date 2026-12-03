@@ -23,6 +23,7 @@ import uz.angrykitten.pulchi.data.repository.WalletRepository
 import uz.angrykitten.pulchi.domain.model.Category
 import uz.angrykitten.pulchi.domain.model.TransactionType
 import uz.angrykitten.pulchi.domain.model.Wallet
+import uz.angrykitten.pulchi.R
 import javax.inject.Inject
 
 data class CsvImportUiState(
@@ -31,7 +32,7 @@ data class CsvImportUiState(
     val wallets: List<Wallet> = emptyList(),
     val selectedWalletId: Long? = null,
     val categories: List<Category> = emptyList(),
-    val statusMessage: String? = null
+    val statusMessage: SetUiText? = null
 )
 
 @HiltViewModel
@@ -45,7 +46,7 @@ class CsvImportViewModel @Inject constructor(
     private val tableFlow = MutableStateFlow<CsvTable?>(null)
     private val mappingFlow = MutableStateFlow(CsvColumnMapping())
     private val walletIdFlow = MutableStateFlow<Long?>(null)
-    private val statusFlow = MutableStateFlow<String?>(null)
+    private val statusFlow = MutableStateFlow<SetUiText?>(null)
 
     val uiState: StateFlow<CsvImportUiState> = combine(
         tableFlow,
@@ -62,7 +63,7 @@ class CsvImportViewModel @Inject constructor(
         val wallets = values[3] as List<Wallet>
         @Suppress("UNCHECKED_CAST")
         val categories = values[4] as List<Category>
-        val status = values[5] as String?
+        val status = values[5] as SetUiText?
 
         CsvImportUiState(
             table = table,
@@ -86,9 +87,9 @@ class CsvImportViewModel @Inject constructor(
         }.onSuccess { parsed ->
             tableFlow.value = parsed
             mappingFlow.value = CsvImportParser.autoDetectMapping(parsed.headers)
-            statusFlow.value = "Loaded ${parsed.rows.size} rows"
+            statusFlow.value = SetUiText.Plural(R.plurals.set_csv_loaded, parsed.rows.size)
         }.onFailure { err ->
-            statusFlow.value = "CSV parse error: ${err.message}"
+            statusFlow.value = SetUiText.Res(R.string.set_csv_parse_error, listOf(err.message.orEmpty()))
         }
     }
 
@@ -117,7 +118,10 @@ class CsvImportViewModel @Inject constructor(
         withContext(Dispatchers.IO) {
             result.transactions.forEach { transactionRepository.insert(it) }
         }
-        statusFlow.value = "Imported ${result.transactions.size} transactions (${result.skippedRows} skipped)"
+        statusFlow.value = SetUiText.Res(
+            R.string.set_csv_imported,
+            listOf(result.transactions.size, result.skippedRows)
+        )
         tableFlow.value = null
         onDone()
     }

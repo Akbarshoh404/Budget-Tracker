@@ -7,19 +7,19 @@ import uz.angrykitten.pulchi.domain.model.Transaction
 @Dao
 interface TransactionDao {
 
-    @Query("SELECT * FROM transactions WHERE date >= :startDate AND date < :endDate ORDER BY date DESC")
+    @Query("SELECT * FROM transactions WHERE date >= :startDate AND date < :endDate ORDER BY date DESC, createdAt DESC, id DESC")
     fun getByMonth(startDate: Long, endDate: Long): Flow<List<Transaction>>
 
-    @Query("SELECT * FROM transactions WHERE date >= :startDate AND date < :endDate AND type = :type ORDER BY date DESC")
+    @Query("SELECT * FROM transactions WHERE date >= :startDate AND date < :endDate AND type = :type ORDER BY date DESC, createdAt DESC, id DESC")
     fun getByMonthAndType(startDate: Long, endDate: Long, type: String): Flow<List<Transaction>>
 
-    @Query("SELECT * FROM transactions ORDER BY date DESC LIMIT 5")
+    @Query("SELECT * FROM transactions ORDER BY date DESC, createdAt DESC, id DESC LIMIT 5")
     fun getRecent(): Flow<List<Transaction>>
 
-    @Query("SELECT * FROM transactions WHERE date >= :startDate ORDER BY date DESC")
+    @Query("SELECT * FROM transactions WHERE date >= :startDate ORDER BY date DESC, createdAt DESC, id DESC")
     fun getSince(startDate: Long): Flow<List<Transaction>>
 
-    @Query("SELECT * FROM transactions ORDER BY date DESC")
+    @Query("SELECT * FROM transactions ORDER BY date DESC, createdAt DESC, id DESC")
     fun getAll(): Flow<List<Transaction>>
 
     @Query("SELECT * FROM transactions WHERE id = :id")
@@ -37,7 +37,7 @@ interface TransactionDao {
     @Query("DELETE FROM transactions")
     suspend fun deleteAll()
 
-    @Query("SELECT * FROM transactions WHERE note LIKE '%' || :query || '%' ORDER BY date DESC")
+    @Query("SELECT * FROM transactions WHERE note LIKE '%' || :query || '%' ORDER BY date DESC, createdAt DESC, id DESC")
     fun search(query: String): Flow<List<Transaction>>
 
     @Query("DELETE FROM transactions WHERE id IN (:ids)")

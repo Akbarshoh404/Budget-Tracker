@@ -36,6 +36,7 @@ import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.flow.first
 import uz.angrykitten.pulchi.MainActivity
+import uz.angrykitten.pulchi.R
 import uz.angrykitten.pulchi.data.datastore.UserPreferences
 import uz.angrykitten.pulchi.data.repository.BudgetRepository
 import uz.angrykitten.pulchi.data.repository.TransactionRepository
@@ -46,6 +47,7 @@ import uz.angrykitten.pulchi.domain.usecase.CalculateSafeToSpendUseCase
 import uz.angrykitten.pulchi.ui.util.daysRemainingInCycle
 import uz.angrykitten.pulchi.ui.util.getMonthRange
 import java.util.Calendar
+import java.util.Locale
 
 @EntryPoint
 @InstallIn(SingletonComponent::class)
@@ -106,6 +108,23 @@ class PulchiGlanceWidget : GlanceAppWidget() {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         }
 
+        // Glance content can't read compose-ui resources, so resolve all text up front.
+        val locale = Locale.getDefault()
+        val safeTodayLabel = context.getString(R.string.safe_to_spend_today).uppercase(locale)
+        val todaySpendLabel = context.getString(R.string.main_widget_today_spend).uppercase(locale)
+        val addLabel = context.getString(R.string.main_widget_add)
+        val pctUsed = if (totalBudgetMinor > 0L) ((spentMinor * 100L) / totalBudgetMinor).toInt() else 0
+        val budgetLine = if (totalBudgetMinor > 0L) {
+            context.getString(R.string.main_widget_budget_used, pctUsed)
+        } else {
+            context.getString(R.string.main_widget_today_amount, MoneyFormatter.format(Money(todaySpentMinor), currency))
+        }
+        val typeLabels = mapOf(
+            TransactionType.EXPENSE to context.getString(R.string.main_type_expense),
+            TransactionType.INCOME to context.getString(R.string.main_type_income),
+            TransactionType.TRANSFER to context.getString(R.string.main_type_transfer)
+        )
+
         val bgColor = ColorProvider(day = Color(0xFFF7F6F3), night = Color(0xFF111118))
         val surfaceColor = ColorProvider(day = Color(0xFFEBEAE4), night = Color(0xFF1A1A28))
         val primaryText = ColorProvider(day = Color(0xFF14141D), night = Color(0xFFF5F5F8))
@@ -131,7 +150,7 @@ class PulchiGlanceWidget : GlanceAppWidget() {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (isMediumOrLarger) "SAFE TO SPEND TODAY" else "TODAY'S SPEND",
+                        text = if (isMediumOrLarger) safeTodayLabel else todaySpendLabel,
                         style = TextStyle(color = secondaryText, fontSize = 10.sp, fontWeight = FontWeight.Medium),
                         modifier = GlanceModifier.defaultWeight()
                     )
@@ -144,7 +163,7 @@ class PulchiGlanceWidget : GlanceAppWidget() {
                                 .clickable(actionStartActivity(quickAddIntent))
                         ) {
                             Text(
-                                text = "+ Add",
+                                text = addLabel,
                                 style = TextStyle(
                                     color = ColorProvider(Color.White, Color.White),
                                     fontSize = 11.sp,
@@ -168,9 +187,8 @@ class PulchiGlanceWidget : GlanceAppWidget() {
 
                 if (isMediumOrLarger) {
                     Spacer(modifier = GlanceModifier.height(2.dp))
-                    val pct = if (totalBudgetMinor > 0L) ((spentMinor * 100L) / totalBudgetMinor).toInt() else 0
                     Text(
-                        text = if (totalBudgetMinor > 0L) "$pct% of monthly budget used" else "Today: ${MoneyFormatter.format(Money(todaySpentMinor), currency)}",
+                        text = budgetLine,
                         style = TextStyle(color = secondaryText, fontSize = 11.sp)
                     )
                 }
@@ -190,7 +208,7 @@ class PulchiGlanceWidget : GlanceAppWidget() {
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = tx.note.ifBlank { tx.type.name.lowercase().replaceFirstChar { it.uppercase() } },
+                                    text = tx.note.ifBlank { typeLabels[tx.type].orEmpty() },
                                     style = TextStyle(color = primaryText, fontSize = 12.sp),
                                     modifier = GlanceModifier.defaultWeight(),
                                     maxLines = 1

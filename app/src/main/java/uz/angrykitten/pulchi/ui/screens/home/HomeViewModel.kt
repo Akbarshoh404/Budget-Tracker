@@ -81,6 +81,10 @@ class HomeViewModel @Inject constructor(
     private val month = currentYearMonth().second
     private val _selectedWalletId = MutableStateFlow<Long?>(null)
 
+    /** Personalisation: show the wallet strip, and how many recent items. */
+    val homeLayout: StateFlow<Pair<Boolean, Int>> = combine(prefs.homeShowWallets, prefs.homeRecentCount) { w, n -> w to n }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true to 4)
+
     private val prefFlow = combine(
         prefs.currencySymbol,
         prefs.monthStartDay,

@@ -14,7 +14,8 @@ import javax.inject.Singleton
 class GoalsRepository @Inject constructor(
     private val savingsGoalDao: SavingsGoalDao,
     private val debtDao: DebtDao,
-    private val recurringDao: RecurringTransactionDao
+    private val recurringDao: RecurringTransactionDao,
+    private val loanRepository: LoanRepository
 ) {
     fun getAllSavingsGoals(): Flow<List<SavingsGoal>> = savingsGoalDao.getAll()
     suspend fun getSavingsGoalById(id: Long): SavingsGoal? = savingsGoalDao.getById(id)
@@ -26,9 +27,11 @@ class GoalsRepository @Inject constructor(
 
     fun getAllDebts(): Flow<List<Debt>> = debtDao.getAll()
     suspend fun getDebtById(id: Long): Debt? = debtDao.getById(id)
-    suspend fun insertDebt(debt: Debt): Long = debtDao.insert(debt)
-    suspend fun updateDebt(debt: Debt) = debtDao.update(debt)
-    suspend fun deleteDebt(debt: Debt) = debtDao.delete(debt)
+    /** New debts also get their contact ensured and their origin (and any repayment) event logged. */
+    suspend fun insertDebt(debt: Debt): Long = loanRepository.insertDebtWithHistory(debt)
+    suspend fun updateDebt(debt: Debt) = loanRepository.updateDebtWithHistory(debt)
+    /** Deletes the debt and its loan events. */
+    suspend fun deleteDebt(debt: Debt) = loanRepository.deleteDebtWithHistory(debt)
     suspend fun updateDebtRemaining(debtId: Long, remainingMinor: Long) = debtDao.updateRemaining(debtId, remainingMinor)
 
     fun getAllRecurring(): Flow<List<RecurringTransaction>> = recurringDao.getAll()

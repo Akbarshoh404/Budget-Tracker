@@ -4,6 +4,8 @@ import uz.angrykitten.pulchi.data.local.AppDatabase
 import uz.angrykitten.pulchi.data.local.BudgetLimitDao
 import uz.angrykitten.pulchi.data.local.CategoryDao
 import uz.angrykitten.pulchi.data.local.DebtDao
+import uz.angrykitten.pulchi.data.local.LoanContactDao
+import uz.angrykitten.pulchi.data.local.LoanEventDao
 import uz.angrykitten.pulchi.data.local.RecurringTransactionDao
 import uz.angrykitten.pulchi.data.local.SavingsGoalDao
 import uz.angrykitten.pulchi.data.local.TagDao
@@ -24,5 +26,7 @@ class BackupRepository @Inject constructor(
     val savingsGoalDao: SavingsGoalDao,
     val debtDao: DebtDao,
     val templateDao: TransactionTemplateDao,
-    val tagDao: TagDao
+    val tagDao: TagDao,
+    val loanContactDao: LoanContactDao,
+    val loanEventDao: LoanEventDao
 )

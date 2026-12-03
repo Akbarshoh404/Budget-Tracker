@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="st_title">Статистика</string>
+    <string name="st_last_7_days">Последние 7 дней</string>
+    <string name="st_period_week">Неделя</string>
+    <string name="st_period_cycle">Цикл</string>
+    <string name="st_period_month">Месяц</string>
+    <string name="st_period_year">Год</string>
+    <string name="st_prev">Назад</string>
+    <string name="st_next">Вперёд</string>
+    <string name="st_spent">Потрачено</string>
+    <string name="st_now">Сейчас</string>
+    <string name="st_no_spending">Трат пока нет</string>
+    <string name="st_income">Доход</string>
+    <string name="st_saved">Отложено</string>
+    <string name="st_on_pace">Прогноз</string>
+    <string name="st_daily_avg">В день</string>
+    <string name="st_vs">%1$d%% к %2$s</string>
+    <string name="st_last_week">прошлой неделе</string>
+    <string name="st_insight_spike">%1$s: +%2$d%%</string>
+    <string name="st_insight_weekend">В выходные траты в %1$s× выше</string>
+    <string name="st_categories">Категории</string>
+    <string name="st_nothing_spent">Трат нет</string>
+    <string name="st_nothing_spent_sub">Здесь появятся ваши расходы</string>
+    <string name="st_spent_lower">потрачено</string>
+    <string name="st_of_limit">из %1$s</string>
+    <string name="st_show_less">Свернуть</string>
+    <string name="st_show_all">Все %1$d</string>
+    <string name="st_trend">Динамика</string>
+    <string name="st_spending">Расходы</string>
+    <string name="st_cash_flow">Потоки</string>
+    <string name="st_rhythm">Ритм</string>
+    <string name="st_busiest">Пик: %1$s</string>
+    <string name="st_net_worth">Капитал</string>
+    <string name="st_assets">Активы</string>
+    <string name="st_debt">Долги</string>
+    <string name="st_top_places">Где вы тратите</string>
+    <string name="st_so_far">%1$s к этому дню</string>
+    <string name="st_tap_hint">Проведите для деталей</string>
+    <string name="st_income_legend">Доходы</string>
+    <string name="st_expenses_legend">Расходы</string>
+    <string name="st_chart_a11y">Расходы за последние периоды</string>
+    <string name="st_pace_a11y">График темпа расходов</string>
+    <plurals name="st_insight_recurring">
+        <item quantity="one">%d активный регулярный платёж</item>
+        <item quantity="few">%d активных регулярных платежа</item>
+        <item quantity="many">%d активных регулярных платежей</item>
+        <item quantity="other">%d активных регулярных платежа</item>
+    </plurals>
+</resources>

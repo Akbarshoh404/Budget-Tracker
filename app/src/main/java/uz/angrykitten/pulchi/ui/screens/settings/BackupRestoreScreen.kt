@@ -3,7 +3,6 @@ package uz.angrykitten.pulchi.ui.screens.settings
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,25 +11,23 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CloudOff
-import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PictureAsPdf
-import androidx.compose.material.icons.rounded.Upload
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,16 +35,25 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import uz.angrykitten.pulchi.ui.components.PulchiSectionHeader
+import uz.angrykitten.pulchi.R
+import uz.angrykitten.pulchi.ui.components.PulchiDialog
+import uz.angrykitten.pulchi.ui.components.PulchiIconBadge
+import uz.angrykitten.pulchi.ui.components.PulchiPrimaryButton
+import uz.angrykitten.pulchi.ui.components.PulchiScreenHeader
+import uz.angrykitten.pulchi.ui.components.PulchiSecondaryButton
 import uz.angrykitten.pulchi.ui.components.PulchiSettingsRow
 import uz.angrykitten.pulchi.ui.components.PulchiSurfaceCard
+import uz.angrykitten.pulchi.ui.components.PulchiTextField
 import uz.angrykitten.pulchi.ui.theme.PulchiTheme
-import uz.angrykitten.pulchi.ui.theme.pulchiOutlinedTextFieldColors
-import uz.angrykitten.pulchi.ui.theme.pulchiPrimaryButtonColors
 import uz.angrykitten.pulchi.ui.util.formatShortDate
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -64,6 +70,7 @@ fun BackupRestoreScreen(
     var showExportPassphraseDialog by remember { mutableStateOf(false) }
     var exportPassphrase by remember { mutableStateOf("") }
     var restorePassphrase by remember { mutableStateOf("") }
+    val shareReportTitle = stringResource(R.string.set_backup_share_report)
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/octet-stream")
@@ -91,209 +98,214 @@ fun BackupRestoreScreen(
         }
     }
 
-    Scaffold(containerColor = androidx.compose.ui.graphics.Color.Transparent) { padding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "Back",
-                            tint = colors.contentPrimary
-                        )
-                    }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .navigationBarsPadding()
+            .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        PulchiScreenHeader(
+            title = stringResource(R.string.set_backup_title),
+            onBack = onBack,
+            subtitle = stringResource(R.string.set_backup_subtitle)
+        )
+
+        uiState.statusMessage?.let { msg ->
+            PulchiSurfaceCard(
+                containerColor = colors.accentSubtle,
+                shape = RoundedCornerShape(22.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    PulchiIconBadge(icon = Icons.Rounded.Info, tint = colors.accentPrimary, size = 30.dp, iconSize = 16.dp)
+                    Text(msg.asString(), style = MaterialTheme.typography.bodyMedium, color = colors.contentPrimary)
+                }
+            }
+        }
+
+        val preview = uiState.pendingPreview
+        if (preview != null) {
+            PulchiSurfaceCard(contentPadding = PaddingValues(18.dp)) {
+                Text(stringResource(R.string.set_backup_preview), style = MaterialTheme.typography.titleLarge, color = colors.contentPrimary)
+                if (preview.isEncrypted && preview.createdAtMs == 0L) {
                     Text(
-                        "Backup & Restore",
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = colors.contentPrimary
+                        stringResource(R.string.set_backup_encrypted_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.contentSecondary
                     )
-                }
-            }
-
-            uiState.statusMessage?.let { msg ->
-                item {
-                    PulchiSurfaceCard(containerColor = colors.surface2) {
-                        Text(msg, style = MaterialTheme.typography.bodyMedium, color = colors.accentPrimary)
-                    }
-                }
-            }
-
-            item {
-                PulchiSectionHeader(title = "Manual .pulchi Archive")
-                Spacer(Modifier.height(6.dp))
-                PulchiSurfaceCard(
-                    containerColor = colors.surface1,
-                    contentPadding = PaddingValues(vertical = 4.dp)
-                ) {
-                    PulchiSettingsRow(
-                        title = "Export .pulchi backup",
-                        subtitle = "Zipped JSON archive with optional AES-256-GCM passphrase",
-                        icon = Icons.Rounded.Upload,
-                        onClick = { showExportPassphraseDialog = true }
+                    Spacer(Modifier.height(12.dp))
+                    PulchiTextField(
+                        value = restorePassphrase,
+                        onValueChange = { restorePassphrase = it },
+                        label = stringResource(R.string.set_backup_passphrase),
+                        leadingIcon = Icons.Rounded.Lock,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
                     )
-                    PulchiSettingsRow(
-                        title = "Restore from .pulchi",
-                        subtitle = "Inspect contents and restore or merge",
-                        icon = Icons.Rounded.Download,
-                        onClick = { restoreLauncher.launch(arrayOf("*/*")) }
-                    )
-                    PulchiSettingsRow(
-                        title = "Export PDF monthly report",
-                        subtitle = "Generate and share this month's summary via FileProvider",
-                        icon = Icons.Rounded.PictureAsPdf,
-                        onClick = {
-                            viewModel.generateMonthlyPdfReport { uri ->
-                                val share = Intent(Intent.ACTION_SEND).apply {
-                                    type = "application/pdf"
-                                    putExtra(Intent.EXTRA_STREAM, uri)
-                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                }
-                                context.startActivity(Intent.createChooser(share, "Share Pulchi Monthly Report"))
-                            }
-                        }
-                    )
-                }
-            }
-
-            uiState.pendingPreview?.let { preview ->
-                item {
-                    PulchiSurfaceCard(containerColor = colors.surface2) {
-                        Text(
-                            "Restore Preview",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = colors.contentPrimary
+                    Spacer(Modifier.height(14.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        PulchiSecondaryButton(
+                            text = stringResource(R.string.action_cancel),
+                            onClick = viewModel::clearPendingRestore,
+                            modifier = Modifier.weight(1f),
+                            height = 54.dp
                         )
-                        Spacer(Modifier.height(6.dp))
-                        if (preview.isEncrypted && preview.createdAtMs == 0L) {
-                            Text(
-                                "This archive is encrypted. Enter its passphrase to inspect.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.contentSecondary
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            OutlinedTextField(
-                                value = restorePassphrase,
-                                onValueChange = { restorePassphrase = it },
-                                label = { Text("Passphrase") },
-                                visualTransformation = PasswordVisualTransformation(),
-                                singleLine = true,
-                                colors = pulchiOutlinedTextFieldColors(),
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(
-                                    onClick = { viewModel.decryptPreview(restorePassphrase) },
-                                    colors = pulchiPrimaryButtonColors()
-                                ) { Text("Unlock preview") }
-                                TextButton(onClick = viewModel::clearPendingRestore) { Text("Cancel") }
-                            }
-                        } else {
-                            Text(
-                                "Created ${if (preview.createdAtMs > 0L) formatShortDate(preview.createdAtMs) else "Unknown"} • Schema v${preview.schemaVersion}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.contentSecondary
-                            )
-                            Text(
-                                "${preview.transactionCount} transactions • ${preview.walletCount} wallets • ${preview.categoryCount} categories • ${preview.goalCount} goals • ${preview.debtCount} debts",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colors.contentPrimary
-                            )
-                            Spacer(Modifier.height(10.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(
-                                    onClick = {
-                                        viewModel.confirmRestore(
-                                            restorePassphrase.takeIf { it.isNotBlank() },
-                                            replaceExisting = true
-                                        )
-                                    },
-                                    colors = pulchiPrimaryButtonColors()
-                                ) { Text("Replace all") }
-                                OutlinedButton(
-                                    onClick = viewModel::clearPendingRestore
-                                ) { Text("Cancel") }
-                            }
-                        }
+                        PulchiPrimaryButton(
+                            text = stringResource(R.string.set_backup_unlock),
+                            onClick = { viewModel.decryptPreview(restorePassphrase) },
+                            enabled = restorePassphrase.isNotBlank(),
+                            modifier = Modifier.weight(1f)
+                        )
                     }
-                }
-            }
-
-            item {
-                PulchiSectionHeader(title = "SAF Auto-Backup")
-                Spacer(Modifier.height(6.dp))
-                PulchiSurfaceCard(
-                    containerColor = colors.surface1,
-                    contentPadding = PaddingValues(vertical = 4.dp)
-                ) {
-                    PulchiSettingsRow(
-                        title = if (uiState.autoBackupUri != null) "Change auto-backup folder" else "Choose auto-backup folder",
-                        subtitle = if (uiState.autoBackupUri != null) {
-                            val last = if (uiState.lastAutoBackupMs > 0L) {
-                                "Last: ${formatShortDate(uiState.lastAutoBackupMs)}"
-                            } else "Scheduled daily"
-                            "Active • $last"
-                        } else "Save daily snapshots to local storage or Drive folder via SAF",
-                        icon = Icons.Rounded.FolderOpen,
-                        onClick = { autoBackupFolderLauncher.launch(null) }
+                } else {
+                    val created = if (preview.createdAtMs > 0L) formatShortDate(preview.createdAtMs) else stringResource(R.string.set_backup_unknown_date)
+                    Text(
+                        stringResource(R.string.set_backup_preview_meta, created, preview.schemaVersion),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.contentSecondary
                     )
-                    if (uiState.autoBackupUri != null) {
-                        PulchiSettingsRow(
-                            title = "Disable auto-backup",
-                            subtitle = "Stop daily scheduled snapshots",
-                            icon = Icons.Rounded.CloudOff,
-                            titleColor = colors.negative,
-                            iconTint = colors.negative,
-                            onClick = viewModel::disableAutoBackup
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        PreviewStat(preview.transactionCount, stringResource(R.string.set_backup_stat_entries))
+                        PreviewStat(preview.walletCount, stringResource(R.string.set_backup_stat_wallets))
+                        PreviewStat(preview.goalCount, stringResource(R.string.set_backup_stat_goals))
+                        PreviewStat(preview.debtCount, stringResource(R.string.set_backup_stat_loans))
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        PulchiSecondaryButton(
+                            text = stringResource(R.string.action_cancel),
+                            onClick = viewModel::clearPendingRestore,
+                            modifier = Modifier.weight(1f),
+                            height = 54.dp
+                        )
+                        PulchiPrimaryButton(
+                            text = stringResource(R.string.set_backup_replace_all),
+                            onClick = {
+                                viewModel.confirmRestore(
+                                    restorePassphrase.takeIf { it.isNotBlank() },
+                                    replaceExisting = true
+                                )
+                            },
+                            modifier = Modifier.weight(1f)
                         )
                     }
                 }
+            }
+        } else {
+            PulchiPrimaryButton(
+                text = stringResource(R.string.set_backup_create),
+                icon = Icons.Rounded.CloudUpload,
+                onClick = { showExportPassphraseDialog = true },
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        PulchiSurfaceCard(contentPadding = PaddingValues(vertical = 4.dp)) {
+            PulchiSettingsRow(
+                title = stringResource(R.string.set_backup_restore),
+                subtitle = stringResource(R.string.set_backup_restore_sub),
+                icon = Icons.Rounded.Restore,
+                onClick = { restoreLauncher.launch(arrayOf("*/*")) }
+            )
+            PulchiSettingsRow(
+                title = stringResource(R.string.set_backup_report),
+                subtitle = stringResource(R.string.set_backup_report_sub),
+                icon = Icons.Rounded.PictureAsPdf,
+                onClick = {
+                    viewModel.generateMonthlyPdfReport { uri ->
+                        val share = Intent(Intent.ACTION_SEND).apply {
+                            type = "application/pdf"
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        context.startActivity(Intent.createChooser(share, shareReportTitle))
+                    }
+                }
+            )
+        }
+
+        PulchiSurfaceCard(contentPadding = PaddingValues(vertical = 4.dp)) {
+            val autoOn = uiState.autoBackupUri != null
+            PulchiSettingsRow(
+                title = stringResource(R.string.set_backup_auto),
+                subtitle = when {
+                    !autoOn -> stringResource(R.string.set_backup_auto_off_sub)
+                    uiState.lastAutoBackupMs > 0L -> stringResource(R.string.set_backup_auto_last, formatShortDate(uiState.lastAutoBackupMs))
+                    else -> stringResource(R.string.set_backup_auto_on)
+                },
+                valueText = if (autoOn) stringResource(R.string.set_backup_change) else null,
+                icon = Icons.Rounded.FolderOpen,
+                onClick = { autoBackupFolderLauncher.launch(null) }
+            )
+            if (autoOn) {
+                PulchiSettingsRow(
+                    title = stringResource(R.string.set_backup_turn_off),
+                    icon = Icons.Rounded.CloudOff,
+                    titleColor = colors.negative,
+                    iconTint = colors.negative,
+                    showChevron = false,
+                    onClick = viewModel::disableAutoBackup
+                )
             }
         }
     }
 
     if (showExportPassphraseDialog) {
-        AlertDialog(
+        PulchiDialog(
+            title = stringResource(R.string.set_backup_encrypt_title),
             onDismissRequest = { showExportPassphraseDialog = false },
-            containerColor = colors.surface1,
-            title = { Text("Encrypt backup (optional)", color = colors.contentPrimary) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        "Leave empty for a plain .pulchi archive, or enter a passphrase for AES-256-GCM encryption.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.contentSecondary
-                    )
-                    OutlinedTextField(
-                        value = exportPassphrase,
-                        onValueChange = { exportPassphrase = it },
-                        label = { Text("Passphrase (optional)") },
-                        visualTransformation = PasswordVisualTransformation(),
-                        singleLine = true,
-                        colors = pulchiOutlinedTextFieldColors(),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showExportPassphraseDialog = false
-                        val stamp = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-                        exportLauncher.launch("pulchi-backup-$stamp.pulchi")
-                    },
-                    colors = pulchiPrimaryButtonColors()
-                ) { Text("Choose location") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showExportPassphraseDialog = false }) { Text("Cancel") }
+            icon = Icons.Rounded.Lock,
+            message = stringResource(R.string.set_backup_encrypt_hint),
+            confirmLabel = stringResource(R.string.set_continue),
+            onConfirm = {
+                showExportPassphraseDialog = false
+                val stamp = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+                exportLauncher.launch("pulchi-backup-$stamp.pulchi")
             }
+        ) {
+            PulchiTextField(
+                value = exportPassphrase,
+                onValueChange = { exportPassphrase = it },
+                label = stringResource(R.string.set_backup_passphrase),
+                leadingIcon = Icons.Rounded.Lock,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+
+@Composable
+private fun PreviewStat(value: Int, label: String) {
+    val colors = PulchiTheme.colors
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value.toString(), style = MaterialTheme.typography.titleLarge, color = colors.contentPrimary)
+        Text(
+            label,
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.contentSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
+}
+
+@Composable
+internal fun SetUiText.asString(): String = when (this) {
+    is SetUiText.Res -> stringResource(id, *args.toTypedArray())
+    is SetUiText.Plural -> pluralStringResource(id, count, *args.toTypedArray())
 }

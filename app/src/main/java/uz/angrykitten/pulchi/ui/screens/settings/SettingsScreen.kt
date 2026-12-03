@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package uz.angrykitten.pulchi.ui.screens.settings
 
 import android.Manifest
@@ -44,21 +46,16 @@ import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Switch
+import uz.angrykitten.pulchi.ui.components.PulchiSwitch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TimePicker
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -67,9 +64,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -83,6 +82,28 @@ import uz.angrykitten.pulchi.ui.components.PulchiSegmentedControl
 import uz.angrykitten.pulchi.ui.components.PulchiSettingsRow
 import uz.angrykitten.pulchi.ui.components.PulchiSurfaceCard
 import uz.angrykitten.pulchi.ui.glass.glass
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.semantics.Role
+import uz.angrykitten.pulchi.ui.components.PulchiCurrencyPicker
+import uz.angrykitten.pulchi.ui.components.PulchiDialog
+import uz.angrykitten.pulchi.ui.components.PulchiDialogButtons
+import uz.angrykitten.pulchi.ui.components.PulchiGlassDialog
+import uz.angrykitten.pulchi.ui.components.PulchiTimePickerDialog
+import uz.angrykitten.pulchi.ui.components.toLocalNoonMillis
+import uz.angrykitten.pulchi.ui.glass.GlassStyle
+import uz.angrykitten.pulchi.ui.glass.LocalGlassStyle
+import uz.angrykitten.pulchi.ui.motion.LocalPulchiHaptics
+import java.text.SimpleDateFormat
+import java.time.LocalDate
+import java.util.Date
+import java.util.Locale
 import uz.angrykitten.pulchi.ui.theme.PulchiTheme
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -111,13 +132,28 @@ fun SettingsScreen(
     var showTimePicker by remember { mutableStateOf(false) }
     var showClearDialog by remember { mutableStateOf(false) }
 
+    val notifDeniedMsg = stringResource(R.string.set_notif_denied)
+    val sampleReadyMsg = stringResource(R.string.set_sample_data_ready)
+    val ledgerClearedMsg = stringResource(R.string.set_ledger_cleared)
+    val themeDark = stringResource(R.string.set_theme_dark)
+    val themeLight = stringResource(R.string.set_theme_light)
+    val themeSystem = stringResource(R.string.set_theme_system)
+    val themeLabel: (String) -> String = { mode ->
+        when (mode) {
+            "dark" -> themeDark
+            "light" -> themeLight
+            "system" -> themeSystem
+            else -> mode.replaceFirstChar { it.uppercase() }
+        }
+    }
+
     val notifLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) {
             viewModel.setNotificationsEnabled(true, uiState.notificationHour, uiState.notificationMinute)
         } else {
-            scope.launch { snackbarHostState.showSnackbar("Notification permission denied") }
+            scope.launch { snackbarHostState.showSnackbar(notifDeniedMsg) }
         }
     }
 
@@ -139,18 +175,11 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(60.dp)
-                            .glass(shape = CircleShape, strong = true, tint = colors.accentSubtle, elevation = 8.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Rounded.Savings, null, tint = colors.accentPrimary, modifier = Modifier.size(30.dp))
-                    }
+                    uz.angrykitten.pulchi.ui.components.PulchiLogoMark(size = 60.dp)
                     Column(Modifier.weight(1f)) {
                         Text("Pulchi", style = MaterialTheme.typography.headlineLarge, color = colors.contentPrimary)
                         Text(
-                            "Private · offline · yours",
+                            stringResource(R.string.set_profile_tagline),
                             style = MaterialTheme.typography.bodyMedium,
                             color = colors.contentSecondary
                         )
@@ -163,20 +192,20 @@ fun SettingsScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     val rows = listOf(
                         listOf(
-                            Triple("Wallets", Icons.Rounded.AccountBalanceWallet, onNavigateWallets),
-                            Triple("Budgets", Icons.Rounded.PieChart, onNavigateBudgets)
+                            Triple(stringResource(R.string.set_tile_wallets), Icons.Rounded.AccountBalanceWallet, onNavigateWallets),
+                            Triple(stringResource(R.string.set_tile_budgets), Icons.Rounded.PieChart, onNavigateBudgets)
                         ),
                         listOf(
-                            Triple("Categories", Icons.Rounded.Category, onNavigateCategoriesTags),
-                            Triple("Recurring", Icons.Rounded.Repeat, onNavigateRecurring)
+                            Triple(stringResource(R.string.set_tile_categories), Icons.Rounded.Category, onNavigateCategoriesTags),
+                            Triple(stringResource(R.string.set_tile_recurring), Icons.Rounded.Repeat, onNavigateRecurring)
                         ),
                         listOf(
-                            Triple("Security", Icons.Rounded.Lock, onNavigateSecurity),
-                            Triple("Backup", Icons.Rounded.Backup, onNavigateBackup)
+                            Triple(stringResource(R.string.set_tile_security), Icons.Rounded.Lock, onNavigateSecurity),
+                            Triple(stringResource(R.string.set_tile_backup), Icons.Rounded.Backup, onNavigateBackup)
                         ),
                         listOf(
-                            Triple("Import CSV", Icons.Rounded.FileUpload, onNavigateCsvImport),
-                            Triple("Privacy", Icons.Rounded.Shield, onNavigatePrivacyPromise)
+                            Triple(stringResource(R.string.set_tile_import), Icons.Rounded.FileUpload, onNavigateCsvImport),
+                            Triple(stringResource(R.string.set_tile_privacy), Icons.Rounded.Shield, onNavigatePrivacyPromise)
                         )
                     )
                     rows.forEach { pair ->
@@ -193,28 +222,28 @@ fun SettingsScreen(
             item {
                 PulchiSurfaceCard(contentPadding = PaddingValues(vertical = 4.dp)) {
                     PulchiSettingsRow(
-                        title = "Appearance",
-                        valueText = uiState.themeMode.replaceFirstChar { it.uppercase() },
+                        title = stringResource(R.string.settings_appearance),
+                        valueText = themeLabel(uiState.themeMode),
                         icon = Icons.Rounded.Palette,
                         onClick = { showAppearanceSheet = true }
                     )
                     PulchiSettingsRow(
-                        title = "Currency",
+                        title = stringResource(R.string.set_row_currency),
                         valueText = uiState.currencySymbol,
                         icon = Icons.Rounded.CurrencyExchange,
                         onClick = { showCurrencySheet = true }
                     )
                     PulchiSettingsRow(
-                        title = "Cycle starts",
-                        valueText = "Day ${uiState.monthStartDay}",
+                        title = stringResource(R.string.set_row_cycle_start),
+                        valueText = stringResource(R.string.set_day_n, uiState.monthStartDay),
                         icon = Icons.Rounded.CalendarMonth,
                         onClick = { showCycleDayDialog = true }
                     )
                     PulchiSettingsRow(
-                        title = "Hide amounts",
+                        title = stringResource(R.string.set_row_hide_amounts),
                         icon = Icons.Rounded.VisibilityOff,
                         trailing = {
-                            Switch(
+                            PulchiSwitch(
                                 checked = uiState.privacyModeEnabled,
                                 onCheckedChange = viewModel::setPrivacyModeEnabled,
                                 colors = SwitchDefaults.colors(checkedTrackColor = colors.accentPrimary)
@@ -222,12 +251,12 @@ fun SettingsScreen(
                         }
                     )
                     PulchiSettingsRow(
-                        title = "Daily reminder",
+                        title = stringResource(R.string.set_row_daily_reminder),
                         valueText = if (uiState.notificationsEnabled) String.format("%02d:%02d", uiState.notificationHour, uiState.notificationMinute) else null,
                         icon = Icons.Rounded.Notifications,
                         onClick = { showTimePicker = true },
                         trailing = {
-                            Switch(
+                            PulchiSwitch(
                                 checked = uiState.notificationsEnabled,
                                 onCheckedChange = { wantEnable ->
                                     if (!wantEnable) {
@@ -258,10 +287,24 @@ fun SettingsScreen(
                     Row {
                         TextButton(onClick = {
                             viewModel.seedDemoData {
-                                scope.launch { snackbarHostState.showSnackbar("Sample data ready") }
+                                scope.launch { snackbarHostState.showSnackbar(sampleReadyMsg) }
                             }
-                        }) { Text("Sample data", color = colors.contentSecondary) }
-                        TextButton(onClick = { showClearDialog = true }) { Text("Clear all", color = colors.negative) }
+                        }) {
+                            Text(
+                                stringResource(R.string.set_sample_data),
+                                color = colors.contentSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        TextButton(onClick = { showClearDialog = true }) {
+                            Text(
+                                stringResource(R.string.set_clear_all),
+                                color = colors.negative,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                     Text(
                         text = "v${BuildConfig.VERSION_NAME}",
@@ -274,89 +317,12 @@ fun SettingsScreen(
     }
 
     if (showAppearanceSheet) {
-        val localeManager = remember(context) { context.getSystemService(LocaleManager::class.java) }
-        val activeTag = remember(showAppearanceSheet) {
-            localeManager?.applicationLocales?.toLanguageTags().orEmpty()
-        }
-        val languageChoices = listOf(
-            "" to stringResource(R.string.language_system),
-            "en" to stringResource(R.string.language_en),
-            "ru" to stringResource(R.string.language_ru),
-            "uz" to stringResource(R.string.language_uz)
+        AppearanceSheet(
+            uiState = uiState,
+            themeLabel = themeLabel,
+            viewModel = viewModel,
+            onDismiss = { showAppearanceSheet = false }
         )
-        PulchiBottomSheet(onDismissRequest = { showAppearanceSheet = false }) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Text("Appearance", style = MaterialTheme.typography.headlineSmall, color = colors.contentPrimary)
-
-                PulchiSegmentedControl(
-                    options = listOf("dark", "light", "system"),
-                    selectedOption = uiState.themeMode,
-                    onOptionSelected = viewModel::setThemeMode,
-                    labelFor = { it.replaceFirstChar { c -> c.uppercase() } }
-                )
-
-                Text("Home hero", style = MaterialTheme.typography.labelLarge, color = colors.contentSecondary)
-                PulchiSegmentedControl(
-                    options = listOf("safe_to_spend", "balance"),
-                    selectedOption = uiState.homeHeroMode,
-                    onOptionSelected = viewModel::setHomeHeroMode,
-                    labelFor = { if (it == "safe_to_spend") "Safe to spend" else "Balance" }
-                )
-
-                Text("Language", style = MaterialTheme.typography.labelLarge, color = colors.contentSecondary)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    languageChoices.forEach { (tag, label) ->
-                        val selected = (tag.isEmpty() && activeTag.isEmpty()) ||
-                            (tag.isNotEmpty() && activeTag.startsWith(tag))
-                        PulchiChip(
-                            label = label,
-                            selected = selected,
-                            onClick = {
-                                localeManager?.applicationLocales = if (tag.isEmpty()) {
-                                    LocaleList.getEmptyLocaleList()
-                                } else {
-                                    LocaleList.forLanguageTags(tag)
-                                }
-                            }
-                        )
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Haptics", style = MaterialTheme.typography.bodyLarge, color = colors.contentPrimary)
-                    Switch(
-                        checked = uiState.hapticsEnabled,
-                        onCheckedChange = viewModel::setHapticsEnabled,
-                        colors = SwitchDefaults.colors(checkedTrackColor = colors.accentPrimary)
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Shake to hide amounts", style = MaterialTheme.typography.bodyLarge, color = colors.contentPrimary)
-                    Switch(
-                        checked = uiState.shakePrivacyEnabled,
-                        onCheckedChange = viewModel::setShakePrivacyEnabled,
-                        colors = SwitchDefaults.colors(checkedTrackColor = colors.accentPrimary)
-                    )
-                }
-                Spacer(Modifier.height(16.dp))
-            }
-        }
     }
 
     if (showCurrencySheet) {
@@ -364,108 +330,398 @@ fun SettingsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Text("Primary Currency", style = MaterialTheme.typography.headlineSmall, color = colors.contentPrimary)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    currencyOptions.forEach { symbol ->
-                        PulchiChip(
-                            label = symbol,
-                            selected = uiState.currencySymbol == symbol,
-                            onClick = {
-                                viewModel.setCurrency(symbol)
-                                showCurrencySheet = false
-                            }
-                        )
+                Text(stringResource(R.string.settings_currency), style = MaterialTheme.typography.headlineSmall, color = colors.contentPrimary)
+                PulchiCurrencyPicker(
+                    options = currencyOptions,
+                    selected = uiState.currencySymbol,
+                    onSelect = {
+                        viewModel.setCurrency(it)
+                        showCurrencySheet = false
                     }
-                }
-                Spacer(Modifier.height(16.dp))
+                )
             }
         }
     }
 
     if (showCycleDayDialog) {
-        AlertDialog(
-            onDismissRequest = { showCycleDayDialog = false },
-            containerColor = colors.surface1,
-            title = { Text("Budget Cycle Start Day", color = colors.contentPrimary) },
-            text = {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    listOf(1, 5, 10, 15, 20, 25).forEach { day ->
-                        PulchiChip(
-                            label = "Day $day",
-                            selected = uiState.monthStartDay == day,
-                            onClick = {
-                                viewModel.setMonthStartDay(day)
-                                showCycleDayDialog = false
-                            }
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showCycleDayDialog = false }) { Text("Done", color = colors.accentPrimary) }
+        CycleDayDialog(
+            current = uiState.monthStartDay,
+            onDismiss = { showCycleDayDialog = false },
+            onSave = {
+                viewModel.setMonthStartDay(it)
+                showCycleDayDialog = false
             }
         )
     }
 
     if (showTimePicker) {
-        val timeState = rememberTimePickerState(
-            initialHour = uiState.notificationHour,
-            initialMinute = uiState.notificationMinute,
-            is24Hour = true
-        )
-        AlertDialog(
-            onDismissRequest = { showTimePicker = false },
-            containerColor = colors.surface1,
-            title = { Text("Reminder Time", color = colors.contentPrimary) },
-            text = { TimePicker(state = timeState) },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.setNotificationTime(timeState.hour, timeState.minute, uiState.notificationsEnabled)
-                    showTimePicker = false
-                }) { Text("Save", color = colors.accentPrimary) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showTimePicker = false }) { Text("Cancel") }
+        PulchiTimePickerDialog(
+            title = stringResource(R.string.set_reminder_time),
+            hour = uiState.notificationHour,
+            minute = uiState.notificationMinute,
+            onDismiss = { showTimePicker = false },
+            onConfirm = { h, m ->
+                viewModel.setNotificationTime(h, m, uiState.notificationsEnabled)
+                showTimePicker = false
             }
         )
     }
 
     if (showClearDialog) {
-        AlertDialog(
-            onDismissRequest = { showClearDialog = false },
-            containerColor = colors.surface1,
-            title = { Text("Clear all data?", color = colors.contentPrimary) },
-            text = {
-                Text(
-                    "This removes all transactions and budget limits permanently.",
-                    color = colors.contentSecondary
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        viewModel.clearAllData {
-                            showClearDialog = false
-                            scope.launch { snackbarHostState.showSnackbar("Ledger cleared") }
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.negative)
-                ) {
-                    Text("Clear")
+        PulchiDialog(
+            title = stringResource(R.string.set_clear_title),
+            message = stringResource(R.string.set_clear_body),
+            icon = Icons.Rounded.DeleteForever,
+            destructive = true,
+            confirmLabel = stringResource(R.string.set_clear),
+            onConfirm = {
+                viewModel.clearAllData {
+                    showClearDialog = false
+                    scope.launch { snackbarHostState.showSnackbar(ledgerClearedMsg) }
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { showClearDialog = false }) { Text("Cancel") }
+            onDismissRequest = { showClearDialog = false }
+        )
+    }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Appearance & personalisation
+// ─────────────────────────────────────────────────────────────────────────────
+
+@Composable
+private fun AppearanceSheet(
+    uiState: SettingsUiState,
+    themeLabel: (String) -> String,
+    viewModel: SettingsViewModel,
+    onDismiss: () -> Unit
+) {
+    val colors = PulchiTheme.colors
+    val context = LocalContext.current
+    val localeManager = remember(context) { context.getSystemService(LocaleManager::class.java) }
+    val activeTag = remember { localeManager?.applicationLocales?.toLanguageTags().orEmpty() }
+    val languageChoices = listOf(
+        "" to stringResource(R.string.language_system),
+        "en" to stringResource(R.string.language_en),
+        "ru" to stringResource(R.string.language_ru),
+        "uz" to stringResource(R.string.language_uz)
+    )
+    PulchiBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(0.92f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(stringResource(R.string.settings_appearance), style = MaterialTheme.typography.headlineSmall, color = colors.contentPrimary)
+
+            // Theme
+            SheetSection(stringResource(R.string.set_section_theme))
+            PulchiSegmentedControl(
+                options = listOf("dark", "light", "system"),
+                selectedOption = uiState.themeMode,
+                onOptionSelected = viewModel::setThemeMode,
+                labelFor = themeLabel
+            )
+            if (uiState.themeMode != "light") {
+                PulchiSurfaceCard(contentPadding = PaddingValues(vertical = 2.dp)) {
+                    PulchiSettingsRow(
+                        title = stringResource(R.string.set_true_black),
+                        subtitle = stringResource(R.string.set_true_black_sub),
+                        trailing = {
+                            PulchiSwitch(checked = uiState.amoledEnabled, onCheckedChange = viewModel::setAmoledEnabled)
+                        }
+                    )
+                }
             }
+
+            // Glass material
+            SheetSection(stringResource(R.string.set_section_glass))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                listOf(
+                    GlassStyle.CLEAR to R.string.set_glass_clear,
+                    GlassStyle.FROSTED to R.string.set_glass_frosted,
+                    GlassStyle.TINTED to R.string.set_glass_tinted
+                ).forEach { (style, label) ->
+                    GlassStyleTile(
+                        style = style,
+                        label = stringResource(label),
+                        selected = uiState.glassStyle == style.key,
+                        onClick = { viewModel.setGlassStyle(style.key) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+
+            // Home
+            SheetSection(stringResource(R.string.set_section_home))
+            val heroSafeLabel = stringResource(R.string.set_hero_safe)
+            val heroBalanceLabel = stringResource(R.string.set_hero_balance)
+            PulchiSegmentedControl(
+                options = listOf("safe_to_spend", "balance"),
+                selectedOption = uiState.homeHeroMode,
+                onOptionSelected = viewModel::setHomeHeroMode,
+                labelFor = { if (it == "safe_to_spend") heroSafeLabel else heroBalanceLabel }
+            )
+            PulchiSurfaceCard(contentPadding = PaddingValues(vertical = 2.dp)) {
+                PulchiSettingsRow(
+                    title = stringResource(R.string.set_home_wallets),
+                    trailing = {
+                        PulchiSwitch(checked = uiState.homeShowWallets, onCheckedChange = viewModel::setHomeShowWallets)
+                    }
+                )
+                PulchiSettingsRow(
+                    title = stringResource(R.string.set_home_recent),
+                    trailing = {
+                        PulchiSegmentedControl(
+                            options = listOf(3, 4, 5),
+                            selectedOption = uiState.homeRecentCount,
+                            onOptionSelected = viewModel::setHomeRecentCount,
+                            labelFor = { it.toString() },
+                            modifier = Modifier.width(150.dp)
+                        )
+                    }
+                )
+            }
+
+            // Add button
+            SheetSection(stringResource(R.string.set_section_add))
+            val typeLabels = mapOf(
+                "EXPENSE" to stringResource(R.string.main_type_expense),
+                "INCOME" to stringResource(R.string.main_type_income),
+                "TRANSFER" to stringResource(R.string.main_type_transfer),
+                "LOAN" to stringResource(R.string.main_type_loan)
+            )
+            PulchiSegmentedControl(
+                options = listOf("EXPENSE", "INCOME", "TRANSFER", "LOAN"),
+                selectedOption = uiState.defaultEntryType,
+                onOptionSelected = viewModel::setDefaultEntryType,
+                labelFor = { typeLabels[it].orEmpty() }
+            )
+
+            // Language
+            SheetSection(stringResource(R.string.settings_language))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+              languageChoices.chunked(2).forEach { pair ->
+              Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                pair.forEach { (tag, label) ->
+                    val selected = (tag.isEmpty() && activeTag.isEmpty()) ||
+                        (tag.isNotEmpty() && activeTag.startsWith(tag))
+                    PulchiChip(
+                        label = label,
+                        selected = selected,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            localeManager?.applicationLocales = if (tag.isEmpty()) {
+                                LocaleList.getEmptyLocaleList()
+                            } else {
+                                LocaleList.forLanguageTags(tag)
+                            }
+                        }
+                    )
+                }
+              }
+              }
+            }
+
+            // Feel
+            SheetSection(stringResource(R.string.set_section_feel))
+            PulchiSurfaceCard(contentPadding = PaddingValues(vertical = 2.dp)) {
+                PulchiSettingsRow(
+                    title = stringResource(R.string.set_haptics),
+                    trailing = { PulchiSwitch(checked = uiState.hapticsEnabled, onCheckedChange = viewModel::setHapticsEnabled) }
+                )
+                PulchiSettingsRow(
+                    title = stringResource(R.string.set_shake_hide),
+                    trailing = { PulchiSwitch(checked = uiState.shakePrivacyEnabled, onCheckedChange = viewModel::setShakePrivacyEnabled) }
+                )
+                PulchiSettingsRow(
+                    title = stringResource(R.string.set_reduce_motion),
+                    trailing = { PulchiSwitch(checked = uiState.reduceMotion, onCheckedChange = viewModel::setReduceMotion) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SheetSection(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelLarge,
+        color = PulchiTheme.colors.contentSecondary,
+        modifier = Modifier.padding(start = 4.dp, top = 10.dp)
+    )
+}
+
+/** Live preview of a glass material: a mini aurora with a glass pane rendered in that style. */
+@Composable
+private fun GlassStyleTile(
+    style: GlassStyle,
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = PulchiTheme.colors
+    val shape = RoundedCornerShape(22.dp)
+    Column(
+        modifier = modifier
+            .clip(shape)
+            .border(if (selected) 2.dp else 0.dp, if (selected) colors.accentPrimary else Color.Transparent, shape)
+            .clickable(role = Role.RadioButton, onClick = onClick)
+            .padding(6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(78.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(
+                    Brush.linearGradient(
+                        listOf(colors.auroraA.copy(alpha = 0.9f), colors.auroraB.copy(alpha = 0.9f), colors.auroraC.copy(alpha = 0.9f))
+                    )
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            // Backdrop "content" seen through the pane. Sheets can't blur live, so the preview
+            // blurs it itself: none for Clear, soft for Frosted, deeper for Tinted.
+            val ink = Color(0xFF1C1640)
+            val previewBlur = when (style) {
+                GlassStyle.CLEAR -> 0.dp
+                GlassStyle.FROSTED -> 3.dp
+                GlassStyle.TINTED -> 4.dp
+            }
+            Box(
+                Modifier
+                    .align(Alignment.TopStart)
+                    .padding(start = 18.dp, top = 12.dp)
+                    .blur(previewBlur)
+                    .size(26.dp)
+                    .clip(androidx.compose.foundation.shape.CircleShape)
+                    .background(Color(0xFFFFC94D))
+            )
+            Column(
+                Modifier.align(Alignment.Center).fillMaxWidth(0.62f).blur(previewBlur),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
+                horizontalAlignment = Alignment.Start
+            ) {
+                listOf(1f, 0.7f, 0.45f).forEach { w ->
+                    Box(
+                        Modifier
+                            .fillMaxWidth(w)
+                            .height(5.dp)
+                            .clip(androidx.compose.foundation.shape.CircleShape)
+                            .background(ink.copy(alpha = 0.75f))
+                    )
+                }
+            }
+            CompositionLocalProvider(LocalGlassStyle provides style) {
+                Box(
+                    Modifier
+                        .fillMaxWidth(0.7f)
+                        .height(44.dp)
+                        .glass(shape = RoundedCornerShape(14.dp), elevation = 6.dp)
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (selected) colors.accentPrimary else colors.contentPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Cycle start: a 4×7 "month" of days 1–28 with a live preview of the current cycle
+// ─────────────────────────────────────────────────────────────────────────────
+
+@Composable
+private fun CycleDayDialog(current: Int, onDismiss: () -> Unit, onSave: (Int) -> Unit) {
+    val colors = PulchiTheme.colors
+    val haptics = LocalPulchiHaptics.current
+    var day by remember { mutableStateOf(current.coerceIn(1, 28)) }
+    val locale = Locale.getDefault()
+    val preview = remember(day, locale) {
+        val today = LocalDate.now()
+        val start = if (today.dayOfMonth >= day) today.withDayOfMonth(day)
+        else today.minusMonths(1).let { it.withDayOfMonth(minOf(day, it.lengthOfMonth())) }
+        val end = start.plusMonths(1).minusDays(1)
+        val fmt = SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(locale, "dMMM"), locale)
+        fun f(d: LocalDate) = fmt.format(Date(d.toLocalNoonMillis()))
+        f(start) to f(end)
+    }
+    PulchiGlassDialog(onDismissRequest = onDismiss) {
+        Text(stringResource(R.string.set_cycle_title), style = MaterialTheme.typography.titleLarge, color = colors.contentPrimary)
+        Spacer(Modifier.height(4.dp))
+        Text(stringResource(R.string.set_cycle_hint), style = MaterialTheme.typography.bodyMedium, color = colors.contentSecondary)
+        Spacer(Modifier.height(16.dp))
+        for (row in 0 until 4) {
+            Row(Modifier.fillMaxWidth()) {
+                for (col in 0 until 7) {
+                    val d = row * 7 + col + 1
+                    val sel = d == day
+                    Box(Modifier.weight(1f).aspectRatio(1f), contentAlignment = Alignment.Center) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .then(
+                                    if (sel) Modifier
+                                        .background(Brush.verticalGradient(listOf(colors.accentPrimary, colors.accentButtonFill)))
+                                        .border(0.75.dp, Color.White.copy(alpha = 0.4f), CircleShape)
+                                    else Modifier
+                                )
+                                .clickable(role = Role.RadioButton) {
+                                    haptics.tick()
+                                    day = d
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                d.toString(),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = if (sel) Color.White else colors.contentPrimary
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .glass(shape = RoundedCornerShape(16.dp), elevation = 0.dp, tint = colors.accentPrimary.copy(alpha = 0.06f))
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(Icons.Rounded.CalendarMonth, null, tint = colors.accentPrimary, modifier = Modifier.size(20.dp))
+            Text(
+                stringResource(R.string.set_cycle_preview, preview.first, preview.second),
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.contentPrimary
+            )
+        }
+        Spacer(Modifier.height(18.dp))
+        PulchiDialogButtons(
+            dismissLabel = stringResource(R.string.action_cancel),
+            onDismiss = onDismiss,
+            confirmLabel = stringResource(R.string.action_save),
+            onConfirm = { onSave(day) }
         )
     }
 }
@@ -501,7 +757,8 @@ private fun ProfileTile(
                 label,
                 style = MaterialTheme.typography.titleMedium,
                 color = colors.contentPrimary,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

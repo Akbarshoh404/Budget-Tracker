@@ -4,11 +4,16 @@ import androidx.room.withTransaction
 import kotlinx.coroutines.flow.first
 import org.json.JSONArray
 import org.json.JSONObject
+import uz.angrykitten.pulchi.data.local.LoanBackfill
 import uz.angrykitten.pulchi.data.repository.BackupRepository
 import uz.angrykitten.pulchi.domain.model.BudgetLimit
 import uz.angrykitten.pulchi.domain.model.Category
 import uz.angrykitten.pulchi.domain.model.Debt
 import uz.angrykitten.pulchi.domain.model.DebtDirection
+import uz.angrykitten.pulchi.domain.model.LoanContact
+import uz.angrykitten.pulchi.domain.model.LoanEvent
+import uz.angrykitten.pulchi.domain.model.LoanEventKind
+import uz.angrykitten.pulchi.domain.model.loanPersonKey
 import uz.angrykitten.pulchi.domain.model.RecurringFrequency
 import uz.angrykitten.pulchi.domain.model.RecurringTransaction
 import uz.angrykitten.pulchi.domain.model.SavingsGoal
@@ -38,6 +43,9 @@ data class BackupPreview(
     val isEncrypted: Boolean
 )
 
+/** Current backup format. v4 added `loanPeople` + `loanEvents`; older backups are backfilled on restore. */
+private const val BACKUP_SCHEMA_VERSION = 4
+
 @Singleton
 class PulchiBackupManager @Inject constructor(
     private val repo: BackupRepository
@@ -52,10 +60,12 @@ class PulchiBackupManager @Inject constructor(
         val recurring = repo.recurringDao.getAll().first()
         val templates = repo.templateDao.getAll().first()
         val tags = repo.tagDao.getAll().first()
+        val loanPeople = repo.loanContactDao.getAll()
+        val loanEvents = repo.loanEventDao.getAll()
 
         val now = System.currentTimeMillis()
         val root = JSONObject().apply {
-            put("schemaVersion", 3)
+            put("schemaVersion", BACKUP_SCHEMA_VERSION)
             put("createdAtMs", now)
             put("wallets", JSONArray().apply {
                 wallets.forEach { w ->
@@ -178,6 +188,31 @@ class PulchiBackupManager @Inject constructor(
                     })
                 }
             })
+            put("loanPeople", JSONArray().apply {
+                loanPeople.forEach { p ->
+                    put(JSONObject().apply {
+                        put("id", p.id)
+                        put("name", p.name)
+                        put("nameKey", p.nameKey)
+                        put("phone", p.phone)
+                        put("note", p.note)
+                        put("createdAt", p.createdAt)
+                    })
+                }
+            })
+            put("loanEvents", JSONArray().apply {
+                loanEvents.forEach { e ->
+                    put(JSONObject().apply {
+                        put("id", e.id)
+                        put("personKey", e.personKey)
+                        put("debtId", e.debtId ?: JSONObject.NULL)
+                        put("kind", e.kind.name)
+                        put("amountMinor", e.amountMinor)
+                        put("date", e.date)
+                        put("note", e.note)
+                    })
+                }
+            })
         }
 
         val zipOut = ByteArrayOutputStream()
@@ -194,7 +229,7 @@ class PulchiBackupManager @Inject constructor(
         }
 
         val preview = BackupPreview(
-            schemaVersion = 3,
+            schemaVersion = BACKUP_SCHEMA_VERSION,
             createdAtMs = now,
             transactionCount = transactions.size,
             walletCount = wallets.size,
@@ -336,20 +371,23 @@ class PulchiBackupManager @Inject constructor(
             }
 
             val debts = root.optJSONArray("debts") ?: JSONArray()
+            val restoredDebts = mutableListOf<Debt>()
+            val debtIdMap = HashMap<Long, Long>() // backup id -> row id
             for (i in 0 until debts.length()) {
                 val o = debts.getJSONObject(i)
-                repo.debtDao.insert(
-                    Debt(
-                        id = if (replaceExisting) o.optLong("id", 0L) else 0L,
-                        name = o.getString("name"),
-                        totalAmountMinor = o.getLong("totalAmountMinor"),
-                        remainingAmountMinor = o.getLong("remainingAmountMinor"),
-                        interestRate = o.optDouble("interestRate", 0.0),
-                        dueDate = if (o.isNull("dueDate")) null else o.optLong("dueDate"),
-                        colorHex = o.optString("colorHex", "#EB5353"),
-                        direction = runCatching { DebtDirection.valueOf(o.optString("direction", "I_OWE")) }.getOrDefault(DebtDirection.I_OWE)
-                    )
+                val debt = Debt(
+                    id = if (replaceExisting) o.optLong("id", 0L) else 0L,
+                    name = o.getString("name"),
+                    totalAmountMinor = o.getLong("totalAmountMinor"),
+                    remainingAmountMinor = o.getLong("remainingAmountMinor"),
+                    interestRate = o.optDouble("interestRate", 0.0),
+                    dueDate = if (o.isNull("dueDate")) null else o.optLong("dueDate"),
+                    colorHex = o.optString("colorHex", "#EB5353"),
+                    direction = runCatching { DebtDirection.valueOf(o.optString("direction", "I_OWE")) }.getOrDefault(DebtDirection.I_OWE)
                 )
+                val newId = repo.debtDao.insert(debt)
+                if (o.has("id")) debtIdMap[o.optLong("id")] = newId
+                restoredDebts += debt.copy(id = newId)
             }
 
             val recurring = root.optJSONArray("recurring") ?: JSONArray()
@@ -399,9 +437,65 @@ class PulchiBackupManager @Inject constructor(
                     )
                 )
             }
+
+            restoreLoans(root, replaceExisting, restoredDebts, debtIdMap)
         }
 
         return inspectBackup(bytes, passphrase)
+    }
+
+    /**
+     * Restores `loanPeople` / `loanEvents` (v4+). Backups without them get the same backfill as
+     * DB migration 3->4, computed from the debts just restored. Every restored debt's person is
+     * guaranteed a contact either way.
+     */
+    private suspend fun restoreLoans(
+        root: JSONObject,
+        replaceExisting: Boolean,
+        restoredDebts: List<Debt>,
+        debtIdMap: Map<Long, Long>
+    ) {
+        val now = System.currentTimeMillis()
+        val people = root.optJSONArray("loanPeople")
+        if (people != null) {
+            for (i in 0 until people.length()) {
+                val o = people.getJSONObject(i)
+                val name = o.getString("name")
+                repo.loanContactDao.insert(
+                    LoanContact(
+                        id = if (replaceExisting) o.optLong("id", 0L) else 0L,
+                        name = name,
+                        nameKey = o.optString("nameKey", "").ifEmpty { loanPersonKey(name) },
+                        phone = o.optString("phone", ""),
+                        note = o.optString("note", ""),
+                        createdAt = o.optLong("createdAt", now)
+                    )
+                )
+            }
+        }
+        // INSERT OR IGNORE: fills in anyone missing without touching existing contacts.
+        repo.loanContactDao.insertAll(LoanBackfill.contactsFor(restoredDebts, now))
+
+        val events = root.optJSONArray("loanEvents")
+        if (events != null) {
+            for (i in 0 until events.length()) {
+                val o = events.getJSONObject(i)
+                val kind = runCatching { LoanEventKind.valueOf(o.getString("kind")) }.getOrNull() ?: continue
+                repo.loanEventDao.insert(
+                    LoanEvent(
+                        id = if (replaceExisting) o.optLong("id", 0L) else 0L,
+                        personKey = o.getString("personKey"),
+                        debtId = if (o.isNull("debtId")) null else debtIdMap[o.optLong("debtId")],
+                        kind = kind,
+                        amountMinor = o.getLong("amountMinor"),
+                        date = o.getLong("date"),
+                        note = o.optString("note", "")
+                    )
+                )
+            }
+        } else {
+            repo.loanEventDao.insertAll(LoanBackfill.eventsFor(restoredDebts, now))
+        }
     }
 
     private fun extractJson(zipBytes: ByteArray): JSONObject {

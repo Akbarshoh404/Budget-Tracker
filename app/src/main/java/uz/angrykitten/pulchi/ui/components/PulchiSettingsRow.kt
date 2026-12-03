@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -18,9 +18,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import uz.angrykitten.pulchi.ui.theme.PulchiTheme
 
+/**
+ * One row of a settings-style list. Place several inside a single
+ * `PulchiSurfaceCard(contentPadding = PaddingValues(vertical = 4.dp))`.
+ *
+ * Height is the same with or without a trailing Switch: 56dp minimum with 4dp vertical
+ * padding, so a 48dp switch target and a 34dp icon badge produce identical rows.
+ */
 @Composable
 fun PulchiSettingsRow(
     title: String,
@@ -38,18 +47,18 @@ fun PulchiSettingsRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .let { if (onClick != null) it.clickable(role = Role.Button, onClick = onClick) else it }
             .defaultMinSize(minHeight = 56.dp)
-            .let { if (onClick != null) it.clickable(onClick = onClick) else it }
-            .padding(horizontal = 16.dp, vertical = 6.dp),
+            .padding(horizontal = 16.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         if (icon != null) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
+            PulchiIconBadge(
+                icon = icon,
                 tint = iconTint,
-                modifier = Modifier.size(20.dp)
+                size = 34.dp,
+                iconSize = 18.dp
             )
         }
         Column(
@@ -58,14 +67,18 @@ fun PulchiSettingsRow(
         ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = titleColor
+                style = MaterialTheme.typography.titleMedium,
+                color = titleColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             if (!subtitle.isNullOrBlank()) {
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = colors.contentSecondary
+                    color = colors.contentSecondary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -73,17 +86,18 @@ fun PulchiSettingsRow(
             Text(
                 text = valueText,
                 style = MaterialTheme.typography.bodyMedium,
-                color = colors.accentPrimary
+                color = colors.contentSecondary,
+                maxLines = 1
             )
         }
         if (trailing != null) {
             trailing()
         } else if (showChevron && onClick != null) {
             Icon(
-                imageVector = Icons.Default.ChevronRight,
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                 contentDescription = null,
                 tint = colors.contentTertiary,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(20.dp)
             )
         }
     }

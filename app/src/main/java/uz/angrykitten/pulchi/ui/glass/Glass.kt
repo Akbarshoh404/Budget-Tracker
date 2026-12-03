@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -27,6 +28,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
@@ -40,6 +48,22 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 
 /** Shared backdrop-blur source. Chrome (nav, bars) blurs whatever is drawn under it. */
 val LocalGlassHazeState = compositionLocalOf<HazeState?> { null }
+
+/** User-selectable glass material (Profile > Appearance). */
+enum class GlassStyle(val key: String) {
+    /** Most see-through: thin body, crisp rims. */
+    CLEAR("clear"),
+    /** Default milky glass. */
+    FROSTED("frosted"),
+    /** Frosted with a violet tint through the body. */
+    TINTED("tinted");
+
+    companion object {
+        fun fromKey(key: String?): GlassStyle = entries.firstOrNull { it.key == key } ?: FROSTED
+    }
+}
+
+val LocalGlassStyle = staticCompositionLocalOf { GlassStyle.FROSTED }
 
 object GlassShapes {
     val card = RoundedCornerShape(28.dp)
@@ -103,10 +127,14 @@ fun PulchiBackdrop(
 }
 
 /**
- * Liquid-glass surface: translucent body, light-catching sheen, gradient rim
- * (bright top edge → faint bottom edge) and a soft lifted shadow.
+ * Liquid-glass surface modelled on Apple's Liquid Glass:
+ *  - translucent body + vertical sheen (light falling from above)
+ *  - inner "thickness" glow along the top-left edge (fake refraction)
+ *  - diagonal specular rim: bright top-left, faint middle, softer bottom-right
+ *  - hairline dark edge so it separates from light backgrounds
+ *  - real blurred drop shadow, clipped so it never darkens the glass itself
  *
- * @param blur true to also blur whatever sits behind it (use for floating chrome, not list items)
+ * @param blur true to also blur whatever sits behind it (floating chrome, not list items)
  */
 fun Modifier.glass(
     shape: Shape = GlassShapes.card,
@@ -117,18 +145,38 @@ fun Modifier.glass(
 ): Modifier = composed {
     val colors = PulchiTheme.colors
     val haze = LocalGlassHazeState.current
-    val body = if (strong) colors.glassFillStrong else colors.glassFill
+    val style = LocalGlassStyle.current
+    val baseBody = if (strong) colors.glassFillStrong else colors.glassFill
+    val body = when (style) {
+        // Clear: barely-there pane, the backdrop shows through almost untouched.
+        GlassStyle.CLEAR -> baseBody.copy(alpha = baseBody.alpha * 0.30f)
+        GlassStyle.FROSTED -> baseBody
+        // Tinted: a denser pane washed in the accent, like violet-stained glass.
+        GlassStyle.TINTED -> baseBody.copy(alpha = (baseBody.alpha * 1.15f).coerceAtMost(1f))
+    }
+    val styleTint = if (style == GlassStyle.TINTED) {
+        colors.accentPrimary.copy(alpha = if (colors.isDark) 0.22f else 0.15f)
+    } else Color.Unspecified
+    val dark = colors.isDark
+    val accent = colors.accentPrimary
 
     var m: Modifier = this
     if (elevation > 0.dp) {
-        // Soft layered shadow drawn only outside the shape (platform shadows bleed through glass).
-        m = m.drawBehind {
+        m = m.drawWithCache {
             val outline = shape.createOutline(size, layoutDirection, this)
-            val steps = 5
-            for (i in steps downTo 1) {
-                val grow = elevation.toPx() * i / steps
-                val a = colors.glassShadow.alpha * 0.16f * (1f - i / (steps + 1f))
-                drawOutline(outline, colors.glassShadow.copy(alpha = a), style = Stroke(grow * 2f))
+            val path = Path().apply { addOutline(outline) }
+            val radius = elevation.toPx()
+            val paint = Paint().also {
+                it.asFrameworkPaint().apply {
+                    isAntiAlias = true
+                    color = android.graphics.Color.BLACK
+                    setShadowLayer(radius, 0f, radius * 0.4f, colors.glassShadow.toArgb())
+                }
+            }
+            onDrawBehind {
+                clipPath(path, ClipOp.Difference) {
+                    drawIntoCanvas { it.drawPath(path, paint) }
+                }
             }
         }
     }
@@ -137,25 +185,76 @@ fun Modifier.glass(
             state = haze,
             style = HazeStyle(
                 backgroundColor = colors.surface0,
-                tints = listOf(HazeTint(colors.glassTint)),
-                blurRadius = 28.dp,
-                noiseFactor = 0.035f
+                tints = when (style) {
+                    GlassStyle.CLEAR -> listOf(HazeTint(colors.glassTint.copy(alpha = colors.glassTint.alpha * 0.35f)))
+                    GlassStyle.FROSTED -> listOf(HazeTint(colors.glassTint))
+                    GlassStyle.TINTED -> listOf(
+                        HazeTint(colors.glassTint),
+                        HazeTint(accent.copy(alpha = if (dark) 0.16f else 0.10f))
+                    )
+                },
+                blurRadius = when (style) {
+                    GlassStyle.CLEAR -> if (dark) 10.dp else 8.dp
+                    GlassStyle.FROSTED -> if (dark) 28.dp else 22.dp
+                    GlassStyle.TINTED -> if (dark) 34.dp else 28.dp
+                },
+                noiseFactor = 0.03f
             )
         )
     }
     m.drawWithCache {
         val outline = shape.createOutline(size, layoutDirection, this)
+        val path = Path().apply { addOutline(outline) }
         val sheen = Brush.verticalGradient(
-            0f to Color.White.copy(alpha = if (colors.isDark) 0.10f else 0.45f),
-            0.45f to Color.Transparent,
-            1f to Color.White.copy(alpha = if (colors.isDark) 0.02f else 0.10f)
+            0f to Color.White.copy(alpha = if (dark) 0.10f else 0.38f),
+            0.5f to Color.Transparent,
+            1f to Color.White.copy(alpha = if (dark) 0.03f else 0.14f)
         )
-        val rim = Brush.verticalGradient(listOf(colors.glassRimTop, colors.glassRimBottom))
-        val rimWidth = 0.9.dp.toPx()
+        val diag = Offset(size.width, size.height)
+        val thickness = Brush.linearGradient(
+            0f to Color.White.copy(alpha = if (dark) 0.22f else 0.70f),
+            0.35f to Color.Transparent,
+            0.75f to Color.Transparent,
+            1f to Color.White.copy(alpha = if (dark) 0.10f else 0.45f),
+            start = Offset.Zero,
+            end = diag
+        )
+        val rim = Brush.linearGradient(
+            0f to colors.glassRimTop,
+            0.45f to colors.glassRimBottom,
+            0.6f to colors.glassRimBottom,
+            1f to colors.glassRimTop.copy(alpha = colors.glassRimTop.alpha * 0.55f),
+            start = Offset.Zero,
+            end = diag
+        )
+        // Refraction: light bent through the bottom edge picks up the accent (Apple's coloured rim).
+        val refraction = Brush.linearGradient(
+            0f to Color.Transparent,
+            0.62f to Color.Transparent,
+            1f to accent.copy(alpha = if (dark) 0.16f else 0.20f),
+            start = Offset.Zero,
+            end = diag
+        )
+        // Light mode only: soft inner shade at the bottom gives the slab visible thickness.
+        val innerShade = Brush.verticalGradient(
+            0f to Color.Transparent,
+            0.7f to Color.Transparent,
+            1f to Color(0x1A2A2160)
+        )
+        val rimWidth = 1.dp.toPx()
+        val glowWidth = (if (dark) 5.dp else 7.dp).toPx()
+        val edgeWidth = 0.75.dp.toPx()
         onDrawWithContent {
             drawOutline(outline, body)
+            if (styleTint != Color.Unspecified) drawOutline(outline, styleTint)
             if (tint != Color.Unspecified) drawOutline(outline, tint)
             drawOutline(outline, sheen)
+            clipPath(path) {
+                drawOutline(outline, thickness, style = Stroke(glowWidth))
+                drawOutline(outline, refraction, style = Stroke(glowWidth * 1.4f))
+                if (!dark) drawOutline(outline, innerShade, style = Stroke(glowWidth * 1.6f))
+            }
+            drawOutline(outline, colors.glassEdge, style = Stroke(rimWidth + edgeWidth * 2))
             drawOutline(outline, rim, style = Stroke(rimWidth))
             drawContent()
         }

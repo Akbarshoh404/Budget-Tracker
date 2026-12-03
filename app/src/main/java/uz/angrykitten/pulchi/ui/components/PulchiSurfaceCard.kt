@@ -5,6 +5,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -27,6 +28,8 @@ import uz.angrykitten.pulchi.ui.theme.pulchiPressScale
  * `containerColor` is kept for source compatibility. Neutral surface colors resolve to plain glass;
  * any other color (accent subtle, positive, ...) is laid over the glass as a tint.
  * `borderColor` is honoured only when it is not the neutral hairline (used for "selected").
+ * Cards fill the available width by default so stacked cards line up; pass `fillWidth = false`
+ * for chips/tiles inside horizontal rows.
  */
 @Composable
 fun PulchiSurfaceCard(
@@ -38,6 +41,7 @@ fun PulchiSurfaceCard(
     onClick: (() -> Unit)? = null,
     enabled: Boolean = true,
     strong: Boolean = false,
+    fillWidth: Boolean = true,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val colors = PulchiTheme.colors
@@ -48,7 +52,7 @@ fun PulchiSurfaceCard(
     val tint = if (containerColor == Color.Unspecified || containerColor in neutral) Color.Unspecified else containerColor
     val selectedBorder = borderColor != Color.Unspecified && borderColor != colors.borderHairline
 
-    var m = modifier
+    var m = if (fillWidth) modifier.fillMaxWidth() else modifier
     if (onClick != null) m = m.pulchiPressScale(interactionSource, 0.972f)
     m = m.glass(shape = shape, strong = strong, tint = tint, elevation = 10.dp)
     if (selectedBorder) m = m.drawWithRim(borderColor, shape)

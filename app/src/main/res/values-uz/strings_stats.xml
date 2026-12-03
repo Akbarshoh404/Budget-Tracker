@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="st_title">Statistika</string>
+    <string name="st_last_7_days">Oxirgi 7 kun</string>
+    <string name="st_period_week">Hafta</string>
+    <string name="st_period_cycle">Davr</string>
+    <string name="st_period_month">Oy</string>
+    <string name="st_period_year">Yil</string>
+    <string name="st_prev">Oldingi</string>
+    <string name="st_next">Keyingi</string>
+    <string name="st_spent">Sarflandi</string>
+    <string name="st_now">Hozir</string>
+    <string name="st_no_spending">Hozircha xarajat yo‘q</string>
+    <string name="st_income">Daromad</string>
+    <string name="st_saved">Tejaldi</string>
+    <string name="st_on_pace">Prognoz</string>
+    <string name="st_daily_avg">Kuniga</string>
+    <string name="st_vs">%2$s ga nisbatan %1$d%%</string>
+    <string name="st_last_week">o‘tgan hafta</string>
+    <string name="st_insight_spike">%1$s: +%2$d%%</string>
+    <string name="st_insight_weekend">Dam olish kunlari %1$s× ko‘proq sarflaysiz</string>
+    <string name="st_categories">Toifalar</string>
+    <string name="st_nothing_spent">Xarajat yo‘q</string>
+    <string name="st_nothing_spent_sub">Xarajatlaringiz shu yerda ko‘rinadi</string>
+    <string name="st_spent_lower">sarflandi</string>
+    <string name="st_of_limit">%1$s dan</string>
+    <string name="st_show_less">Kamroq</string>
+    <string name="st_show_all">Barchasi %1$d</string>
+    <string name="st_trend">Dinamika</string>
+    <string name="st_spending">Xarajatlar</string>
+    <string name="st_cash_flow">Pul oqimi</string>
+    <string name="st_rhythm">Ritm</string>
+    <string name="st_busiest">Eng ko‘p: %1$s</string>
+    <string name="st_net_worth">Sof boylik</string>
+    <string name="st_assets">Aktivlar</string>
+    <string name="st_debt">Qarzlar</string>
+    <string name="st_top_places">Ko‘p sarflangan joylar</string>
+    <string name="st_so_far">Shu kungacha %1$s</string>
+    <string name="st_tap_hint">Batafsil uchun suring</string>
+    <string name="st_income_legend">Daromad</string>
+    <string name="st_expenses_legend">Xarajatlar</string>
+    <string name="st_chart_a11y">So‘nggi davrlardagi xarajatlar</string>
+    <string name="st_pace_a11y">Xarajat sur’ati grafigi</string>
+    <plurals name="st_insight_recurring">
+        <item quantity="one">%d ta faol takroriy to‘lov</item>
+        <item quantity="other">%d ta faol takroriy to‘lov</item>
+    </plurals>
+</resources>
