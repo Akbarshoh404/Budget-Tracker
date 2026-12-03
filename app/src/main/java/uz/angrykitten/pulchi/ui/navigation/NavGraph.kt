@@ -1,5 +1,7 @@
 package uz.angrykitten.pulchi.ui.navigation
 
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -44,12 +46,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import kotlinx.coroutines.launch
 import uz.angrykitten.pulchi.ui.screens.analytics.AnalyticsScreen
+import uz.angrykitten.pulchi.ui.screens.budgets.BudgetsScreen
 import uz.angrykitten.pulchi.ui.screens.goals.GoalsScreen
 import uz.angrykitten.pulchi.ui.screens.goals.debt.DebtTrackerScreen
 import uz.angrykitten.pulchi.ui.screens.goals.savings.SavingsGoalsScreen
@@ -57,16 +62,23 @@ import uz.angrykitten.pulchi.ui.screens.home.HomeScreen
 import uz.angrykitten.pulchi.ui.screens.onboarding.OnboardingScreen
 import uz.angrykitten.pulchi.ui.screens.recurring.RecurringTransactionsScreen
 import uz.angrykitten.pulchi.ui.screens.search.SearchScreen
+import uz.angrykitten.pulchi.ui.screens.settings.CategoryTagManagerScreen
+import uz.angrykitten.pulchi.ui.screens.settings.PrivacyPromiseScreen
 import uz.angrykitten.pulchi.ui.screens.settings.SettingsScreen
 import uz.angrykitten.pulchi.ui.screens.transactions.AddEditTransactionSheet
+import uz.angrykitten.pulchi.ui.screens.transactions.TransactionDetailScreen
 import uz.angrykitten.pulchi.ui.screens.transactions.TransactionsScreen
+import uz.angrykitten.pulchi.ui.screens.wallets.WalletsScreen
 import uz.angrykitten.pulchi.ui.theme.DarkBorder
 import uz.angrykitten.pulchi.ui.theme.DarkNav
 import uz.angrykitten.pulchi.ui.theme.LightBorder
 import uz.angrykitten.pulchi.ui.theme.PulchiPurple
 import uz.angrykitten.pulchi.ui.theme.PulchiPurpleDark
+import uz.angrykitten.pulchi.ui.theme.PulchiTheme
 import uz.angrykitten.pulchi.ui.theme.PulchiThemeDefaults
 import uz.angrykitten.pulchi.ui.theme.TextSecondary
+import uz.angrykitten.pulchi.ui.theme.pulchiStandardEnter
+import uz.angrykitten.pulchi.ui.theme.pulchiStandardExit
 
 sealed class Screen(val route: String, val label: String) {
     object Onboarding : Screen("onboarding", "")
@@ -77,8 +89,15 @@ sealed class Screen(val route: String, val label: String) {
     object DebtTracker : Screen("debt_tracker", "")
     object RecurringTransactions : Screen("recurring_transactions", "")
     object Transactions : Screen("transactions", "Transactions")
+    object TransactionDetail : Screen("transaction_detail/{txId}", "Transaction") {
+        fun createRoute(txId: Long) = "transaction_detail/$txId"
+    }
+    object Budgets : Screen("budgets", "Budgets")
+    object Wallets : Screen("wallets", "Wallets")
     object Search : Screen("search", "Search")
     object Settings : Screen("settings", "Profile")
+    object CategoryTagManager : Screen("categories_tags", "Categories & Tags")
+    object PrivacyPromise : Screen("privacy_promise", "Privacy Promise")
 }
 
 private val bottomNavRoutes = setOf(
@@ -88,6 +107,7 @@ private val bottomNavRoutes = setOf(
     Screen.Settings.route
 )
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun PulchiApp(showOnboarding: Boolean = false) {
     val navController = rememberNavController()
@@ -109,49 +129,100 @@ fun PulchiApp(showOnboarding: Boolean = false) {
                 )
             }
         },
-        containerColor = MaterialTheme.colorScheme.background
+        containerColor = PulchiTheme.colors.surface0
     ) { innerPadding ->
-        NavHost(
-            navController = navController,
-            startDestination = if (showOnboarding) Screen.Onboarding.route else Screen.Home.route,
-            modifier = Modifier.padding(innerPadding)
-        ) {
-            composable(Screen.Onboarding.route) {
-                OnboardingScreen(
-                    onComplete = {
-                        navController.navigate(Screen.Home.route) {
-                            popUpTo(Screen.Onboarding.route) { inclusive = true }
+        val enterAnim = pulchiStandardEnter()
+        val exitAnim = pulchiStandardExit()
+        SharedTransitionLayout {
+            NavHost(
+                navController = navController,
+                startDestination = if (showOnboarding) Screen.Onboarding.route else Screen.Home.route,
+                modifier = Modifier.padding(innerPadding),
+                enterTransition = { enterAnim },
+                exitTransition = { exitAnim },
+                popEnterTransition = { enterAnim },
+                popExitTransition = { exitAnim }
+            ) {
+                composable(Screen.Onboarding.route) {
+                    OnboardingScreen(
+                        onComplete = {
+                            navController.navigate(Screen.Home.route) {
+                                popUpTo(Screen.Onboarding.route) { inclusive = true }
+                            }
                         }
-                    }
-                )
+                    )
+                }
+                composable(Screen.Home.route) {
+                    HomeScreen(
+                        onSeeAll = { navController.navigate(Screen.Transactions.route) },
+                        onNavigateSearch = { navController.navigate(Screen.Search.route) },
+                        onNavigateBudgets = { navController.navigate(Screen.Budgets.route) },
+                        onNavigateWallets = { navController.navigate(Screen.Wallets.route) },
+                        onOpenTransaction = { id -> navController.navigate(Screen.TransactionDetail.createRoute(id)) },
+                        onQuickAdd = { showAddSheet = true }
+                    )
+                }
+                composable(Screen.Analytics.route) { AnalyticsScreen() }
+                composable(Screen.Goals.route) {
+                    GoalsScreen(
+                        onNavigateSavings = { navController.navigate(Screen.SavingsGoals.route) },
+                        onNavigateDebt = { navController.navigate(Screen.DebtTracker.route) },
+                        onNavigateRecurring = { navController.navigate(Screen.RecurringTransactions.route) }
+                    )
+                }
+                composable(Screen.SavingsGoals.route) { SavingsGoalsScreen(navController = navController) }
+                composable(Screen.DebtTracker.route) { DebtTrackerScreen(navController = navController) }
+                composable(Screen.RecurringTransactions.route) {
+                    RecurringTransactionsScreen(onBack = { navController.popBackStack() })
+                }
+                composable(Screen.Transactions.route) {
+                    TransactionsScreen(
+                        onBack = { navController.popBackStack() },
+                        onNavigateSearch = { navController.navigate(Screen.Search.route) },
+                        onOpenTransaction = { id -> navController.navigate(Screen.TransactionDetail.createRoute(id)) }
+                    )
+                }
+                composable(
+                    route = Screen.TransactionDetail.route,
+                    arguments = listOf(navArgument("txId") { type = NavType.LongType })
+                ) { backStackEntry ->
+                    val txId = backStackEntry.arguments?.getLong("txId") ?: return@composable
+                    TransactionDetailScreen(
+                        transactionId = txId,
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+                composable(Screen.Budgets.route) {
+                    BudgetsScreen(onBack = { navController.popBackStack() })
+                }
+                composable(Screen.Wallets.route) {
+                    WalletsScreen(
+                        onBack = { navController.popBackStack() },
+                        onQuickTransfer = { showAddSheet = true }
+                    )
+                }
+                composable(Screen.Search.route) {
+                    SearchScreen(
+                        onBack = { navController.popBackStack() },
+                        onTransactionClick = { id -> navController.navigate(Screen.TransactionDetail.createRoute(id)) }
+                    )
+                }
+                composable(Screen.Settings.route) {
+                    SettingsScreen(
+                        onNavigateBudgets = { navController.navigate(Screen.Budgets.route) },
+                        onNavigateWallets = { navController.navigate(Screen.Wallets.route) },
+                        onNavigateCategoriesTags = { navController.navigate(Screen.CategoryTagManager.route) },
+                        onNavigateRecurring = { navController.navigate(Screen.RecurringTransactions.route) },
+                        onNavigatePrivacyPromise = { navController.navigate(Screen.PrivacyPromise.route) }
+                    )
+                }
+                composable(Screen.CategoryTagManager.route) {
+                    CategoryTagManagerScreen(onBack = { navController.popBackStack() })
+                }
+                composable(Screen.PrivacyPromise.route) {
+                    PrivacyPromiseScreen(onBack = { navController.popBackStack() })
+                }
             }
-            composable(Screen.Home.route) {
-                HomeScreen(
-                    onSeeAll = { navController.navigate(Screen.Transactions.route) }
-                )
-            }
-            composable(Screen.Analytics.route) { AnalyticsScreen() }
-            composable(Screen.Goals.route) {
-                GoalsScreen(
-                    onNavigateSavings = { navController.navigate(Screen.SavingsGoals.route) },
-                    onNavigateDebt = { navController.navigate(Screen.DebtTracker.route) },
-                    onNavigateRecurring = { navController.navigate(Screen.RecurringTransactions.route) }
-                )
-            }
-            composable(Screen.SavingsGoals.route) { SavingsGoalsScreen(navController = navController) }
-            composable(Screen.DebtTracker.route) { DebtTrackerScreen(navController = navController) }
-            composable(Screen.RecurringTransactions.route) {
-                RecurringTransactionsScreen(onBack = { navController.popBackStack() })
-            }
-            composable(Screen.Transactions.route) {
-                TransactionsScreen(
-                    onNavigateSearch = { navController.navigate(Screen.Search.route) }
-                )
-            }
-            composable(Screen.Search.route) {
-                SearchScreen(onBack = { navController.popBackStack() })
-            }
-            composable(Screen.Settings.route) { SettingsScreen() }
         }
     }
 

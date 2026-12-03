@@ -1,291 +1,507 @@
 package uz.angrykitten.pulchi.ui.screens.settings
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Category
+import androidx.compose.material.icons.rounded.CurrencyExchange
+import androidx.compose.material.icons.rounded.DeleteForever
+import androidx.compose.material.icons.rounded.FileUpload
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.PieChart
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.Science
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
-import uz.angrykitten.pulchi.domain.model.Category
-import uz.angrykitten.pulchi.domain.model.TransactionType
-import uz.angrykitten.pulchi.ui.theme.expense
-import uz.angrykitten.pulchi.ui.theme.pulchiOutlinedTextFieldColors
+import uz.angrykitten.pulchi.BuildConfig
+import uz.angrykitten.pulchi.ui.components.PulchiBottomSheet
+import uz.angrykitten.pulchi.ui.components.PulchiChip
+import uz.angrykitten.pulchi.ui.components.PulchiSectionHeader
+import uz.angrykitten.pulchi.ui.components.PulchiSegmentedControl
+import uz.angrykitten.pulchi.ui.components.PulchiSettingsRow
+import uz.angrykitten.pulchi.ui.components.PulchiSurfaceCard
+import uz.angrykitten.pulchi.ui.theme.PulchiAccentPreset
+import uz.angrykitten.pulchi.ui.theme.PulchiTheme
 
-private val categoryColorPalette = listOf(
-    "#FF6B6B", "#FF5C5C", "#F5A623", "#F59E0B",
-    "#34D399", "#00E5A0", "#60A5FA", "#38BDF8",
-    "#4ECDC4", "#A78BFA", "#F472B6", "#9CA3AF",
-    "#FB923C", "#FCD34D"
-)
-
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(
+    onNavigateBudgets: () -> Unit = {},
+    onNavigateWallets: () -> Unit = {},
+    onNavigateCategoriesTags: () -> Unit = {},
+    onNavigateRecurring: () -> Unit = {},
+    onNavigateSecurity: () -> Unit = {},
+    onNavigateBackup: () -> Unit = {},
+    onNavigateCsvImport: () -> Unit = {},
+    onNavigatePrivacyPromise: () -> Unit = {},
+    viewModel: SettingsViewModel = hiltViewModel()
+) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val colors = PulchiTheme.colors
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
-    var showCurrencyMenu by remember { mutableStateOf(false) }
+    var showAppearanceSheet by remember { mutableStateOf(false) }
+    var showCurrencySheet by remember { mutableStateOf(false) }
+    var showCycleDayDialog by remember { mutableStateOf(false) }
+    var showTimePicker by remember { mutableStateOf(false) }
     var showClearDialog by remember { mutableStateOf(false) }
-    var editingLimit by remember { mutableStateOf<Category?>(null) }
-    var limitInputText by remember { mutableStateOf("") }
 
-    // Category management state
-    var editingCategory by remember { mutableStateOf<Category?>(null) }
-    var addingCategoryType by remember { mutableStateOf<TransactionType?>(null) }
+    val notifLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            viewModel.setNotificationsEnabled(true, uiState.notificationHour, uiState.notificationMinute)
+        } else {
+            scope.launch { snackbarHostState.showSnackbar("Notification permission denied") }
+        }
+    }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        containerColor = MaterialTheme.colorScheme.background
+        containerColor = colors.surface0
     ) { padding ->
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp)
+                .padding(padding),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 120.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text("Settings", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onSurface)
+            item {
+                Column {
+                    Text("Profile & Settings", style = MaterialTheme.typography.headlineMedium, color = colors.contentPrimary)
+                    Text(
+                        "100% offline • No account required",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.contentSecondary
+                    )
+                }
+            }
 
-            // ── Preferences ──────────────────────────────────────────────
-            SettingsSection(title = "Preferences") {
-                // Currency
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { showCurrencyMenu = true }
-                        .padding(vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Currency", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-                    Box {
-                        Text(uiState.currencySymbol, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
-                        DropdownMenu(expanded = showCurrencyMenu, onDismissRequest = { showCurrencyMenu = false }) {
-                            currencyOptions.forEach { symbol ->
-                                DropdownMenuItem(
-                                    text = { Text(symbol) },
-                                    onClick = { viewModel.setCurrency(symbol); showCurrencyMenu = false }
-                                )
+            item {
+                PulchiSectionHeader(title = "Appearance & Feel")
+                Spacer(Modifier.height(6.dp))
+                PulchiSurfaceCard(containerColor = colors.surface1) {
+                    PulchiSettingsRow(
+                        title = "Appearance",
+                        subtitle = "${uiState.themeMode.replaceFirstChar { it.uppercase() }} • ${uiState.accentPreset.displayName}",
+                        icon = Icons.Rounded.Palette,
+                        onClick = { showAppearanceSheet = true }
+                    )
+                    PulchiSettingsRow(
+                        title = "Privacy mode",
+                        subtitle = "Mask balances and transaction amounts",
+                        icon = Icons.Rounded.VisibilityOff,
+                        trailing = {
+                            Switch(
+                                checked = uiState.privacyModeEnabled,
+                                onCheckedChange = viewModel::setPrivacyModeEnabled,
+                                colors = SwitchDefaults.colors(checkedTrackColor = colors.accentPrimary)
+                            )
+                        }
+                    )
+                }
+            }
+
+            item {
+                PulchiSectionHeader(title = "Money & Organization")
+                Spacer(Modifier.height(6.dp))
+                PulchiSurfaceCard(containerColor = colors.surface1) {
+                    PulchiSettingsRow(
+                        title = "Primary currency",
+                        subtitle = uiState.currencySymbol,
+                        icon = Icons.Rounded.CurrencyExchange,
+                        onClick = { showCurrencySheet = true }
+                    )
+                    PulchiSettingsRow(
+                        title = "Budget cycle start day",
+                        subtitle = "Day ${uiState.monthStartDay} of each month",
+                        icon = Icons.Rounded.CalendarMonth,
+                        onClick = { showCycleDayDialog = true }
+                    )
+                    PulchiSettingsRow(
+                        title = "Wallets & accounts",
+                        subtitle = "Manage balances, currencies, and order",
+                        icon = Icons.Rounded.AccountBalanceWallet,
+                        onClick = onNavigateWallets
+                    )
+                    PulchiSettingsRow(
+                        title = "Monthly budgets",
+                        subtitle = "Category limits, rollover & 50/30/20",
+                        icon = Icons.Rounded.PieChart,
+                        onClick = onNavigateBudgets
+                    )
+                    PulchiSettingsRow(
+                        title = "Categories & tags",
+                        subtitle = "${uiState.categories.size} categories • ${uiState.tags.size} tags",
+                        icon = Icons.Rounded.Category,
+                        onClick = onNavigateCategoriesTags
+                    )
+                    PulchiSettingsRow(
+                        title = "Recurring rules",
+                        subtitle = "Automated bills, salary & subscriptions",
+                        icon = Icons.Rounded.Repeat,
+                        onClick = onNavigateRecurring
+                    )
+                }
+            }
+
+            item {
+                PulchiSectionHeader(title = "Notifications")
+                Spacer(Modifier.height(6.dp))
+                PulchiSurfaceCard(containerColor = colors.surface1) {
+                    PulchiSettingsRow(
+                        title = "Daily reminder",
+                        subtitle = String.format("%02d:%02d", uiState.notificationHour, uiState.notificationMinute),
+                        icon = Icons.Rounded.Notifications,
+                        onClick = { showTimePicker = true },
+                        trailing = {
+                            Switch(
+                                checked = uiState.notificationsEnabled,
+                                onCheckedChange = { wantEnable ->
+                                    if (!wantEnable) {
+                                        viewModel.setNotificationsEnabled(false, uiState.notificationHour, uiState.notificationMinute)
+                                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
+                                        != PackageManager.PERMISSION_GRANTED
+                                    ) {
+                                        notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    } else {
+                                        viewModel.setNotificationsEnabled(true, uiState.notificationHour, uiState.notificationMinute)
+                                    }
+                                },
+                                colors = SwitchDefaults.colors(checkedTrackColor = colors.accentPrimary)
+                            )
+                        }
+                    )
+                }
+            }
+
+            item {
+                PulchiSectionHeader(title = "Security & Data")
+                Spacer(Modifier.height(6.dp))
+                PulchiSurfaceCard(containerColor = colors.surface1) {
+                    PulchiSettingsRow(
+                        title = "App lock & security",
+                        subtitle = "Biometrics, PIN lock & screenshot protection",
+                        icon = Icons.Rounded.Lock,
+                        onClick = onNavigateSecurity
+                    )
+                    PulchiSettingsRow(
+                        title = "Backup & restore",
+                        subtitle = "Encrypted .pulchi archive & PDF monthly report",
+                        icon = Icons.Rounded.Backup,
+                        onClick = onNavigateBackup
+                    )
+                    PulchiSettingsRow(
+                        title = "Import CSV",
+                        subtitle = "Import transactions from bank or other apps",
+                        icon = Icons.Rounded.FileUpload,
+                        onClick = onNavigateCsvImport
+                    )
+                    PulchiSettingsRow(
+                        title = "Privacy promise",
+                        subtitle = "Your data never leaves this phone",
+                        icon = Icons.Rounded.Shield,
+                        onClick = onNavigatePrivacyPromise
+                    )
+                }
+            }
+
+            item {
+                PulchiSectionHeader(title = "Utilities")
+                Spacer(Modifier.height(6.dp))
+                PulchiSurfaceCard(containerColor = colors.surface1) {
+                    PulchiSettingsRow(
+                        title = "Load sample data",
+                        subtitle = "Populate demo transactions if ledger is empty",
+                        icon = Icons.Rounded.Science,
+                        onClick = {
+                            viewModel.seedDemoData {
+                                scope.launch { snackbarHostState.showSnackbar("Sample data ready") }
                             }
                         }
-                    }
+                    )
+                    PulchiSettingsRow(
+                        title = "Clear all transactions",
+                        subtitle = "Remove all transactions and budget limits",
+                        icon = Icons.Rounded.DeleteForever,
+                        onClick = { showClearDialog = true }
+                    )
                 }
+            }
 
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
+            item {
+                Text(
+                    text = "Pulchi v${BuildConfig.VERSION_NAME}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.contentTertiary,
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                )
+            }
+        }
+    }
 
-                // Month start day
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+    if (showAppearanceSheet) {
+        PulchiBottomSheet(onDismissRequest = { showAppearanceSheet = false }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Text("Appearance", style = MaterialTheme.typography.headlineSmall, color = colors.contentPrimary)
+
+                PulchiSegmentedControl(
+                    options = listOf("dark", "light", "system"),
+                    selectedOption = uiState.themeMode,
+                    onOptionSelected = viewModel::setThemeMode,
+                    labelFor = { it.replaceFirstChar { c -> c.uppercase() } }
+                )
+
+                Text("Accent", style = MaterialTheme.typography.labelLarge, color = colors.contentSecondary)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Column {
-                        Text("Month starts on", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-                        Text("Day ${uiState.monthStartDay}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = { if (uiState.monthStartDay > 1) viewModel.setMonthStartDay(uiState.monthStartDay - 1) }) { Text("-") }
-                        Text("${uiState.monthStartDay}", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(horizontal = 8.dp))
-                        TextButton(onClick = { if (uiState.monthStartDay < 28) viewModel.setMonthStartDay(uiState.monthStartDay + 1) }) { Text("+") }
-                    }
-                }
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
-
-                // Theme
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Theme", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("Dark", "Light", "System").forEach { label ->
-                            val mode = label.lowercase()
-                            FilterChip(
-                                selected = uiState.themeMode == mode,
-                                onClick = { viewModel.setThemeMode(mode) },
-                                label = { Text(label) },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-                                    selectedLabelColor = MaterialTheme.colorScheme.primary
-                                )
+                    PulchiAccentPreset.entries.forEach { preset ->
+                        val swatch = if (colors.isDark) preset.darkPrimary else preset.lightPrimary
+                        val selected = uiState.accentPreset == preset
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.clickable { viewModel.setAccentPreset(preset) }
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(swatch)
+                                    .border(
+                                        width = if (selected) 2.5.dp else 0.dp,
+                                        color = if (selected) colors.contentPrimary else Color.Transparent,
+                                        shape = CircleShape
+                                    )
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                preset.displayName.substringBefore(" "),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (selected) colors.contentPrimary else colors.contentTertiary
                             )
                         }
                     }
                 }
-            }
 
-            // ── Expense Categories ───────────────────────────────────────
-            SettingsSection(title = "Expense Categories") {
-                val expenseCats = uiState.categories.filter { it.type == TransactionType.EXPENSE }
-                expenseCats.forEachIndexed { index, cat ->
-                    CategoryRow(
-                        category = cat,
-                        onEdit = { editingCategory = cat },
-                        onDelete = {
-                            viewModel.deleteCategory(cat) {
-                                scope.launch {
-                                    snackbarHostState.showSnackbar("Default categories cannot be deleted")
-                                }
-                            }
-                        }
-                    )
-                    if (index < expenseCats.lastIndex) {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
-                    }
-                }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
-                TextButton(
-                    onClick = { addingCategoryType = TransactionType.EXPENSE },
-                    modifier = Modifier.fillMaxWidth()
+                Text("Home Hero Metric", style = MaterialTheme.typography.labelLarge, color = colors.contentSecondary)
+                PulchiSegmentedControl(
+                    options = listOf("safe_to_spend", "balance"),
+                    selectedOption = uiState.homeHeroMode,
+                    onOptionSelected = viewModel::setHomeHeroMode,
+                    labelFor = { if (it == "safe_to_spend") "Safe to spend" else "Total balance" }
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Add expense category", color = MaterialTheme.colorScheme.primary)
-                }
-            }
-
-            // ── Income Categories ────────────────────────────────────────
-            SettingsSection(title = "Income Categories") {
-                val incomeCats = uiState.categories.filter { it.type == TransactionType.INCOME }
-                incomeCats.forEachIndexed { index, cat ->
-                    CategoryRow(
-                        category = cat,
-                        onEdit = { editingCategory = cat },
-                        onDelete = {
-                            viewModel.deleteCategory(cat) {
-                                scope.launch {
-                                    snackbarHostState.showSnackbar("Default categories cannot be deleted")
-                                }
-                            }
-                        }
-                    )
-                    if (index < incomeCats.lastIndex) {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+                    Column {
+                        Text("AMOLED Pure Black", style = MaterialTheme.typography.bodyLarge, color = colors.contentPrimary)
+                        Text("True #000000 dark canvas", style = MaterialTheme.typography.bodySmall, color = colors.contentSecondary)
                     }
+                    Switch(checked = uiState.amoledEnabled, onCheckedChange = viewModel::setAmoledEnabled)
                 }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
-                TextButton(
-                    onClick = { addingCategoryType = TransactionType.INCOME },
-                    modifier = Modifier.fillMaxWidth()
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Add income category", color = MaterialTheme.colorScheme.primary)
-                }
-            }
-
-            // ── Budget Limits ────────────────────────────────────────────
-            SettingsSection(title = "Budget Limits") {
-                val expenseCategories = uiState.categories.filter { it.type == TransactionType.EXPENSE }
-                expenseCategories.forEachIndexed { index, cat ->
-                    val limit = uiState.limits.find { it.categoryId == cat.id }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                editingLimit = cat
-                                limitInputText = limit?.money?.toMajorDouble()?.toString() ?: ""
-                            }
-                            .padding(vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("${cat.icon} ${cat.name}", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-                        Text(
-                            text = if (limit != null) "${uiState.currencySymbol}${String.format("%.0f", limit.money.toMajorDouble())}/mo" else "Set limit",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (limit != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    Column {
+                        Text("Material You Dynamic Color", style = MaterialTheme.typography.bodyLarge, color = colors.contentPrimary)
+                        Text("Blend system wallpaper accent", style = MaterialTheme.typography.bodySmall, color = colors.contentSecondary)
                     }
-                    if (index < expenseCategories.lastIndex) {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+                    Switch(checked = uiState.dynamicColorEnabled, onCheckedChange = viewModel::setDynamicColorEnabled)
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text("Tactile Haptics", style = MaterialTheme.typography.bodyLarge, color = colors.contentPrimary)
+                        Text("Subtle feedback on keypad & charts", style = MaterialTheme.typography.bodySmall, color = colors.contentSecondary)
                     }
+                    Switch(checked = uiState.hapticsEnabled, onCheckedChange = viewModel::setHapticsEnabled)
                 }
-            }
 
-            // ── Data ─────────────────────────────────────────────────────
-            SettingsSection(title = "Data") {
-                TextButton(onClick = { viewModel.exportCsv(context) }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Export to CSV", color = MaterialTheme.colorScheme.primary)
-                }
-                TextButton(onClick = { showClearDialog = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Clear all data", color = MaterialTheme.colorScheme.expense)
-                }
+                Spacer(Modifier.height(16.dp))
             }
-
-            Spacer(Modifier.height(80.dp))
         }
     }
 
-    // ── Budget Limit Dialog ──────────────────────────────────────────────
-    if (editingLimit != null) {
+    if (showCurrencySheet) {
+        PulchiBottomSheet(onDismissRequest = { showCurrencySheet = false }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text("Primary Currency", style = MaterialTheme.typography.headlineSmall, color = colors.contentPrimary)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    currencyOptions.forEach { symbol ->
+                        PulchiChip(
+                            label = symbol,
+                            selected = uiState.currencySymbol == symbol,
+                            onClick = {
+                                viewModel.setCurrency(symbol)
+                                showCurrencySheet = false
+                            }
+                        )
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+            }
+        }
+    }
+
+    if (showCycleDayDialog) {
         AlertDialog(
-            onDismissRequest = { editingLimit = null },
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-            title = { Text("Set limit for ${editingLimit!!.name}") },
+            onDismissRequest = { showCycleDayDialog = false },
+            containerColor = colors.surface1,
+            title = { Text("Budget Cycle Start Day", color = colors.contentPrimary) },
             text = {
-                OutlinedTextField(
-                    value = limitInputText,
-                    onValueChange = { limitInputText = it },
-                    label = { Text("Monthly limit") },
-                    prefix = { Text(uiState.currencySymbol) },
-                    singleLine = true,
-                    colors = pulchiOutlinedTextFieldColors()
-                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(1, 5, 10, 15, 20, 25).forEach { day ->
+                        PulchiChip(
+                            label = "Day $day",
+                            selected = uiState.monthStartDay == day,
+                            onClick = {
+                                viewModel.setMonthStartDay(day)
+                                showCycleDayDialog = false
+                            }
+                        )
+                    }
+                }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    val amount = limitInputText.toDoubleOrNull()
-                    if (amount != null && amount > 0) viewModel.setLimit(editingLimit!!.id, amount)
-                    editingLimit = null
-                }) { Text("Save") }
-            },
-            dismissButton = {
-                Row {
-                    if (uiState.limits.any { it.categoryId == editingLimit!!.id }) {
-                        TextButton(onClick = { viewModel.removeLimit(editingLimit!!.id); editingLimit = null }) {
-                            Text("Remove", color = MaterialTheme.colorScheme.expense)
-                        }
-                    }
-                    TextButton(onClick = { editingLimit = null }) { Text("Cancel") }
-                }
+                TextButton(onClick = { showCycleDayDialog = false }) { Text("Done", color = colors.accentPrimary) }
             }
         )
     }
 
-    // ── Clear Data Dialog ────────────────────────────────────────────────
+    if (showTimePicker) {
+        val timeState = rememberTimePickerState(
+            initialHour = uiState.notificationHour,
+            initialMinute = uiState.notificationMinute,
+            is24Hour = true
+        )
+        AlertDialog(
+            onDismissRequest = { showTimePicker = false },
+            containerColor = colors.surface1,
+            title = { Text("Reminder Time", color = colors.contentPrimary) },
+            text = { TimePicker(state = timeState) },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.setNotificationTime(timeState.hour, timeState.minute, uiState.notificationsEnabled)
+                    showTimePicker = false
+                }) { Text("Save", color = colors.accentPrimary) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTimePicker = false }) { Text("Cancel") }
+            }
+        )
+    }
+
     if (showClearDialog) {
         AlertDialog(
             onDismissRequest = { showClearDialog = false },
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-            title = { Text("Clear all data?") },
-            text = { Text("This will permanently delete all transactions and budget limits.", style = MaterialTheme.typography.bodyMedium) },
+            containerColor = colors.surface1,
+            title = { Text("Clear all data?", color = colors.contentPrimary) },
+            text = {
+                Text(
+                    "This removes all transactions and budget limits permanently.",
+                    color = colors.contentSecondary
+                )
+            },
             confirmButton = {
-                TextButton(onClick = { viewModel.clearAllData { showClearDialog = false } }) {
-                    Text("Clear", color = MaterialTheme.colorScheme.expense)
+                Button(
+                    onClick = {
+                        viewModel.clearAllData {
+                            showClearDialog = false
+                            scope.launch { snackbarHostState.showSnackbar("Ledger cleared") }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.negative)
+                ) {
+                    Text("Clear")
                 }
             },
             dismissButton = {
@@ -293,172 +509,4 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
             }
         )
     }
-
-    // ── Edit Category Dialog ─────────────────────────────────────────────
-    if (editingCategory != null) {
-        CategoryEditDialog(
-            category = editingCategory,
-            onSave = { name, icon, colorHex ->
-                viewModel.updateCategory(editingCategory!!.copy(name = name, icon = icon, colorHex = colorHex))
-                editingCategory = null
-            },
-            onDismiss = { editingCategory = null }
-        )
-    }
-
-    // ── Add Category Dialog ──────────────────────────────────────────────
-    if (addingCategoryType != null) {
-        val type = addingCategoryType!!
-        CategoryEditDialog(
-            category = null,
-            onSave = { name, icon, colorHex ->
-                viewModel.addCategory(Category(name = name, icon = icon, colorHex = colorHex, type = type, isDefault = false))
-                addingCategoryType = null
-            },
-            onDismiss = { addingCategoryType = null }
-        )
-    }
-}
-
-@Composable
-private fun SettingsSection(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(bottom = 8.dp)
-        )
-        Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-            shape = RoundedCornerShape(16.dp)
-        ) {
-            Column(modifier = Modifier.padding(horizontal = 16.dp), content = content)
-        }
-    }
-}
-
-@Composable
-private fun CategoryRow(
-    category: Category,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit
-) {
-    val catColor = remember(category.colorHex) {
-        runCatching { Color(android.graphics.Color.parseColor(category.colorHex)) }.getOrDefault(Color.Gray)
-    }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(enabled = !category.isDefault, onClick = onEdit)
-            .padding(vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .background(catColor.copy(alpha = 0.18f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(category.icon, style = MaterialTheme.typography.bodyLarge)
-        }
-        Text(
-            text = category.name,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f)
-        )
-        if (category.isDefault) {
-            Icon(
-                Icons.Default.Lock,
-                contentDescription = "Default — cannot delete",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                modifier = Modifier.size(16.dp)
-            )
-        } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
-                IconButton(onClick = onEdit, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.Default.Edit, contentDescription = "Edit", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
-                }
-                IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.Default.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.expense, modifier = Modifier.size(16.dp))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CategoryEditDialog(
-    category: Category?,
-    onSave: (name: String, icon: String, colorHex: String) -> Unit,
-    onDismiss: () -> Unit
-) {
-    var name by remember { mutableStateOf(category?.name ?: "") }
-    var icon by remember { mutableStateOf(category?.icon ?: "📦") }
-    var colorHex by remember { mutableStateOf(category?.colorHex ?: "#9CA3AF") }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-        title = { Text(if (category == null) "Add Category" else "Edit Category") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                // Emoji + Name
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = icon,
-                        onValueChange = { if (it.length <= 2) icon = it },
-                        modifier = Modifier.width(72.dp),
-                        label = { Text("Icon") },
-                        singleLine = true,
-                        colors = pulchiOutlinedTextFieldColors()
-                    )
-                    OutlinedTextField(
-                        value = name,
-                        onValueChange = { name = it },
-                        modifier = Modifier.weight(1f),
-                        label = { Text("Name") },
-                        singleLine = true,
-                        colors = pulchiOutlinedTextFieldColors()
-                    )
-                }
-
-                // Color palette
-                Text("Color", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    categoryColorPalette.chunked(7).forEach { row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            row.forEach { hex ->
-                                val c = runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrDefault(Color.Gray)
-                                Box(
-                                    modifier = Modifier
-                                        .size(32.dp)
-                                        .clip(CircleShape)
-                                        .background(c)
-                                        .then(
-                                            if (colorHex == hex)
-                                                Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
-                                            else Modifier
-                                        )
-                                        .clickable { colorHex = hex }
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { if (name.isNotBlank()) onSave(name.trim(), icon.ifEmpty { "📦" }, colorHex) },
-                enabled = name.isNotBlank()
-            ) { Text("Save", color = MaterialTheme.colorScheme.primary) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
-        }
-    )
 }
