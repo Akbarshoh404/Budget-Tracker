@@ -3,40 +3,188 @@ package uz.angrykitten.pulchi.ui.screens.goals
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import uz.angrykitten.pulchi.data.datastore.UserPreferences
-import uz.angrykitten.pulchi.data.repository.BudgetRepository
+import uz.angrykitten.pulchi.data.repository.CategoryTagRepository
+import uz.angrykitten.pulchi.data.repository.GoalsRepository
+import uz.angrykitten.pulchi.domain.model.Category
 import uz.angrykitten.pulchi.domain.model.Debt
+import uz.angrykitten.pulchi.domain.model.DebtDirection
+import uz.angrykitten.pulchi.domain.model.RecurringFrequency
+import uz.angrykitten.pulchi.domain.model.RecurringTransaction
 import uz.angrykitten.pulchi.domain.model.SavingsGoal
+import uz.angrykitten.pulchi.domain.usecase.DebtSimulationComparison
+import uz.angrykitten.pulchi.domain.usecase.SimulateDebtPayoffUseCase
+import java.util.Calendar
 import javax.inject.Inject
+
+enum class GoalsTab(val label: String) {
+    SAVINGS("Savings"),
+    DEBTS("Debts"),
+    RECURRING("Recurring")
+}
+
+data class MilestoneEvent(
+    val goalName: String,
+    val percent: Int
+)
 
 data class GoalsUiState(
     val savingsGoals: List<SavingsGoal> = emptyList(),
     val debts: List<Debt> = emptyList(),
-    val recurringCount: Int = 0,
-    val currencySymbol: String = "$"
+    val recurring: List<RecurringTransaction> = emptyList(),
+    val categories: List<Category> = emptyList(),
+    val currencySymbol: String = "$",
+    val monthlyPayoffBudgetMinor: Long = 0L,
+    val debtSimulation: DebtSimulationComparison? = null
 )
 
 @HiltViewModel
 class GoalsViewModel @Inject constructor(
-    private val repository: BudgetRepository,
-    private val prefs: UserPreferences
+    private val goalsRepository: GoalsRepository,
+    private val categoryTagRepository: CategoryTagRepository,
+    private val prefs: UserPreferences,
+    private val simulateDebtPayoff: SimulateDebtPayoffUseCase
 ) : ViewModel() {
 
+    private val customBudgetMinor = MutableStateFlow<Long?>(null)
+    private val _milestoneEvents = MutableSharedFlow<MilestoneEvent>(extraBufferCapacity = 4)
+    val milestoneEvents: SharedFlow<MilestoneEvent> = _milestoneEvents.asSharedFlow()
+
     val uiState: StateFlow<GoalsUiState> = combine(
-        repository.getAllSavingsGoals(),
-        repository.getAllDebts(),
-        repository.getAllRecurring(),
-        prefs.currencySymbol
-    ) { goals, debts, recurring, currency ->
+        goalsRepository.getAllSavingsGoals(),
+        goalsRepository.getAllDebts(),
+        goalsRepository.getAllRecurring(),
+        categoryTagRepository.getAllCategories(),
+        prefs.currencySymbol,
+        customBudgetMinor
+    ) { values ->
+        @Suppress("UNCHECKED_CAST")
+        val goals = values[0] as List<SavingsGoal>
+        @Suppress("UNCHECKED_CAST")
+        val debts = values[1] as List<Debt>
+        @Suppress("UNCHECKED_CAST")
+        val recurring = values[2] as List<RecurringTransaction>
+        @Suppress("UNCHECKED_CAST")
+        val categories = values[3] as List<Category>
+        val currency = values[4] as String
+        val customBudget = values[5] as Long?
+
+        val iOweTotal = debts.filter { it.direction == DebtDirection.I_OWE && it.remainingAmountMinor > 0L }
+            .sumOf { it.remainingAmountMinor }
+        val defaultBudget = if (iOweTotal > 0L) (iOweTotal / 12L).coerceAtLeast(100_00L) else 0L
+        val effectiveBudget = customBudget ?: defaultBudget
+        val simulation = if (iOweTotal > 0L && effectiveBudget > 0L) {
+            simulateDebtPayoff(debts, effectiveBudget)
+        } else {
+            null
+        }
+
         GoalsUiState(
             savingsGoals = goals,
             debts = debts,
-            recurringCount = recurring.count { !it.isPaused },
-            currencySymbol = currency
+            recurring = recurring,
+            categories = categories,
+            currencySymbol = currency,
+            monthlyPayoffBudgetMinor = effectiveBudget,
+            debtSimulation = simulation
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), GoalsUiState())
+
+    fun setMonthlyPayoffBudget(budgetMinor: Long) {
+        customBudgetMinor.value = budgetMinor.coerceAtLeast(100L)
+    }
+
+    fun insertGoal(goal: SavingsGoal) = viewModelScope.launch {
+        goalsRepository.insertSavingsGoal(goal)
+    }
+
+    fun updateGoal(goal: SavingsGoal) = viewModelScope.launch {
+        goalsRepository.updateSavingsGoal(goal)
+    }
+
+    fun deleteGoal(goal: SavingsGoal) = viewModelScope.launch {
+        goalsRepository.deleteSavingsGoal(goal)
+    }
+
+    fun addToSaved(goal: SavingsGoal, amountMinor: Long) = viewModelScope.launch {
+        if (amountMinor <= 0L) return@launch
+        goalsRepository.addToSaved(goal.id, amountMinor)
+        if (goal.targetAmountMinor <= 0L) return@launch
+        val newSaved = goal.savedAmountMinor + amountMinor
+        val pct = ((newSaved * 100.0) / goal.targetAmountMinor).toInt()
+        val milestones = listOf(25 to 1, 50 to 2, 75 to 4, 100 to 8)
+        var newMask = goal.celebratedMask
+        var highestReached = 0
+        for ((threshold, bit) in milestones) {
+            if (pct >= threshold && (goal.celebratedMask and bit) == 0) {
+                newMask = newMask or bit
+                highestReached = threshold
+            }
+        }
+        if (newMask != goal.celebratedMask) {
+            goalsRepository.updateCelebratedMask(goal.id, newMask)
+            if (highestReached > 0) {
+                _milestoneEvents.tryEmit(MilestoneEvent(goal.name, highestReached))
+            }
+        }
+    }
+
+    fun insertDebt(debt: Debt) = viewModelScope.launch {
+        goalsRepository.insertDebt(debt)
+    }
+
+    fun updateDebt(debt: Debt) = viewModelScope.launch {
+        goalsRepository.updateDebt(debt)
+    }
+
+    fun deleteDebt(debt: Debt) = viewModelScope.launch {
+        goalsRepository.deleteDebt(debt)
+    }
+
+    fun updateDebtRemaining(debtId: Long, remainingMinor: Long) = viewModelScope.launch {
+        goalsRepository.updateDebtRemaining(debtId, remainingMinor.coerceAtLeast(0L))
+    }
+
+    fun togglePauseRecurring(r: RecurringTransaction) = viewModelScope.launch {
+        goalsRepository.updateRecurring(r.copy(isPaused = !r.isPaused))
+    }
+
+    fun skipNextOccurrence(r: RecurringTransaction) = viewModelScope.launch {
+        val next = advanceDate(r.nextDue, r.frequency)
+        goalsRepository.updateRecurring(r.copy(nextDue = next))
+    }
+
+    fun deleteRecurring(r: RecurringTransaction) = viewModelScope.launch {
+        goalsRepository.deleteRecurring(r)
+    }
+
+    fun insertRecurring(r: RecurringTransaction) = viewModelScope.launch {
+        goalsRepository.insertRecurring(r)
+    }
+
+    fun updateRecurring(r: RecurringTransaction) = viewModelScope.launch {
+        goalsRepository.updateRecurring(r)
+    }
+
+    companion object {
+        fun advanceDate(fromMs: Long, frequency: RecurringFrequency): Long {
+            val cal = Calendar.getInstance().apply { timeInMillis = fromMs }
+            when (frequency) {
+                RecurringFrequency.DAILY -> cal.add(Calendar.DAY_OF_YEAR, 1)
+                RecurringFrequency.WEEKLY -> cal.add(Calendar.WEEK_OF_YEAR, 1)
+                RecurringFrequency.MONTHLY -> cal.add(Calendar.MONTH, 1)
+                RecurringFrequency.YEARLY -> cal.add(Calendar.YEAR, 1)
+            }
+            return cal.timeInMillis
+        }
+    }
 }

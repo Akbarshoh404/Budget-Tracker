@@ -53,4 +53,9 @@ class RecurringTransactionsViewModel @Inject constructor(
     fun togglePause(r: RecurringTransaction) = viewModelScope.launch {
         repository.updateRecurring(r.copy(isPaused = !r.isPaused))
     }
+
+    fun skipNextOccurrence(r: RecurringTransaction) = viewModelScope.launch {
+        val next = uz.angrykitten.pulchi.ui.screens.goals.GoalsViewModel.advanceDate(r.nextDue, r.frequency)
+        repository.updateRecurring(r.copy(nextDue = next))
+    }
 }

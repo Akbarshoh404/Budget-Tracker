@@ -21,7 +21,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import uz.angrykitten.pulchi.domain.model.Debt
+import uz.angrykitten.pulchi.domain.model.DebtDirection
 import uz.angrykitten.pulchi.domain.model.Money
+import uz.angrykitten.pulchi.ui.components.PulchiSegmentedControl
 import uz.angrykitten.pulchi.ui.theme.PulchiPurple
 import uz.angrykitten.pulchi.ui.theme.expense
 import uz.angrykitten.pulchi.ui.theme.pulchiOutlinedTextFieldColors
@@ -49,6 +51,7 @@ fun AddEditDebtSheet(
     var remainingText by remember { mutableStateOf(debt?.remainingMoney?.toMajorDouble()?.let { if (it == 0.0) "" else it.toString() } ?: "") }
     var interestText by remember { mutableStateOf(debt?.interestRate?.let { if (it == 0.0) "" else it.toString() } ?: "") }
     var colorHex by remember { mutableStateOf(debt?.colorHex ?: "#FF5C5C") }
+    var direction by remember { mutableStateOf(debt?.direction ?: DebtDirection.I_OWE) }
     var hasDueDate by remember { mutableStateOf(debt?.dueDate != null) }
     var dueDateMs by remember { mutableStateOf(debt?.dueDate ?: System.currentTimeMillis()) }
     var showDatePicker by remember { mutableStateOf(false) }
@@ -77,6 +80,13 @@ fun AddEditDebtSheet(
                 if (debt == null) "New Debt" else "Edit Debt",
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onSurface
+            )
+
+            PulchiSegmentedControl(
+                options = listOf(DebtDirection.I_OWE, DebtDirection.OWED_TO_ME),
+                selectedOption = direction,
+                onOptionSelected = { direction = it },
+                labelFor = { if (it == DebtDirection.I_OWE) "I owe" else "Owed to me" }
             )
 
             OutlinedTextField(
@@ -186,7 +196,8 @@ fun AddEditDebtSheet(
                         remainingAmountMinor = Money.fromMajor(remaining).minorUnits,
                         interestRate = interest,
                         colorHex = colorHex,
-                        dueDate = if (hasDueDate) dueDateMs else null
+                        dueDate = if (hasDueDate) dueDateMs else null,
+                        direction = direction
                     )
                     onSave(newDebt)
                     onDismiss()
