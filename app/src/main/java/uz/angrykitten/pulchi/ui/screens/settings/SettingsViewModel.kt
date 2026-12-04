@@ -9,6 +9,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import uz.angrykitten.pulchi.data.datastore.UserPreferences
+import uz.angrykitten.pulchi.data.fx.ExchangeRateRepository
+import uz.angrykitten.pulchi.data.fx.FxRefreshResult
+import uz.angrykitten.pulchi.data.fx.FxStatus
 import uz.angrykitten.pulchi.data.local.DemoDataSeeder
 import uz.angrykitten.pulchi.data.repository.BudgetRepository
 import uz.angrykitten.pulchi.data.repository.CategoryTagRepository
@@ -44,7 +47,7 @@ data class SettingsUiState(
     val reduceMotion: Boolean = false
 )
 
-val currencyOptions = listOf("$", "€", "£", "₸", "UZS", "₩", "¥")
+val currencyOptions = listOf("$", "UZS", "€", "£", "₽", "₸", "₺", "₹", "₩", "¥")
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
@@ -53,8 +56,17 @@ class SettingsViewModel @Inject constructor(
     private val budgetRepository: BudgetRepository,
     private val prefs: UserPreferences,
     private val workScheduler: WorkScheduler,
-    private val demoDataSeeder: DemoDataSeeder
+    private val demoDataSeeder: DemoDataSeeder,
+    private val exchangeRates: ExchangeRateRepository
 ) : ViewModel() {
+
+    /** Exchange-rate freshness for the "Exchange rates" row. */
+    val fxStatus: StateFlow<FxStatus> = exchangeRates.status
+    val fxOnline: StateFlow<Boolean> = exchangeRates.online
+
+    fun refreshRates(onResult: (FxRefreshResult) -> Unit) = viewModelScope.launch {
+        onResult(exchangeRates.refresh())
+    }
 
     private val appearanceFlow = combine(
         prefs.themeMode,

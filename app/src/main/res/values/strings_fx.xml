@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Exchange rates -->
+    <string name="fx_rates_title">Exchange rates</string>
+    <string name="fx_updated_at">Updated %1$s</string>
+    <string name="fx_builtin_rates">Built-in rates · connect once to update</string>
+    <string name="fx_offline_suffix">offline</string>
+    <string name="fx_refreshing">Updating…</string>
+    <string name="fx_refresh">Refresh rates</string>
+    <string name="fx_refresh_done">Exchange rates updated</string>
+    <string name="fx_refresh_offline">No internet — keeping saved rates</string>
+    <string name="fx_refresh_failed">Couldn\'t reach the rates service — keeping saved rates</string>
+    <string name="fx_auto_rate">Auto (live rate)</string>
+    <string name="fx_auto_rate_sub">Kept up to date whenever you\'re online</string>
+    <string name="fx_rate_value">1 %1$s = %2$s %3$s</string>
+    <string name="fx_meta_auto">%1$s · %2$s · auto</string>
+
+    <!-- Add sheet: entry currency -->
+    <string name="fx_entry_currency">Amount currency</string>
+    <string name="fx_entry_currency_cd">Change the currency the amount is entered in: %1$s</string>
+    <string name="fx_entry_wallet_hint">Saved to the wallet in %1$s</string>
+    <string name="fx_converted_preview">≈ %1$s</string>
+
+    <!-- Add sheet: form -->
+    <string name="tx_name_hint">Name, e.g. Coffee at Bon</string>
+    <string name="tx_note_hint">Note, e.g. Lunch with team</string>
+    <string name="tx_clear_form">Clear</string>
+    <string name="tx_clear_form_cd">Clear amount, name, note, tags and split</string>
+    <string name="tx_date_pick">Pick date…</string>
+    <string name="tx_person_hint">e.g. Aziz</string>
+    <string name="tx_category_hint">e.g. Groceries</string>
+    <string name="tx_tag_hint">e.g. vacation</string>
+
+    <!-- Wallet form -->
+    <string name="wallet_name_hint">e.g. Visa card</string>
+    <string name="wallet_balance_hint">e.g. 1,500</string>
+    <string name="wallet_rate_hint">e.g. 12,700</string>
+
+    <!-- Rate freshness / offline reminders -->
+    <string name="fx_state_live_title">Live exchange rates</string>
+    <string name="fx_state_offline_title">Offline · using saved rates</string>
+    <string name="fx_state_offline_line">Rates from %1$s. They\'ll update by themselves when you\'re back online.</string>
+    <string name="fx_state_stale_title">Saved rates may be out of date</string>
+    <string name="fx_state_stale_line">Rates from %1$s. Tap refresh to get today\'s.</string>
+    <string name="fx_state_builtin_title">Approximate rates</string>
+    <string name="fx_state_builtin_line">Built-in rates. Connect once to get today\'s rates; they\'re saved for offline use.</string>
+    <string name="fx_badge_offline">Offline</string>
+    <string name="fx_notice_offline">Offline · rate from %1$s</string>
+    <string name="fx_notice_stale">Old rate · from %1$s</string>
+    <string name="fx_notice_builtin">Approximate rate · not updated yet</string>
+</resources>

@@ -27,7 +27,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Tag
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -36,6 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.annotation.StringRes
@@ -52,12 +54,23 @@ import uz.angrykitten.pulchi.ui.util.displayName
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import uz.angrykitten.pulchi.data.repository.CategoryTagRepository
+import uz.angrykitten.pulchi.data.repository.CategoryUsage
+import javax.inject.Inject
 import uz.angrykitten.pulchi.domain.model.Category
 import uz.angrykitten.pulchi.domain.model.CategoryGroup
 import uz.angrykitten.pulchi.domain.model.TransactionType
 import uz.angrykitten.pulchi.ui.components.PulchiAddButton
 import uz.angrykitten.pulchi.ui.components.PulchiBottomSheet
+import uz.angrykitten.pulchi.ui.components.PulchiChip
 import uz.angrykitten.pulchi.ui.components.PulchiDialog
 import uz.angrykitten.pulchi.ui.components.PulchiTextField
 import uz.angrykitten.pulchi.ui.components.PulchiEmptyState
@@ -71,6 +84,9 @@ import uz.angrykitten.pulchi.ui.components.PulchiScreenHeader
 import uz.angrykitten.pulchi.ui.components.PulchiSecondaryButton
 import uz.angrykitten.pulchi.ui.components.PulchiSegmentedControl
 import uz.angrykitten.pulchi.ui.components.PulchiSurfaceCard
+import uz.angrykitten.pulchi.ui.components.PulchiSwipeActions
+import uz.angrykitten.pulchi.ui.components.swipeDeleteAction
+import uz.angrykitten.pulchi.ui.components.swipeEditAction
 import uz.angrykitten.pulchi.ui.components.bleedHorizontal
 import uz.angrykitten.pulchi.ui.glass.GlassShapes
 import uz.angrykitten.pulchi.ui.glass.glass
@@ -106,11 +122,45 @@ private fun TransactionType.managerLabelRes(): Int = when (this) {
     else -> R.string.set_type_expense
 }
 
+/** Edit + safe delete for categories (any category, built-in ones included). */
+@HiltViewModel
+class CategoryManagerViewModel @Inject constructor(
+    private val repository: CategoryTagRepository
+) : ViewModel() {
+
+    private val _usage = MutableStateFlow<CategoryUsage?>(null)
+    val usage: StateFlow<CategoryUsage?> = _usage.asStateFlow()
+
+    private val _defaultTargetId = MutableStateFlow<Long?>(null)
+    /** Existing same-type "Other" category for the one being deleted (null = one will be created). */
+    val defaultTargetId: StateFlow<Long?> = _defaultTargetId.asStateFlow()
+
+    fun loadUsage(category: Category) = viewModelScope.launch {
+        _usage.value = null
+        _defaultTargetId.value = repository.findOtherCategory(category.type, category.id)?.id
+        _usage.value = repository.getCategoryUsage(category.id)
+    }
+
+    fun addCategory(category: Category) = viewModelScope.launch {
+        repository.insertCategory(category)
+    }
+
+    fun updateCategory(category: Category) = viewModelScope.launch {
+        repository.updateCategory(category)
+    }
+
+    /** [targetId] null = move to the same-type "Other" category, creating it if needed. */
+    fun deleteCategory(category: Category, targetId: Long?) = viewModelScope.launch {
+        repository.deleteCategoryReassigning(category, targetId)
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun CategoryTagManagerScreen(
     onBack: () -> Unit,
-    viewModel: SettingsViewModel = hiltViewModel()
+    viewModel: SettingsViewModel = hiltViewModel(),
+    categoryViewModel: CategoryManagerViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = PulchiTheme.colors
@@ -120,6 +170,7 @@ fun CategoryTagManagerScreen(
     var showCategoryDialog by remember { mutableStateOf(false) }
     var showGroupDialog by remember { mutableStateOf(false) }
     var showTagDialog by remember { mutableStateOf(false) }
+    var deletingCategory by remember { mutableStateOf<Category?>(null) }
 
     val filteredCategories = uiState.categories.filter { typeFilter == null || it.type == typeFilter }
     val tabCategoriesLabel = stringResource(ManagerTab.CATEGORIES.labelRes)
@@ -235,48 +286,47 @@ fun CategoryTagManagerScreen(
                 items(filteredCategories, key = { "cat_${it.id}" }) { cat ->
                     val catColor = managerParseHex(cat.colorHex, colors.accentPrimary)
                     val groupName = uiState.categoryGroups.firstOrNull { it.id == cat.groupId }?.name
-                    PulchiSurfaceCard(
-                        onClick = {
-                            editingCategory = cat
-                            showCategoryDialog = true
-                        },
-                        contentPadding = PaddingValues(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp)
+                    val openEditor = {
+                        editingCategory = cat
+                        showCategoryDialog = true
+                    }
+                    // Swipe left: Edit / Delete (a full swipe opens the delete confirmation).
+                    PulchiSwipeActions(
+                        trailingActions = listOf(
+                            swipeEditAction(onClick = openEditor),
+                            swipeDeleteAction(onClick = { deletingCategory = cat })
+                        ),
+                        clip = false
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        PulchiSurfaceCard(
+                            onClick = openEditor,
+                            contentPadding = PaddingValues(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp)
                         ) {
-                            PulchiIconBadge(icon = PulchiIconMapper.categoryIcon(cat), tint = catColor)
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    displayName(cat),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = colors.contentPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    groupName?.let {
-                                        stringResource(R.string.set_cat_meta, stringResource(cat.type.managerLabelRes()), it)
-                                    } ?: stringResource(cat.type.managerLabelRes()),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.contentSecondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            if (cat.isDefault) {
-                                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        Icons.Rounded.Lock,
-                                        contentDescription = stringResource(R.string.set_cat_default_cd),
-                                        tint = colors.contentTertiary,
-                                        modifier = Modifier.size(18.dp)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                PulchiIconBadge(icon = PulchiIconMapper.categoryIcon(cat), tint = catColor)
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        displayName(cat),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = colors.contentPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        groupName?.let {
+                                            stringResource(R.string.set_cat_meta, stringResource(cat.type.managerLabelRes()), it)
+                                        } ?: stringResource(cat.type.managerLabelRes()),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.contentSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                            } else {
-                                IconButton(onClick = { viewModel.deleteCategory(cat) {} }) {
+                                IconButton(onClick = { deletingCategory = cat }) {
                                     Icon(
                                         Icons.Rounded.Delete,
                                         contentDescription = stringResource(R.string.set_cat_delete_cd),
@@ -338,10 +388,30 @@ fun CategoryTagManagerScreen(
     if (showCategoryDialog) {
         CategoryEditSheet(
             initial = editingCategory,
+            groups = uiState.categoryGroups,
             onDismiss = { showCategoryDialog = false },
             onSave = { cat ->
-                if (editingCategory == null) viewModel.addCategory(cat) else viewModel.updateCategory(cat)
+                if (editingCategory == null) categoryViewModel.addCategory(cat) else categoryViewModel.updateCategory(cat)
                 showCategoryDialog = false
+            },
+            onDelete = editingCategory?.let { cat ->
+                {
+                    showCategoryDialog = false
+                    deletingCategory = cat
+                }
+            }
+        )
+    }
+
+    deletingCategory?.let { cat ->
+        CategoryDeleteSheet(
+            category = cat,
+            candidates = uiState.categories.filter { it.type == cat.type && it.id != cat.id },
+            viewModel = categoryViewModel,
+            onDismiss = { deletingCategory = null },
+            onConfirm = { targetId ->
+                categoryViewModel.deleteCategory(cat, targetId)
+                deletingCategory = null
             }
         )
     }
@@ -406,12 +476,14 @@ private fun ManagerGroupPill(group: CategoryGroup, onDelete: () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun CategoryEditSheet(
     initial: Category?,
+    groups: List<CategoryGroup>,
     onDismiss: () -> Unit,
-    onSave: (Category) -> Unit
+    onSave: (Category) -> Unit,
+    onDelete: (() -> Unit)? = null
 ) {
     val colors = PulchiTheme.colors
     // Built-in names are stored in English; edit them in the app language and keep the stored
@@ -423,6 +495,12 @@ private fun CategoryEditSheet(
     var iconKey by remember { mutableStateOf(categoryIconKey(initial)) }
     var type by remember { mutableStateOf(initial?.type ?: TransactionType.EXPENSE) }
     var colorHex by remember { mutableStateOf(initial?.colorHex ?: paletteColors.first()) }
+    var groupId by remember { mutableStateOf(initial?.groupId?.takeIf { id -> groups.any { it.id == id } }) }
+    // Keep a custom colour that isn't in the palette (e.g. built-in ones) selectable.
+    val swatches = remember(initial) {
+        val custom = initial?.colorHex?.takeIf { hex -> paletteColors.none { it.equals(hex, ignoreCase = true) } }
+        if (custom != null) listOf(custom) + paletteColors.dropLast(1) else paletteColors
+    }
     val selectedColor = managerParseHex(colorHex, colors.accentPrimary)
 
     PulchiBottomSheet(onDismissRequest = onDismiss) {
@@ -467,12 +545,36 @@ private fun CategoryEditSheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                paletteColors.forEach { hex ->
+                swatches.forEach { hex ->
                     ManagerColorSwatch(
                         color = managerParseHex(hex, colors.accentPrimary),
-                        selected = colorHex == hex,
+                        selected = colorHex.equals(hex, ignoreCase = true),
                         onClick = { colorHex = hex }
                     )
+                }
+            }
+            if (groups.isNotEmpty()) {
+                Text(
+                    stringResource(R.string.cat_group_label),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.contentSecondary
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    PulchiChip(
+                        label = stringResource(R.string.cat_group_none),
+                        selected = groupId == null,
+                        onClick = { groupId = null }
+                    )
+                    groups.forEach { group ->
+                        PulchiChip(
+                            label = group.name,
+                            selected = groupId == group.id,
+                            onClick = { groupId = group.id }
+                        )
+                    }
                 }
             }
             PulchiIconPicker(
@@ -485,22 +587,165 @@ private fun CategoryEditSheet(
                 onClick = {
                     if (name.isNotBlank()) {
                         val key = iconKey.ifBlank { DEFAULT_CATEGORY_ICON }
-                        val finalName = if (initial != null && name.trim() == initialDisplayName.trim()) {
-                            initial.name
-                        } else {
-                            name.trim()
-                        }
+                        val renamed = initial != null && name.trim() != initialDisplayName.trim()
+                        val finalName = if (initial != null && !renamed) initial.name else name.trim()
                         onSave(
                             (initial ?: Category(name = finalName, icon = key, colorHex = colorHex, type = type, iconKey = key)).copy(
                                 name = finalName,
                                 icon = key,
                                 iconKey = key,
-                                colorHex = colorHex
+                                colorHex = colorHex,
+                                groupId = groupId,
+                                // A renamed built-in must show the user's name rather than the
+                                // translated default label, so it stops counting as built-in.
+                                isDefault = if (renamed) false else (initial?.isDefault ?: false)
                             )
                         )
                     }
                 },
                 enabled = name.isNotBlank(),
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (onDelete != null) {
+                PulchiSecondaryButton(
+                    text = stringResource(R.string.cat_delete_action),
+                    onClick = onDelete,
+                    icon = Icons.Rounded.Delete,
+                    destructive = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Confirms deleting a category: shows what uses it and where those records will move.
+ * Default target is the same-type "Other" category (created on demand when there is none).
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun CategoryDeleteSheet(
+    category: Category,
+    candidates: List<Category>,
+    viewModel: CategoryManagerViewModel,
+    onDismiss: () -> Unit,
+    onConfirm: (targetId: Long?) -> Unit
+) {
+    val colors = PulchiTheme.colors
+    LaunchedEffect(category.id) { viewModel.loadUsage(category) }
+    val usage by viewModel.usage.collectAsStateWithLifecycle()
+    val defaultTargetId by viewModel.defaultTargetId.collectAsStateWithLifecycle()
+    // Until the user picks, the target is the existing "Other" (or a new one when there is none).
+    var picked by remember(category.id) { mutableStateOf(false) }
+    var pickedId by remember(category.id) { mutableStateOf<Long?>(null) }
+    val effectiveTarget = if (picked) pickedId else defaultTargetId
+    val catColor = managerParseHex(category.colorHex, colors.accentPrimary)
+    val name = displayName(category)
+
+    PulchiBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                PulchiIconBadge(icon = PulchiIconMapper.categoryIcon(category), tint = catColor)
+                Text(
+                    stringResource(R.string.cat_delete_title, name),
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = colors.contentPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            val u = usage
+            if (u == null) {
+                Spacer(Modifier.height(24.dp))
+            } else if (u.isUnused) {
+                Text(
+                    stringResource(R.string.cat_delete_unused),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.contentSecondary
+                )
+            } else {
+                val parts = buildList {
+                    if (u.transactions > 0) add(pluralStringResource(R.plurals.cat_usage_transactions, u.transactions, u.transactions))
+                    if (u.budgets > 0) add(pluralStringResource(R.plurals.cat_usage_budgets, u.budgets, u.budgets))
+                    if (u.recurring > 0) add(pluralStringResource(R.plurals.cat_usage_recurring, u.recurring, u.recurring))
+                    if (u.templates > 0) add(pluralStringResource(R.plurals.cat_usage_templates, u.templates, u.templates))
+                }
+                Text(
+                    stringResource(R.string.cat_delete_used_by, parts.joinToString(", ")),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.contentPrimary
+                )
+                Text(
+                    stringResource(R.string.cat_delete_move_to),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.contentSecondary
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (defaultTargetId == null) {
+                        // No "Other" of this type yet: offer to create one (the default choice).
+                        PulchiChip(
+                            label = stringResource(R.string.cat_delete_other_new),
+                            selected = effectiveTarget == null,
+                            onClick = { picked = true; pickedId = null }
+                        )
+                    }
+                    candidates.forEach { c ->
+                        PulchiChip(
+                            label = displayName(c),
+                            selected = effectiveTarget == c.id,
+                            leadingIcon = PulchiIconMapper.categoryIcon(c),
+                            accentColor = managerParseHex(c.colorHex, colors.accentPrimary),
+                            onClick = { picked = true; pickedId = c.id }
+                        )
+                    }
+                }
+                if (u.budgets > 0) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            Icons.Rounded.SwapHoriz,
+                            contentDescription = null,
+                            tint = colors.contentTertiary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            stringResource(R.string.cat_delete_budget_note),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.contentSecondary
+                        )
+                    }
+                }
+            }
+            PulchiPrimaryButton(
+                text = if (u == null || u.isUnused) {
+                    stringResource(R.string.cat_delete_action)
+                } else {
+                    stringResource(R.string.cat_delete_and_move)
+                },
+                onClick = { onConfirm(effectiveTarget) },
+                icon = Icons.Rounded.Delete,
+                enabled = u != null,
+                modifier = Modifier.fillMaxWidth()
+            )
+            PulchiSecondaryButton(
+                text = stringResource(R.string.action_cancel),
+                onClick = onDismiss,
                 modifier = Modifier.fillMaxWidth()
             )
         }

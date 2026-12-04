@@ -25,6 +25,53 @@ class CategoryTagRepository @Inject constructor(
     suspend fun updateCategory(category: Category) = categoryDao.update(category)
     suspend fun deleteCategory(category: Category) = categoryDao.delete(category)
 
+    /** How many records point at a category (shown before deleting it). */
+    suspend fun getCategoryUsage(categoryId: Long): CategoryUsage = CategoryUsage(
+        transactions = categoryDao.countTransactions(categoryId),
+        budgets = categoryDao.countBudgetLimits(categoryId),
+        recurring = categoryDao.countRecurring(categoryId),
+        templates = categoryDao.countTemplates(categoryId)
+    )
+
+    /** Same-type "Other" category other than [excludeId], if one exists. */
+    suspend fun findOtherCategory(type: TransactionType, excludeId: Long): Category? =
+        categoryDao.findOther(type.name, excludeId)
+
+    /**
+     * Deletes [category] without orphaning anything: its transactions, recurring rules and
+     * templates move to [targetId] (or to the same-type "Other" category, created if missing).
+     * Its budget moves too when the target has none; otherwise it is removed.
+     */
+    suspend fun deleteCategoryReassigning(category: Category, targetId: Long?) {
+        val target = targetId
+            ?.takeIf { it != category.id }
+            ?.let { categoryDao.getById(it) }
+            ?.takeIf { it.type == category.type }
+            ?: findOtherCategory(category.type, category.id)
+            ?: run {
+                val usage = getCategoryUsage(category.id)
+                if (usage.isUnused) null else {
+                    val other = Category(
+                        name = "Other",
+                        icon = "category",
+                        iconKey = if (category.type == TransactionType.INCOME) "payments" else "category",
+                        colorHex = if (category.type == TransactionType.INCOME) "#1DB87E" else "#9CA3AF",
+                        type = category.type,
+                        isDefault = true
+                    )
+                    val newId = categoryDao.insert(other)
+                    categoryDao.getById(newId)
+                }
+            }
+        if (target == null) {
+            // Nothing references it; still clear a stray budget row before deleting.
+            categoryDao.deleteBudgetLimits(category.id)
+            categoryDao.deleteById(category.id)
+        } else {
+            categoryDao.deleteAndReassign(category.id, target.id)
+        }
+    }
+
     fun getAllGroups(): Flow<List<CategoryGroup>> = categoryGroupDao.getAll()
     suspend fun insertGroup(group: CategoryGroup): Long = categoryGroupDao.insert(group)
     suspend fun updateGroup(group: CategoryGroup) = categoryGroupDao.update(group)
@@ -40,4 +87,13 @@ class CategoryTagRepository @Inject constructor(
             tagDao.insertTransactionTag(TransactionTag(transactionId = transactionId, tagId = tagId))
         }
     }
+}
+
+data class CategoryUsage(
+    val transactions: Int = 0,
+    val budgets: Int = 0,
+    val recurring: Int = 0,
+    val templates: Int = 0
+) {
+    val isUnused: Boolean get() = transactions == 0 && budgets == 0 && recurring == 0 && templates == 0
 }

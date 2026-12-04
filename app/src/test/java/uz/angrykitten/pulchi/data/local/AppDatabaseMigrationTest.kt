@@ -174,9 +174,9 @@ class AppDatabaseMigrationTest {
         val helper = FrameworkSQLiteOpenHelperFactory().create(config)
         helper.writableDatabase.close()
 
-        // Open via Room (latest) with MIGRATION_2_3 + MIGRATION_3_4
+        // Open via Room (latest) with MIGRATION_2_3 + MIGRATION_3_4 + MIGRATION_4_5
         val roomDb = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
-            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4)
+            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5)
             .allowMainThreadQueries()
             .build()
 
@@ -233,10 +233,10 @@ class AppDatabaseMigrationTest {
             db.execSQL("INSERT INTO debts (id, name, totalAmountMinor, remainingAmountMinor, interestRate, dueDate, colorHex, direction) VALUES (3, 'Bob', 3000, 0, 0.0, NULL, '#EB5353', 'OWED_TO_ME')")
         }
 
-        // Opening runs MIGRATION_3_4; Room then validates every table + index against the v4
-        // entities and the identity hash in room_master_table (throws on any mismatch).
+        // Opening runs MIGRATION_3_4 (+ 4_5); Room then validates every table + index against the
+        // latest entities and the identity hash in room_master_table (throws on any mismatch).
         val roomDb = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
-            .addMigrations(AppDatabase.MIGRATION_3_4)
+            .addMigrations(AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5)
             .allowMainThreadQueries()
             .build()
 
@@ -264,6 +264,38 @@ class AppDatabaseMigrationTest {
         assertEquals(DebtDirection.OWED_TO_ME, debts[0].direction)
         assertEquals(2000L, debts[1].remainingAmountMinor)
         assertNull(debts[2].dueDate)
+        roomDb.close()
+        context.deleteDatabase(dbName)
+    }
+
+    @Test
+    fun `migrate v4 to v5 adds nullable original amount and currency to transactions`(): Unit = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val dbName = "migration_test_v4_v5"
+        context.deleteDatabase(dbName)
+        createFromExportedSchema(context, dbName, 4) { db ->
+            db.execSQL("INSERT INTO wallets (id, name, icon, startingBalanceMinor, currency, exchangeRateToBase, sortOrder, isArchived, type, colorHex) VALUES (1, 'Cash', 'cash', 0, 'UZS', 1.0, 0, 0, 'CASH', '#8B78FF')")
+            db.execSQL("INSERT INTO transactions (id, amountMinor, type, categoryId, note, payee, date, createdAt, walletId, transferTargetWalletId, transferFeeMinor, splitGroupId, parentId) VALUES (1, 1270000, 'EXPENSE', 1, 'Lunch', 'Bon', 1700000000000, 1700000000000, 1, NULL, 0, NULL, NULL)")
+        }
+
+        // Room validates the migrated tables against the v5 entities (throws on mismatch).
+        val roomDb = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
+            .addMigrations(AppDatabase.MIGRATION_4_5)
+            .allowMainThreadQueries()
+            .build()
+
+        val old = roomDb.transactionDao().getById(1L)!!
+        assertEquals(1270000L, old.amountMinor)
+        assertEquals("Bon", old.payee)
+        assertNull(old.originalAmountMinor)
+        assertNull(old.originalCurrency)
+
+        val newId = roomDb.transactionDao().insert(
+            old.copy(id = 0L, amountMinor = 1270000L, originalAmountMinor = 10000L, originalCurrency = "$")
+        )
+        val converted = roomDb.transactionDao().getById(newId)!!
+        assertEquals(10000L, converted.originalAmountMinor)
+        assertEquals("$", converted.originalCurrency)
         roomDb.close()
         context.deleteDatabase(dbName)
     }

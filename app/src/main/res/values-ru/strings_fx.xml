@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fx_rates_title">Курсы валют</string>
+    <string name="fx_updated_at">Обновлено %1$s</string>
+    <string name="fx_builtin_rates">Встроенные курсы · подключитесь, чтобы обновить</string>
+    <string name="fx_offline_suffix">офлайн</string>
+    <string name="fx_refreshing">Обновление…</string>
+    <string name="fx_refresh">Обновить курсы</string>
+    <string name="fx_refresh_done">Курсы валют обновлены</string>
+    <string name="fx_refresh_offline">Нет интернета — используются сохранённые курсы</string>
+    <string name="fx_refresh_failed">Сервис курсов недоступен — используются сохранённые курсы</string>
+    <string name="fx_auto_rate">Авто (живой курс)</string>
+    <string name="fx_auto_rate_sub">Обновляется, когда есть интернет</string>
+    <string name="fx_rate_value">1 %1$s = %2$s %3$s</string>
+    <string name="fx_meta_auto">%1$s · %2$s · авто</string>
+
+    <string name="fx_entry_currency">Валюта суммы</string>
+    <string name="fx_entry_currency_cd">Сменить валюту ввода суммы: %1$s</string>
+    <string name="fx_entry_wallet_hint">Сохраняется в кошелёк в %1$s</string>
+    <string name="fx_converted_preview">≈ %1$s</string>
+
+    <string name="tx_name_hint">Название, напр. Кофе в Bon</string>
+    <string name="tx_note_hint">Заметка, напр. Обед с командой</string>
+    <string name="tx_clear_form">Очистить</string>
+    <string name="tx_clear_form_cd">Очистить сумму, название, заметку, теги и разделение</string>
+    <string name="tx_date_pick">Выбрать дату…</string>
+    <string name="tx_person_hint">напр. Азиз</string>
+    <string name="tx_category_hint">напр. Продукты</string>
+    <string name="tx_tag_hint">напр. отпуск</string>
+
+    <string name="wallet_name_hint">напр. Карта Visa</string>
+    <string name="wallet_balance_hint">напр. 1,500</string>
+    <string name="wallet_rate_hint">напр. 12,700</string>
+
+    <!-- Rate freshness / offline reminders -->
+    <string name="fx_state_live_title">Актуальные курсы</string>
+    <string name="fx_state_offline_title">Нет сети · сохранённые курсы</string>
+    <string name="fx_state_offline_line">Курсы от %1$s. Обновятся сами, когда появится интернет.</string>
+    <string name="fx_state_stale_title">Сохранённые курсы могут устареть</string>
+    <string name="fx_state_stale_line">Курсы от %1$s. Нажмите «обновить», чтобы получить сегодняшние.</string>
+    <string name="fx_state_builtin_title">Примерные курсы</string>
+    <string name="fx_state_builtin_line">Встроенные курсы. Подключитесь один раз — свежие курсы сохранятся для работы без сети.</string>
+    <string name="fx_badge_offline">Без сети</string>
+    <string name="fx_notice_offline">Без сети · курс от %1$s</string>
+    <string name="fx_notice_stale">Старый курс · от %1$s</string>
+    <string name="fx_notice_builtin">Примерный курс · ещё не обновлён</string>
+</resources>

@@ -157,6 +157,21 @@ class BudgetsViewModel @Inject constructor(
         viewModelScope.launch { budgetRepository.deleteLimit(categoryId) }
     }
 
+    fun setLimitMinor(categoryId: Long, limitMinor: Long, rollover: Boolean) {
+        if (limitMinor <= 0L) return
+        viewModelScope.launch {
+            budgetRepository.setLimit(BudgetLimit(categoryId = categoryId, monthlyLimitMinor = limitMinor, rolloverEnabled = rollover))
+        }
+    }
+
+    /** Removes a limit; [onRemoved] can put it back with [setLimitMinor]. */
+    fun removeLimit(item: CategoryBudgetItem, onRemoved: () -> Unit) {
+        viewModelScope.launch {
+            budgetRepository.deleteLimit(item.category.id)
+            onRemoved()
+        }
+    }
+
     fun apply503020Preset(monthlyIncomeMajor: Double, categories: List<Category>) {
         if (monthlyIncomeMajor <= 0.0) return
         viewModelScope.launch {

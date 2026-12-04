@@ -42,6 +42,9 @@ import uz.angrykitten.pulchi.domain.model.Transaction
 import uz.angrykitten.pulchi.domain.model.TransactionType
 import uz.angrykitten.pulchi.domain.model.Wallet
 import uz.angrykitten.pulchi.ui.components.PulchiSurfaceCard
+import uz.angrykitten.pulchi.ui.components.PulchiSwipeActions
+import uz.angrykitten.pulchi.ui.components.swipeDeleteAction
+import uz.angrykitten.pulchi.ui.components.swipeEditAction
 import uz.angrykitten.pulchi.ui.components.PulchiTransactionRow
 import uz.angrykitten.pulchi.ui.components.privacyRedact
 import uz.angrykitten.pulchi.ui.motion.LocalPulchiReducedMotion
@@ -67,7 +70,9 @@ internal fun RecentActivity(
     currencySymbol: String,
     privacyMasked: Boolean,
     playIntro: Boolean,
-    onOpen: (Long) -> Unit
+    onOpen: (Long) -> Unit,
+    onEdit: ((Long) -> Unit)? = null,
+    onDelete: ((Transaction) -> Unit)? = null
 ) {
     val colors = PulchiTheme.colors
     val reduced = LocalPulchiReducedMotion.current
@@ -108,15 +113,25 @@ internal fun RecentActivity(
                 ) {
                     val cat = categories.find { it.id == tx.categoryId }
                     val wallet = wallets.find { it.id == tx.walletId }
-                    PulchiTransactionRow(
-                        transaction = tx,
-                        category = cat,
-                        currencySymbol = wallet?.currency ?: currencySymbol,
-                        privacyMasked = privacyMasked,
-                        subtitleOverride = rowSubtitle(tx, cat, wallet),
-                        iconGlow = true,
-                        onClick = { onOpen(tx.id) }
-                    )
+                    val actions = buildList {
+                        if (onEdit != null) add(swipeEditAction { onEdit(tx.id) })
+                        if (onDelete != null) add(swipeDeleteAction { onDelete(tx) })
+                    }
+                    PulchiSwipeActions(
+                        itemKey = tx.id,
+                        trailingActions = actions,
+                        fullSwipeTrailing = onDelete != null
+                    ) {
+                        PulchiTransactionRow(
+                            transaction = tx,
+                            category = cat,
+                            currencySymbol = wallet?.currency ?: currencySymbol,
+                            privacyMasked = privacyMasked,
+                            subtitleOverride = rowSubtitle(tx, cat, wallet),
+                            iconGlow = true,
+                            onClick = { onOpen(tx.id) }
+                        )
+                    }
                 }
                 if (i < txs.lastIndex) {
                     HorizontalDivider(

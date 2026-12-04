@@ -35,4 +35,10 @@ interface LoanEventDao {
 
     @Query("DELETE FROM loan_events WHERE debtId = :debtId")
     suspend fun deleteByDebtId(debtId: Long)
+
+    @Query("SELECT * FROM loan_events WHERE id = :id")
+    suspend fun getById(id: Long): LoanEvent?
+
+    @Query("DELETE FROM loan_events WHERE id = :id")
+    suspend fun deleteById(id: Long)
 }

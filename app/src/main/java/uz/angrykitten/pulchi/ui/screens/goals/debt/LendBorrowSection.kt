@@ -67,7 +67,12 @@ import uz.angrykitten.pulchi.domain.model.loanPersonKey
 import uz.angrykitten.pulchi.ui.components.GlassIconButton
 import uz.angrykitten.pulchi.ui.components.PulchiBottomSheet
 import uz.angrykitten.pulchi.ui.components.PulchiEmptyState
-import uz.angrykitten.pulchi.ui.components.PulchiFilterBar
+import uz.angrykitten.pulchi.ui.components.PulchiSwipeActions
+import uz.angrykitten.pulchi.ui.components.PulchiToastHost
+import uz.angrykitten.pulchi.ui.components.swipeDeleteAction
+import uz.angrykitten.pulchi.ui.components.swipeEditAction
+import uz.angrykitten.pulchi.ui.screens.search.PulchiEqualFilterRow
+import androidx.compose.material3.SnackbarHostState
 import uz.angrykitten.pulchi.ui.components.PulchiFilterOption
 import uz.angrykitten.pulchi.ui.components.PulchiPrimaryButton
 import uz.angrykitten.pulchi.ui.components.PulchiSecondaryButton
@@ -139,7 +144,10 @@ fun LazyListScope.lendBorrowItems(
     onOpenPerson: (String) -> Unit,
     onAddPerson: () -> Unit,
     onAddLoan: () -> Unit,
-    privacyMasked: Boolean = false
+    privacyMasked: Boolean = false,
+    /** When set, person rows swipe left for Edit / Delete. */
+    onEditPerson: ((LoanPerson) -> Unit)? = null,
+    onDeletePerson: ((LoanPerson) -> Unit)? = null
 ) {
     val owe = people.sumOf { it.iOweMinor }
     val owed = people.sumOf { it.owedToMeMinor }
@@ -165,16 +173,15 @@ fun LazyListScope.lendBorrowItems(
     }
 
     item(key = "lb_filter") {
-        PulchiFilterBar(
+        // Three equal chips spanning the full row.
+        PulchiEqualFilterRow(
             options = listOf(
                 PulchiFilterOption(LoanFilter.ALL, stringResource(R.string.loan_filter_all), count = people.size),
                 PulchiFilterOption(LoanFilter.OWE_ME, stringResource(R.string.loan_filter_owe_me), count = people.count { it.netMinor > 0L }),
                 PulchiFilterOption(LoanFilter.I_OWE, stringResource(R.string.loan_filter_i_owe), count = people.count { it.netMinor < 0L })
             ),
             selected = filter,
-            onSelect = onFilter,
-            modifier = Modifier.bleedHorizontal(20.dp),
-            contentPadding = PaddingValues(horizontal = 20.dp)
+            onSelect = onFilter
         )
     }
 
@@ -195,7 +202,13 @@ fun LazyListScope.lendBorrowItems(
                 )
             }
             visible.forEach { person ->
-                PersonRow(person, currencySymbol, privacyMasked) { onOpenPerson(person.key) }
+                val actions = buildList {
+                    if (onEditPerson != null) add(swipeEditAction { onEditPerson(person) })
+                    if (onDeletePerson != null) add(swipeDeleteAction { onDeletePerson(person) })
+                }
+                PulchiSwipeActions(itemKey = person.key, trailingActions = actions, fullSwipeTrailing = onDeletePerson != null) {
+                    PersonRow(person, currencySymbol, privacyMasked) { onOpenPerson(person.key) }
+                }
                 RowDivider()
             }
             AddRow(Icons.Rounded.PersonAdd, stringResource(R.string.loan_add_person), onAddPerson)
@@ -394,16 +407,23 @@ fun PersonLoansSheet(
     onNewLoan: (name: String, direction: DebtDirection) -> Unit,
     onRepay: (() -> Unit)?,
     onEditPerson: (() -> Unit)?,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    /** Swipe a loan left → Delete (undoable through [toastHost]). */
+    onDeleteLoan: ((Debt) -> Unit)? = null,
+    /** Swipe a history entry left → Delete (undoable through [toastHost]). */
+    onDeleteEvent: ((LoanEvent) -> Unit)? = null,
+    /** Shown inside the sheet so "Deleted · Undo" isn't hidden behind it. */
+    toastHost: SnackbarHostState? = null
 ) {
     val colors = PulchiTheme.colors
     val tint = netTint(person.netMinor)
     var tab by remember { mutableStateOf(PersonTab.HISTORY) }
     PulchiBottomSheet(onDismissRequest = onDismiss) {
+      Box(Modifier.fillMaxWidth().fillMaxHeight(0.88f)) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .fillMaxHeight(0.88f)
+                .fillMaxHeight()
                 .padding(horizontal = 20.dp)
         ) {
             // ── Identity ──
@@ -511,14 +531,20 @@ fun PersonLoansSheet(
                         .padding(bottom = 24.dp)
                 ) {
                     when (current) {
-                        PersonTab.HISTORY -> HistoryTimeline(person.events, currencySymbol, privacyMasked)
+                        PersonTab.HISTORY -> HistoryTimeline(person.events, currencySymbol, privacyMasked, onDeleteEvent)
                         PersonTab.LOANS -> {
                             if (person.loans.isEmpty()) {
                                 EmptyLine(stringResource(R.string.loan_no_loans_yet))
                             } else {
                                 PulchiSurfaceCard(contentPadding = PaddingValues(vertical = 4.dp)) {
                                     person.loans.forEachIndexed { i, loan ->
-                                        LoanRow(loan, currencySymbol, privacyMasked, onRecord = { onRecord(loan) }, onEdit = { onEdit(loan) })
+                                        val loanActions = buildList {
+                                            add(swipeEditAction { onEdit(loan) })
+                                            if (onDeleteLoan != null) add(swipeDeleteAction { onDeleteLoan(loan) })
+                                        }
+                                        PulchiSwipeActions(itemKey = loan.id, trailingActions = loanActions, fullSwipeTrailing = onDeleteLoan != null) {
+                                            LoanRow(loan, currencySymbol, privacyMasked, onRecord = { onRecord(loan) }, onEdit = { onEdit(loan) })
+                                        }
                                         if (i < person.loans.lastIndex) RowDivider(start = 16.dp)
                                     }
                                 }
@@ -528,6 +554,10 @@ fun PersonLoansSheet(
                 }
             }
         }
+        if (toastHost != null) {
+            PulchiToastHost(toastHost, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp))
+        }
+      }
     }
 }
 
@@ -546,7 +576,12 @@ private fun EmptyLine(text: String) {
 
 /** Vertical timeline: a dot per interaction, joined by a thin rail. */
 @Composable
-private fun HistoryTimeline(events: List<LoanEvent>, symbol: String, privacyMasked: Boolean) {
+private fun HistoryTimeline(
+    events: List<LoanEvent>,
+    symbol: String,
+    privacyMasked: Boolean,
+    onDelete: ((LoanEvent) -> Unit)? = null
+) {
     val colors = PulchiTheme.colors
     if (events.isEmpty()) {
         EmptyLine(stringResource(R.string.loan_history_empty))
@@ -560,6 +595,11 @@ private fun HistoryTimeline(events: List<LoanEvent>, symbol: String, privacyMask
                 LoanEventKind.RECEIVED -> Triple(Icons.AutoMirrored.Rounded.Undo, colors.positive, "+")
                 LoanEventKind.PAID -> Triple(Icons.AutoMirrored.Rounded.Undo, colors.negative, "−")
             }
+            PulchiSwipeActions(
+                itemKey = ev.id,
+                trailingActions = if (onDelete != null) listOf(swipeDeleteAction { onDelete(ev) }) else emptyList(),
+                fullSwipeTrailing = onDelete != null
+            ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -613,6 +653,7 @@ private fun HistoryTimeline(events: List<LoanEvent>, symbol: String, privacyMask
                     maxLines = 1,
                     modifier = Modifier.privacyRedact(privacyMasked)
                 )
+            }
             }
         }
     }

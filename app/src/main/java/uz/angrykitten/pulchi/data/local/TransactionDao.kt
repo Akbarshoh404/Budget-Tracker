@@ -37,7 +37,7 @@ interface TransactionDao {
     @Query("DELETE FROM transactions")
     suspend fun deleteAll()
 
-    @Query("SELECT * FROM transactions WHERE note LIKE '%' || :query || '%' ORDER BY date DESC, createdAt DESC, id DESC")
+    @Query("SELECT * FROM transactions WHERE note LIKE '%' || :query || '%' OR payee LIKE '%' || :query || '%' ORDER BY date DESC, createdAt DESC, id DESC")
     fun search(query: String): Flow<List<Transaction>>
 
     @Query("DELETE FROM transactions WHERE id IN (:ids)")

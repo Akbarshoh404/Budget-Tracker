@@ -5,6 +5,8 @@
 
 package uz.angrykitten.pulchi.ui.screens.wallets
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -24,10 +27,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.CurrencyExchange
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Unarchive
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -38,8 +43,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.annotation.StringRes
 import uz.angrykitten.pulchi.R
@@ -48,6 +57,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import uz.angrykitten.pulchi.data.fx.FxFormat
+import uz.angrykitten.pulchi.data.fx.FxRefreshResult
+import uz.angrykitten.pulchi.data.fx.FxStatus
 import uz.angrykitten.pulchi.domain.model.Money
 import uz.angrykitten.pulchi.domain.model.MoneyFormatter
 import uz.angrykitten.pulchi.domain.model.Wallet
@@ -68,10 +80,15 @@ import uz.angrykitten.pulchi.ui.components.PulchiPrimaryButton
 import uz.angrykitten.pulchi.ui.components.PulchiScreenHeader
 import uz.angrykitten.pulchi.ui.components.PulchiSectionHeader
 import uz.angrykitten.pulchi.ui.components.PulchiSurfaceCard
+import uz.angrykitten.pulchi.ui.components.PulchiSwitch
+import uz.angrykitten.pulchi.ui.glass.glass
+import uz.angrykitten.pulchi.ui.motion.LocalPulchiHaptics
+import uz.angrykitten.pulchi.ui.theme.pulchiPressScale
+import uz.angrykitten.pulchi.ui.util.ThousandsSeparatorTransformation
 import uz.angrykitten.pulchi.ui.components.privacyRedact
 import uz.angrykitten.pulchi.ui.theme.PulchiTheme
 
-private val walletCurrencies = listOf("$", "€", "£", "₸", "UZS", "₩", "¥")
+private val walletCurrencies = uz.angrykitten.pulchi.data.fx.FxCurrencies.supportedSymbols
 
 private val walletIconKeys = listOf("cash", "card", "wallet", "savings", "invest", "home", "work")
 
@@ -103,7 +120,11 @@ fun WalletsScreen(
     viewModel: WalletsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val fxStatus by viewModel.fxStatus.collectAsStateWithLifecycle()
+    val fxOnline by viewModel.fxOnline.collectAsStateWithLifecycle()
+    val fxTable by viewModel.fxTable.collectAsStateWithLifecycle()
     val colors = PulchiTheme.colors
+    var lastRefresh by remember { mutableStateOf<FxRefreshResult?>(null) }
     var editingWallet by remember { mutableStateOf<Wallet?>(null) }
     var showAddSheet by remember { mutableStateOf(false) }
 
@@ -134,6 +155,16 @@ fun WalletsScreen(
                         money = Money(uiState.totalBaseBalanceMinor),
                         currencySymbol = uiState.baseCurrency,
                         privacyMasked = uiState.privacyMasked
+                    )
+                }
+            }
+
+            if (uiState.activeWallets.any { it.wallet.currency != uiState.baseCurrency }) {
+                item(key = "fx_status") {
+                    uz.angrykitten.pulchi.ui.components.FxStatusCard(
+                        status = fxStatus,
+                        online = fxOnline,
+                        onRefresh = { viewModel.refreshRates { lastRefresh = it } }
                     )
                 }
             }
@@ -175,12 +206,17 @@ fun WalletsScreen(
                             )
                             Text(
                                 text = if (w.currency != uiState.baseCurrency) {
-                                    stringResource(
-                                        R.string.set_wallet_meta_rate,
-                                        stringResource(w.type.labelRes()),
+                                    val rateText = stringResource(
+                                        R.string.fx_rate_value,
                                         w.currency,
-                                        w.exchangeRateToBase.toString()
+                                        FxFormat.rate(w.exchangeRateToBase),
+                                        uiState.baseCurrency
                                     )
+                                    if (item.autoRate) {
+                                        stringResource(R.string.fx_meta_auto, stringResource(w.type.labelRes()), rateText)
+                                    } else {
+                                        "${stringResource(w.type.labelRes())} · $rateText"
+                                    }
                                 } else {
                                     stringResource(R.string.set_wallet_meta, stringResource(w.type.labelRes()), w.currency)
                                 },
@@ -207,25 +243,25 @@ fun WalletsScreen(
                                 )
                             }
                         }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.padding(end = 8.dp)
+                        ) {
                             if (idx > 0) {
-                                IconButton(onClick = { viewModel.moveWalletUp(uiState.activeWallets.map { it.wallet }, idx) }) {
-                                    Icon(
-                                        Icons.Rounded.ArrowUpward,
-                                        contentDescription = stringResource(R.string.set_wallet_move_up_cd),
-                                        tint = colors.contentSecondary,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                            }
-                            IconButton(onClick = { viewModel.toggleArchive(w) }) {
-                                Icon(
-                                    Icons.Rounded.Archive,
-                                    contentDescription = stringResource(R.string.set_wallet_archive_cd),
+                                WalletActionButton(
+                                    icon = Icons.Rounded.ArrowUpward,
+                                    contentDescription = stringResource(R.string.set_wallet_move_up_cd),
                                     tint = colors.contentSecondary,
-                                    modifier = Modifier.size(20.dp)
+                                    onClick = { viewModel.moveWalletUp(uiState.activeWallets.map { it.wallet }, idx) }
                                 )
                             }
+                            WalletActionButton(
+                                icon = Icons.Rounded.Archive,
+                                contentDescription = stringResource(R.string.set_wallet_archive_cd),
+                                tint = colors.contentSecondary,
+                                onClick = { viewModel.toggleArchive(w) }
+                            )
                         }
                     }
                 }
@@ -255,14 +291,13 @@ fun WalletsScreen(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
                             )
-                            IconButton(onClick = { viewModel.toggleArchive(w) }) {
-                                Icon(
-                                    Icons.Rounded.Unarchive,
-                                    contentDescription = stringResource(R.string.set_wallet_unarchive_cd),
-                                    tint = colors.accentPrimary,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
+                            WalletActionButton(
+                                icon = Icons.Rounded.Unarchive,
+                                contentDescription = stringResource(R.string.set_wallet_unarchive_cd),
+                                tint = colors.accentPrimary,
+                                modifier = Modifier.padding(end = 8.dp),
+                                onClick = { viewModel.toggleArchive(w) }
+                            )
                         }
                     }
                 }
@@ -280,9 +315,10 @@ fun WalletsScreen(
         var type by remember(target) { mutableStateOf(target?.type ?: WalletType.CARD) }
         var currency by remember(target) { mutableStateOf(target?.currency ?: uiState.baseCurrency) }
         var balanceText by remember(target) {
-            mutableStateOf(target?.startingMoney?.toMajorDouble()?.let { if (it == 0.0) "" else it.toString() } ?: "")
+            mutableStateOf(target?.startingMoney?.takeIf { !it.isZero }?.toBigDecimal()?.stripTrailingZeros()?.toPlainString() ?: "")
         }
-        var rateText by remember(target) { mutableStateOf(target?.exchangeRateToBase?.toString() ?: "1.0") }
+        var rateText by remember(target) { mutableStateOf(target?.exchangeRateToBase?.let { FxFormat.rateInput(it) } ?: "") }
+        var autoRate by remember(target) { mutableStateOf(target == null || target.id !in uiState.manualRateWalletIds) }
 
         PulchiBottomSheet(onDismissRequest = { showAddSheet = false; editingWallet = null }) {
             Column(
@@ -300,8 +336,14 @@ fun WalletsScreen(
                 )
                 PulchiTextField(
                     value = name,
-                    onValueChange = { name = it },
+                    onValueChange = { v ->
+                        // First letter upper-case whatever the keyboard does.
+                        val i = v.indexOfFirst { !it.isWhitespace() }
+                        name = if (i >= 0 && v[i].isLowerCase()) v.substring(0, i) + v[i].titlecase() + v.substring(i + 1) else v
+                    },
                     label = stringResource(R.string.set_name),
+                    placeholder = stringResource(R.string.wallet_name_hint),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -326,22 +368,57 @@ fun WalletsScreen(
                 )
                 PulchiTextField(
                     value = balanceText,
-                    onValueChange = { balanceText = it },
+                    onValueChange = { v -> balanceText = v.filter { it.isDigit() || it == '.' || it == '-' } },
                     label = stringResource(R.string.set_wallet_starting_balance, currency),
-                    placeholder = "0",
+                    placeholder = stringResource(R.string.wallet_balance_hint),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    visualTransformation = ThousandsSeparatorTransformation,
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (currency != uiState.baseCurrency) {
-                    PulchiTextField(
-                        value = rateText,
-                        onValueChange = { rateText = it },
-                        label = stringResource(R.string.set_wallet_rate, currency, uiState.baseCurrency),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    val live = remember(currency, uiState.baseCurrency, fxTable) { fxTable.rate(currency, uiState.baseCurrency) }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .glass(shape = RoundedCornerShape(18.dp), elevation = 0.dp)
+                            .padding(start = 16.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.fx_auto_rate), style = MaterialTheme.typography.bodyLarge, color = colors.contentPrimary)
+                            Text(
+                                if (live != null) {
+                                    stringResource(R.string.fx_rate_value, currency, FxFormat.rate(live), uiState.baseCurrency)
+                                } else {
+                                    stringResource(R.string.fx_auto_rate_sub)
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.contentSecondary
+                            )
+                        }
+                        PulchiSwitch(
+                            checked = autoRate && live != null,
+                            enabled = live != null,
+                            onCheckedChange = { on ->
+                                autoRate = on
+                                // Start the manual field from the live rate so it's an edit, not a blank.
+                                if (!on && live != null && rateText.isBlank()) rateText = FxFormat.rateInput(live)
+                            }
+                        )
+                    }
+                    if (!autoRate || live == null) {
+                        PulchiTextField(
+                            value = rateText,
+                            onValueChange = { v -> rateText = v.filter { it.isDigit() || it == '.' } },
+                            label = stringResource(R.string.set_wallet_rate, currency, uiState.baseCurrency),
+                            placeholder = stringResource(R.string.wallet_rate_hint),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            visualTransformation = ThousandsSeparatorTransformation,
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
                 PulchiPrimaryButton(
                     text = stringResource(R.string.action_save),
@@ -352,8 +429,14 @@ fun WalletsScreen(
                             } else {
                                 name.trim()
                             }
-                            val startMinor = Money.fromMajor(balanceText.toDoubleOrNull() ?: 0.0).minorUnits
-                            val rate = if (currency == uiState.baseCurrency) 1.0 else (rateText.toDoubleOrNull() ?: 1.0)
+                            val startMinor = Money.fromMajorString(balanceText).minorUnits
+                            val liveRate = viewModel.liveRate(currency, uiState.baseCurrency)
+                            val useAuto = autoRate && liveRate != null
+                            val rate = when {
+                                currency == uiState.baseCurrency -> 1.0
+                                useAuto -> liveRate!!
+                                else -> rateText.toDoubleOrNull()?.takeIf { it > 0.0 } ?: liveRate ?: 1.0
+                            }
                             val iconKey = icon.ifBlank { DEFAULT_WALLET_ICON }
                             viewModel.saveWallet(
                                 (target ?: Wallet(name = "", icon = iconKey)).copy(
@@ -363,7 +446,9 @@ fun WalletsScreen(
                                     currency = currency,
                                     startingBalanceMinor = startMinor,
                                     exchangeRateToBase = rate
-                                )
+                                ),
+                                autoRate = useAuto,
+                                baseCurrency = uiState.baseCurrency
                             )
                             showAddSheet = false
                             editingWallet = null
@@ -376,3 +461,36 @@ fun WalletsScreen(
         }
     }
 }
+
+/** 40dp glass circle for in-card actions (move, archive, unarchive) — the kit's GlassIconButton, card-sized. */
+@Composable
+private fun WalletActionButton(
+    icon: ImageVector,
+    contentDescription: String,
+    tint: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val haptics = LocalPulchiHaptics.current
+    val interaction = remember { MutableInteractionSource() }
+    androidx.compose.foundation.layout.Box(
+        modifier = modifier
+            .size(40.dp)
+            .pulchiPressScale(interaction, 0.88f)
+            .glass(shape = CircleShape, elevation = 0.dp)
+            .clip(CircleShape)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                role = Role.Button,
+                onClickLabel = contentDescription
+            ) {
+                haptics.tick()
+                onClick()
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, contentDescription = contentDescription, tint = tint, modifier = Modifier.size(21.dp))
+    }
+}
+

@@ -32,12 +32,14 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -61,6 +63,9 @@ import uz.angrykitten.pulchi.ui.components.PulchiSectionHeader
 import uz.angrykitten.pulchi.ui.components.PulchiSurfaceCard
 import uz.angrykitten.pulchi.ui.components.PulchiTransactionRow
 import uz.angrykitten.pulchi.ui.components.StaggerIn
+import uz.angrykitten.pulchi.ui.components.PulchiToastHost
+import uz.angrykitten.pulchi.ui.components.showUndoToast
+import uz.angrykitten.pulchi.ui.screens.transactions.AddEditTransactionSheet
 import uz.angrykitten.pulchi.ui.components.bleedHorizontal
 import uz.angrykitten.pulchi.ui.theme.PulchiTheme
 import uz.angrykitten.pulchi.ui.theme.pulchiBudgetProgressColor
@@ -85,6 +90,11 @@ fun HomeScreen(
     val recentCount = homeLayout.second
     val colors = PulchiTheme.colors
     var showDetails by remember { mutableStateOf(false) }
+    var editingTxId by remember { mutableStateOf<Long?>(null) }
+    val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val deletedMsg = stringResource(R.string.main_tx_deleted)
+    val undoLabel = stringResource(R.string.main_undo)
 
     val cal = Calendar.getInstance()
     val hour = cal.get(Calendar.HOUR_OF_DAY)
@@ -110,7 +120,11 @@ fun HomeScreen(
         introPlayed = true
     }
 
-    Scaffold(containerColor = Color.Transparent) { padding ->
+    Scaffold(
+        containerColor = Color.Transparent,
+        // Lifted above the floating tab bar.
+        snackbarHost = { PulchiToastHost(snackbarHostState, modifier = Modifier.padding(bottom = 92.dp)) }
+    ) { padding ->
         // Sized to fit one screen; scrolls only on very small displays / large fonts.
         Column(
             modifier = Modifier
@@ -306,12 +320,28 @@ fun HomeScreen(
                             currencySymbol = uiState.currencySymbol,
                             privacyMasked = uiState.privacyMasked,
                             playIntro = playIntro,
-                            onOpen = onOpenTransaction
+                            onOpen = onOpenTransaction,
+                            onEdit = { id -> editingTxId = id },
+                            onDelete = { tx ->
+                                viewModel.deleteTransaction(tx) {
+                                    scope.showUndoToast(snackbarHostState, deletedMsg, undoLabel) {
+                                        viewModel.restoreTransaction(tx)
+                                    }
+                                }
+                            }
                         )
                     }
                 }
             }
         }
+    }
+
+    editingTxId?.let { id ->
+        AddEditTransactionSheet(
+            transactionId = id,
+            onDismiss = { editingTxId = null },
+            onSaved = { editingTxId = null }
+        )
     }
 }
 

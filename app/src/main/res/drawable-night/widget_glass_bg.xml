@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Liquid-glass widget slab: translucent tint, violet bloom, top sheen and a 1dp light rim. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="@android:dimen/system_app_widget_background_radius" />
+            <gradient
+                android:angle="315"
+                android:startColor="#D91F1C33"
+                android:centerColor="#CC17162A"
+                android:endColor="#C70F0E1C"
+                android:type="linear" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="@android:dimen/system_app_widget_background_radius" />
+            <gradient
+                android:type="radial"
+                android:centerX="0.92"
+                android:centerY="0.0"
+                android:gradientRadius="75%p"
+                android:startColor="#598B78FF"
+                android:endColor="#008B78FF" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="@android:dimen/system_app_widget_background_radius" />
+            <gradient
+                android:angle="270"
+                android:startColor="#1AFFFFFF"
+                android:centerColor="#00FFFFFF"
+                android:endColor="#00FFFFFF"
+                android:type="linear" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="@android:dimen/system_app_widget_background_radius" />
+            <solid android:color="@android:color/transparent" />
+            <stroke android:width="1dp" android:color="#33FFFFFF" />
+        </shape>
+    </item>
+</layer-list>

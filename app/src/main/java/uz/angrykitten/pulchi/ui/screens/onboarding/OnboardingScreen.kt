@@ -62,7 +62,7 @@ import uz.angrykitten.pulchi.ui.glass.glass
 import uz.angrykitten.pulchi.ui.theme.PulchiTheme
 import uz.angrykitten.pulchi.ui.theme.pulchiAmbientGlow
 
-private val currencyOptions = listOf("$", "€", "£", "₸", "UZS", "₩", "¥")
+private val currencyOptions = listOf("$", "UZS", "€", "£", "₽", "₸", "₺", "₹", "₩", "¥")
 private const val PAGE_COUNT = 3
 
 @Composable

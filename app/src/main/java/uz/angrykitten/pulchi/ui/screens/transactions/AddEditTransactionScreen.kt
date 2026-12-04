@@ -34,10 +34,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.CallMade
 import androidx.compose.material.icons.automirrored.rounded.CallReceived
+import androidx.compose.material.icons.automirrored.rounded.Notes
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Bookmark
@@ -47,6 +49,9 @@ import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.SwapHoriz
@@ -71,6 +76,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -78,6 +84,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import uz.angrykitten.pulchi.R
+import uz.angrykitten.pulchi.data.fx.FxCurrencies
 import uz.angrykitten.pulchi.domain.model.Category
 import uz.angrykitten.pulchi.domain.model.DebtDirection
 import uz.angrykitten.pulchi.domain.model.Money
@@ -102,6 +109,7 @@ import uz.angrykitten.pulchi.ui.components.PulchiSegmentedControl
 import uz.angrykitten.pulchi.ui.components.PulchiSwitch
 import uz.angrykitten.pulchi.ui.components.PulchiTextField
 import uz.angrykitten.pulchi.ui.components.bleedHorizontal
+import uz.angrykitten.pulchi.ui.components.toLocalNoonMillis
 import uz.angrykitten.pulchi.ui.glass.glass
 import uz.angrykitten.pulchi.ui.motion.LocalPulchiHaptics
 import uz.angrykitten.pulchi.ui.theme.InterNumeric
@@ -109,8 +117,10 @@ import uz.angrykitten.pulchi.ui.theme.PulchiTheme
 import uz.angrykitten.pulchi.ui.theme.pulchiPressScale
 import uz.angrykitten.pulchi.ui.util.defaultNameRes
 import uz.angrykitten.pulchi.ui.util.displayName
-import uz.angrykitten.pulchi.ui.util.formatShortDate
+import uz.angrykitten.pulchi.ui.util.groupThousands
+import java.time.LocalDate
 import java.util.Calendar
+import java.util.Locale
 import kotlin.math.abs
 
 /** Icon choices offered for a new category (wallet / goal-only keys left out). */
@@ -154,6 +164,9 @@ fun AddEditTransactionSheet(
     val templates by viewModel.templates.collectAsStateWithLifecycle()
     val loanPeople by viewModel.loanPeople.collectAsStateWithLifecycle()
     val defaultEntry by viewModel.defaultEntryType.collectAsStateWithLifecycle()
+    val fxTable by viewModel.fxTable.collectAsStateWithLifecycle()
+    val fxStatus by viewModel.fxStatus.collectAsStateWithLifecycle()
+    val fxOnline by viewModel.fxOnline.collectAsStateWithLifecycle()
     val colors = PulchiTheme.colors
     val haptics = LocalPulchiHaptics.current
     val scope = rememberCoroutineScope()
@@ -176,6 +189,8 @@ fun AddEditTransactionSheet(
         )
     }
     var amountExpr by remember { mutableStateOf("") }
+    /** Currency the amount is typed in; null = the selected wallet's currency. */
+    var entryCurrency by remember { mutableStateOf<String?>(null) }
     var selectedCategoryId by remember { mutableStateOf<Long?>(null) }
     var selectedWalletId by remember { mutableStateOf<Long?>(null) }
     var targetWalletId by remember { mutableStateOf<Long?>(null) }
@@ -206,6 +221,7 @@ fun AddEditTransactionSheet(
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showNewCategoryDialog by remember { mutableStateOf(false) }
     var showNewPersonDialog by remember { mutableStateOf(false) }
+    var showCurrencyPicker by remember { mutableStateOf(false) }
 
     // The pref may arrive a frame late on first open.
     LaunchedEffect(defaultEntry) {
@@ -221,8 +237,11 @@ fun AddEditTransactionSheet(
 
     LaunchedEffect(editingTransaction) {
         editingTransaction?.let { tx ->
-            val major = tx.money.toMajorDouble()
-            amountExpr = if (major % 1.0 == 0.0) major.toLong().toString() else major.toString()
+            // Restore what the user actually typed when it was converted from another currency.
+            val origMinor = tx.originalAmountMinor
+            val origCur = tx.originalCurrency
+            amountExpr = plainAmount(Money(if (origMinor != null && origCur != null) origMinor else tx.amountMinor))
+            entryCurrency = if (origMinor != null && origCur != null) origCur else null
             tab = tx.type.tab()
             selectedCategoryId = tx.categoryId
             selectedWalletId = tx.walletId
@@ -259,12 +278,6 @@ fun AddEditTransactionSheet(
         else -> null
     }
 
-    val isValid = evaluatedMoney.isPositive && when (tab) {
-        EntryTab.TRANSFER -> selectedWalletId != null && targetWalletId != null && selectedWalletId != targetWalletId
-        EntryTab.LOAN -> loanPerson.isNotBlank() && (loanAction != LoanAction.REPAID || repayDirection != null)
-        else -> selectedCategoryId != null
-    }
-
     val heroColor = when (tab) {
         EntryTab.INCOME -> colors.positive
         EntryTab.EXPENSE -> colors.contentPrimary
@@ -272,7 +285,36 @@ fun AddEditTransactionSheet(
     }
     val activeCurrency = uiState.wallets.find { it.id == selectedWalletId }?.currency ?: uiState.currencySymbol
     val loanCurrency = uiState.currencySymbol
-    val shownCurrency = if (tab == EntryTab.LOAN) loanCurrency else activeCurrency
+    // Loans are kept in the base currency; everything else may be typed in any currency and
+    // is converted into the wallet's currency on save.
+    val entryCur = if (tab == EntryTab.LOAN) loanCurrency else (entryCurrency ?: activeCurrency)
+    val converting = tab != EntryTab.LOAN && entryCur != activeCurrency
+    val walletAmountMinor = if (converting) {
+        fxTable.convert(evaluatedMoney.minorUnits, entryCur, activeCurrency)
+    } else {
+        evaluatedMoney.minorUnits
+    }
+    val shownCurrency = entryCur
+
+    val isValid = evaluatedMoney.isPositive && walletAmountMinor > 0L && when (tab) {
+        EntryTab.TRANSFER -> selectedWalletId != null && targetWalletId != null && selectedWalletId != targetWalletId
+        EntryTab.LOAN -> loanPerson.isNotBlank() && (loanAction != LoanAction.REPAID || repayDirection != null)
+        else -> selectedCategoryId != null
+    }
+    val canClear = amountExpr.isNotEmpty() || payee.isNotEmpty() || note.isNotEmpty() ||
+        selectedTagIds.isNotEmpty() || enableSplit || entryCurrency != null || loanPerson.isNotEmpty()
+
+    fun clearForm() {
+        amountExpr = ""
+        entryCurrency = null
+        payee = ""
+        note = ""
+        selectedTagIds = emptyList()
+        enableSplit = false
+        secondarySplitCatId = null
+        loanPerson = ""
+        loanDueMillis = null
+    }
 
     val tabLabels = mapOf(
         EntryTab.EXPENSE to stringResource(R.string.main_type_expense),
@@ -300,7 +342,7 @@ fun AddEditTransactionSheet(
                     val fallbackCat = uiState.categories.firstOrNull()?.id ?: 1L
                     val tx = Transaction(
                         id = editingTransaction?.id ?: 0L,
-                        amountMinor = evaluatedMoney.minorUnits,
+                        amountMinor = walletAmountMinor,
                         type = type,
                         categoryId = if (type == TransactionType.TRANSFER) fallbackCat else selectedCategoryId!!,
                         note = note.trim(),
@@ -308,17 +350,22 @@ fun AddEditTransactionSheet(
                         date = selectedDateMillis,
                         walletId = selectedWalletId,
                         transferTargetWalletId = if (type == TransactionType.TRANSFER) targetWalletId else null,
-                        createdAt = editingTransaction?.createdAt ?: System.currentTimeMillis()
+                        createdAt = editingTransaction?.createdAt ?: System.currentTimeMillis(),
+                        transferFeeMinor = editingTransaction?.transferFeeMinor ?: 0L,
+                        splitGroupId = editingTransaction?.splitGroupId,
+                        parentId = editingTransaction?.parentId,
+                        originalAmountMinor = if (converting) evaluatedMoney.minorUnits else null,
+                        originalCurrency = if (converting) entryCur else null
                     )
                     if (editingTransaction != null) {
                         viewModel.updateTransaction(tx, selectedTagIds)
                     } else if (type == TransactionType.EXPENSE && enableSplit && secondarySplitCatId != null && selectedCategoryId != null) {
-                        val half = evaluatedMoney.minorUnits / 2L
+                        val half = walletAmountMinor / 2L
                         viewModel.saveTransaction(
                             tx, selectedTagIds,
                             listOf(
                                 SplitPartInput(selectedCategoryId!!, half),
-                                SplitPartInput(secondarySplitCatId!!, evaluatedMoney.minorUnits - half)
+                                SplitPartInput(secondarySplitCatId!!, walletAmountMinor - half)
                             )
                         )
                     } else {
@@ -369,7 +416,7 @@ fun AddEditTransactionSheet(
                             viewModel.saveTemplate(
                                 TransactionTemplate(
                                     name = payee.ifBlank { note.ifBlank { catLabel ?: templateFallbackName } },
-                                    amountMinor = evaluatedMoney.minorUnits,
+                                    amountMinor = walletAmountMinor,
                                     categoryId = selectedCategoryId!!,
                                     type = txType!!,
                                     note = note,
@@ -399,7 +446,7 @@ fun AddEditTransactionSheet(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(if (imeVisible) 64.dp else 86.dp),
+                    .height(if (imeVisible) 76.dp else 104.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -427,12 +474,51 @@ fun AddEditTransactionSheet(
                             }
                         }
                     }
-                    Text(
-                        text = if (hasPendingOp) amountExpr else "",
-                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = InterNumeric),
-                        color = colors.contentSecondary,
-                        maxLines = 1
-                    )
+                    // Entry currency pill + calculator expression / converted preview.
+                    val previewParts = buildList {
+                        if (hasPendingOp) add(groupThousands(amountExpr))
+                        if (converting && evaluatedMoney.isPositive) {
+                            add(stringResource(R.string.fx_converted_preview, MoneyFormatter.format(Money(walletAmountMinor), activeCurrency)))
+                        }
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.height(30.dp)
+                    ) {
+                        if (tab != EntryTab.LOAN) {
+                            EntryCurrencyPill(
+                                symbol = entryCur,
+                                highlighted = converting,
+                                onClick = { showCurrencyPicker = true }
+                            )
+                        }
+                        if (previewParts.isNotEmpty()) {
+                            Text(
+                                text = previewParts.joinToString("  ·  "),
+                                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = InterNumeric),
+                                color = if (converting) colors.accentPrimary else colors.contentSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Converting with a saved (not live) rate: say how old it is.
+            AnimatedVisibility(
+                visible = converting && evaluatedMoney.isPositive &&
+                    uz.angrykitten.pulchi.ui.components.fxFreshness(fxStatus, fxOnline).let {
+                        it != uz.angrykitten.pulchi.ui.components.FxFreshness.LIVE &&
+                            it != uz.angrykitten.pulchi.ui.components.FxFreshness.UPDATING
+                    },
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut(),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Box(Modifier.fillMaxWidth().padding(bottom = 8.dp), contentAlignment = Alignment.Center) {
+                    uz.angrykitten.pulchi.ui.components.FxRateNotice(status = fxStatus, online = fxOnline)
                 }
             }
 
@@ -453,6 +539,15 @@ fun AddEditTransactionSheet(
                 ) {
                     when (current) {
                         EntryTab.EXPENSE, EntryTab.INCOME -> {
+                            PulchiTextField(
+                                value = payee,
+                                onValueChange = { payee = capitalizeFirst(it) },
+                                placeholder = stringResource(R.string.tx_name_hint),
+                                leadingIcon = Icons.Rounded.Edit,
+                                keyboardOptions = SentenceKeyboard,
+                                textStyle = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.fillMaxWidth()
+                            )
                             if (templates.isNotEmpty() && !isEditing) {
                                 ChipRow {
                                     items(templates.filter { it.type == current.txType() }, key = { "t${it.id}" }) { tpl ->
@@ -464,8 +559,8 @@ fun AddEditTransactionSheet(
                                                 selectedCategoryId = tpl.categoryId
                                                 selectedWalletId = tpl.walletId ?: selectedWalletId
                                                 note = tpl.note
-                                                val m = tpl.money.toMajorDouble()
-                                                amountExpr = if (m % 1.0 == 0.0) m.toLong().toString() else m.toString()
+                                                entryCurrency = null
+                                                amountExpr = plainAmount(tpl.money)
                                             }
                                         )
                                     }
@@ -494,7 +589,7 @@ fun AddEditTransactionSheet(
                                 PropertyTile(
                                     icon = Icons.Rounded.CalendarToday,
                                     label = stringResource(R.string.sheet_date),
-                                    value = compactDate(selectedDateMillis),
+                                    value = dayDate(selectedDateMillis),
                                     onClick = { showDatePicker = true },
                                     modifier = Modifier.weight(1f)
                                 )
@@ -513,20 +608,12 @@ fun AddEditTransactionSheet(
                                     modifier = Modifier.weight(1f)
                                 )
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                PulchiTextField(
-                                    value = payee,
-                                    onValueChange = { payee = it },
-                                    placeholder = stringResource(R.string.main_payee),
-                                    modifier = Modifier.weight(1f)
-                                )
-                                PulchiTextField(
-                                    value = note,
-                                    onValueChange = { note = it },
-                                    placeholder = stringResource(R.string.main_note),
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
+                            DateQuickChips(
+                                selectedMillis = selectedDateMillis,
+                                onPick = { selectedDateMillis = it },
+                                onOpenPicker = { showDatePicker = true }
+                            )
+                            NoteField(note) { note = it }
                             if (current == EntryTab.EXPENSE && !isEditing && rankedCategories.size >= 2) {
                                 SplitRow(
                                     enabled = enableSplit,
@@ -590,7 +677,7 @@ fun AddEditTransactionSheet(
                                 PropertyTile(
                                     icon = Icons.Rounded.CalendarToday,
                                     label = stringResource(R.string.sheet_date),
-                                    value = compactDate(selectedDateMillis),
+                                    value = dayDate(selectedDateMillis),
                                     onClick = { showDatePicker = true },
                                     modifier = Modifier.weight(1f)
                                 )
@@ -602,12 +689,12 @@ fun AddEditTransactionSheet(
                                     modifier = Modifier.weight(1f)
                                 )
                             }
-                            PulchiTextField(
-                                value = note,
-                                onValueChange = { note = it },
-                                placeholder = stringResource(R.string.main_note),
-                                modifier = Modifier.fillMaxWidth()
+                            DateQuickChips(
+                                selectedMillis = selectedDateMillis,
+                                onPick = { selectedDateMillis = it },
+                                onOpenPicker = { showDatePicker = true }
                             )
+                            NoteField(note) { note = it }
                         }
 
                         EntryTab.LOAN -> {
@@ -659,7 +746,7 @@ fun AddEditTransactionSheet(
                                 PropertyTile(
                                     icon = Icons.Rounded.CalendarToday,
                                     label = stringResource(R.string.sheet_date),
-                                    value = compactDate(selectedDateMillis),
+                                    value = dayDate(selectedDateMillis),
                                     onClick = { showDatePicker = true },
                                     modifier = Modifier.weight(1f)
                                 )
@@ -672,12 +759,12 @@ fun AddEditTransactionSheet(
                                     modifier = Modifier.weight(1f)
                                 )
                             }
-                            PulchiTextField(
-                                value = note,
-                                onValueChange = { note = it },
-                                placeholder = stringResource(R.string.main_note),
-                                modifier = Modifier.fillMaxWidth()
+                            DateQuickChips(
+                                selectedMillis = selectedDateMillis,
+                                onPick = { selectedDateMillis = it },
+                                onOpenPicker = { showDatePicker = true }
                             )
+                            NoteField(note) { note = it }
                         }
                     }
                 }
@@ -710,13 +797,27 @@ fun AddEditTransactionSheet(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (editingTransaction != null) {
+                if (isEditing) {
+                    // Delete sits outside the per-tab content, so it shows on every tab.
                     PulchiSecondaryButton(
                         text = stringResource(R.string.action_delete),
                         icon = Icons.Rounded.Delete,
                         destructive = true,
                         height = 54.dp,
+                        enabled = editingTransaction != null,
                         onClick = { showDeleteDialog = true }
+                    )
+                } else {
+                    PulchiSecondaryButton(
+                        text = stringResource(R.string.tx_clear_form),
+                        icon = Icons.Rounded.RestartAlt,
+                        height = 54.dp,
+                        enabled = canClear,
+                        modifier = Modifier.semantics { contentDescription = context.getString(R.string.tx_clear_form_cd) },
+                        onClick = {
+                            haptics.tick()
+                            clearForm()
+                        }
                     )
                 }
                 PulchiPrimaryButton(
@@ -780,6 +881,34 @@ fun AddEditTransactionSheet(
         )
     }
 
+    if (showCurrencyPicker) {
+        val options = remember(activeCurrency, uiState.currencySymbol) {
+            (listOf(activeCurrency, uiState.currencySymbol) + FxCurrencies.supportedSymbols).distinct()
+        }
+        PulchiDialog(
+            title = stringResource(R.string.fx_entry_currency),
+            message = stringResource(R.string.fx_entry_wallet_hint, currencyLabel(activeCurrency)),
+            onDismissRequest = { showCurrencyPicker = false },
+            dismissLabel = stringResource(R.string.action_cancel)
+        ) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                options.forEach { sym ->
+                    PulchiChip(
+                        label = currencyLabel(sym),
+                        selected = sym == entryCur,
+                        onClick = {
+                            entryCurrency = if (sym == activeCurrency) null else sym
+                            showCurrencyPicker = false
+                        }
+                    )
+                }
+            }
+        }
+    }
+
     if (showTagPicker) {
         var newTag by remember { mutableStateOf("") }
         PulchiDialog(
@@ -805,7 +934,8 @@ fun AddEditTransactionSheet(
             PulchiTextField(
                 value = newTag,
                 onValueChange = { newTag = it.removePrefix("#") },
-                placeholder = stringResource(R.string.main_new_tag),
+                label = stringResource(R.string.main_new_tag),
+                placeholder = stringResource(R.string.tx_tag_hint),
                 prefix = "#",
                 trailing = {
                     if (newTag.isNotBlank()) {
@@ -842,8 +972,10 @@ fun AddEditTransactionSheet(
         ) {
             PulchiTextField(
                 value = name,
-                onValueChange = { name = it },
-                placeholder = stringResource(R.string.main_name),
+                onValueChange = { name = capitalizeFirst(it) },
+                label = stringResource(R.string.main_name),
+                placeholder = stringResource(R.string.tx_person_hint),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                 modifier = Modifier.fillMaxWidth()
             )
         }
@@ -888,8 +1020,10 @@ fun AddEditTransactionSheet(
         ) {
             PulchiTextField(
                 value = catName,
-                onValueChange = { catName = it },
-                placeholder = stringResource(R.string.main_name),
+                onValueChange = { catName = capitalizeFirst(it) },
+                label = stringResource(R.string.main_name),
+                placeholder = stringResource(R.string.tx_category_hint),
+                keyboardOptions = SentenceKeyboard,
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(14.dp))
@@ -918,12 +1052,116 @@ private fun ChipRow(content: androidx.compose.foundation.lazy.LazyListScope.() -
 }
 
 /** "3 Dec" style, plus the year only when it isn't this year, so it fits a third-width tile. */
-private fun compactDate(millis: Long): String {
-    val locale = java.util.Locale.getDefault()
+private fun compactDate(millis: Long): String = localizedDate(millis, "dMMM", "dMMMyy")
+
+/** "Mon, 2 Dec" (year added when it isn't this year): the entry's day at a glance. */
+private fun dayDate(millis: Long): String = localizedDate(millis, "EEEdMMM", "EEEdMMMyy")
+
+private fun localizedDate(millis: Long, skeleton: String, skeletonWithYear: String): String {
+    val locale = Locale.getDefault()
     val cal = Calendar.getInstance().apply { timeInMillis = millis }
     val sameYear = cal.get(Calendar.YEAR) == Calendar.getInstance().get(Calendar.YEAR)
-    val pattern = android.text.format.DateFormat.getBestDateTimePattern(locale, if (sameYear) "dMMM" else "dMMMyy")
+    val pattern = android.text.format.DateFormat.getBestDateTimePattern(locale, if (sameYear) skeleton else skeletonWithYear)
     return java.text.SimpleDateFormat(pattern, locale).format(java.util.Date(millis))
+}
+
+/** Calculator-ready text for an amount: "12700000", "19.5" — never scientific notation. */
+private fun plainAmount(money: Money): String = money.toBigDecimal().stripTrailingZeros().toPlainString()
+
+private val SentenceKeyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
+
+/** Upper-cases the first letter whatever the keyboard does (some IMEs ignore capitalization hints). */
+private fun capitalizeFirst(text: String): String {
+    val i = text.indexOfFirst { !it.isWhitespace() }
+    if (i < 0 || !text[i].isLowerCase()) return text
+    return text.substring(0, i) + text[i].titlecase(Locale.getDefault()) + text.substring(i + 1)
+}
+
+/** "$ · USD", "UZS" — symbol plus ISO code when they differ. */
+private fun currencyLabel(symbol: String): String {
+    val iso = FxCurrencies.isoFor(symbol)
+    return if (iso == null || iso == symbol) symbol else "$symbol · $iso"
+}
+
+/** Full-width note field with a sentence-case keyboard and an example placeholder. */
+@Composable
+private fun NoteField(value: String, onChange: (String) -> Unit) {
+    PulchiTextField(
+        value = value,
+        onValueChange = { onChange(capitalizeFirst(it)) },
+        placeholder = stringResource(R.string.tx_note_hint),
+        leadingIcon = Icons.AutoMirrored.Rounded.Notes,
+        keyboardOptions = SentenceKeyboard,
+        modifier = Modifier.fillMaxWidth()
+    )
+}
+
+/**
+ * Today / Yesterday / Pick date… for fast back-dating. Every value is local noon, so a day
+ * boundary or timezone shift can never move the entry to a neighbouring day. Any past or
+ * future day is allowed through the picker; new entries default to today.
+ */
+@Composable
+private fun DateQuickChips(selectedMillis: Long, onPick: (Long) -> Unit, onOpenPicker: () -> Unit) {
+    val today = remember { LocalDate.now() }
+    val selectedDay = remember(selectedMillis) {
+        java.time.Instant.ofEpochMilli(selectedMillis).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+    }
+    val isToday = selectedDay == today
+    val isYesterday = selectedDay == today.minusDays(1)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        PulchiChip(
+            label = stringResource(R.string.main_today),
+            selected = isToday,
+            onClick = { onPick(today.toLocalNoonMillis()) }
+        )
+        PulchiChip(
+            label = stringResource(R.string.main_yesterday),
+            selected = isYesterday,
+            onClick = { onPick(today.minusDays(1).toLocalNoonMillis()) }
+        )
+        PulchiChip(
+            leadingIcon = Icons.Rounded.CalendarToday,
+            label = if (!isToday && !isYesterday) dayDate(selectedMillis) else stringResource(R.string.tx_date_pick),
+            selected = !isToday && !isYesterday,
+            onClick = onOpenPicker
+        )
+    }
+}
+
+/** Small glass capsule under the amount showing (and changing) the entry currency. */
+@Composable
+private fun EntryCurrencyPill(symbol: String, highlighted: Boolean, onClick: () -> Unit) {
+    val colors = PulchiTheme.colors
+    val context = LocalContext.current
+    val interaction = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(50)
+    val label = currencyLabel(symbol)
+    Row(
+        modifier = Modifier
+            .height(30.dp)
+            .pulchiPressScale(interaction, 0.94f)
+            .glass(
+                shape = shape,
+                strong = highlighted,
+                tint = if (highlighted) colors.accentPrimary.copy(alpha = 0.14f) else Color.Unspecified,
+                elevation = 0.dp
+            )
+            .clip(shape)
+            .semantics { contentDescription = context.getString(R.string.fx_entry_currency_cd, label) }
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
+            .padding(start = 12.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (highlighted) colors.accentPrimary else colors.contentPrimary,
+            maxLines = 1
+        )
+        Icon(Icons.Rounded.ExpandMore, null, tint = colors.contentTertiary, modifier = Modifier.size(18.dp))
+    }
 }
 
 private fun tagSummary(names: List<String>): String = when {

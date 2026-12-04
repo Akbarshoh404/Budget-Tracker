@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Swipe actions / undo -->
+    <string name="list_deleted">Deleted</string>
+    <string name="list_item_deleted">%1$s deleted</string>
+    <string name="list_limit_removed">Limit removed</string>
+    <string name="list_loan_deleted">Loan deleted</string>
+    <string name="list_entry_deleted">Entry deleted</string>
+    <string name="list_add_money">Add</string>
+    <string name="list_remove">Remove</string>
+    <string name="list_delete_entry_title">Delete this entry?</string>
+    <string name="list_delete_entry_body">The balance with this person will be adjusted.</string>
+    <string name="list_delete_loan_entry_body">This removes the whole loan and its repayments.</string>
+
+    <!-- Search -->
+    <string name="search_placeholder">Search e.g. coffee, taxi, 50,000</string>
+    <string name="search_start_title">Find any transaction</string>
+    <string name="search_start_body">Type a note, payee, category or amount. Try &gt;50, &lt;100 or #tag.</string>
+    <string name="search_saved_title">Saved searches</string>
+    <string name="search_type_label">Type</string>
+    <string name="search_period_label">Period</string>
+    <string name="search_wallet_label">Wallet</string>
+    <plurals name="search_results_count">
+        <item quantity="one">%d result</item>
+        <item quantity="other">%d results</item>
+    </plurals>
+
+    <!-- Recurring editor -->
+    <string name="rec_next_date">Next payment</string>
+    <string name="rec_active">Active</string>
+    <string name="rec_active_sub">Paused items don\'t create transactions</string>
+    <string name="rec_default_wallet">Default</string>
+
+    <!-- Input examples -->
+    <string name="hint_goal_name">e.g. New laptop</string>
+    <string name="hint_goal_target">e.g. 5,000,000</string>
+    <string name="hint_deposit">e.g. 200,000</string>
+    <string name="hint_person">e.g. Aziz</string>
+    <string name="hint_phone">e.g. +998 90 123 45 67</string>
+    <string name="hint_person_note">e.g. Colleague from work</string>
+    <string name="hint_loan_amount">e.g. 300,000</string>
+    <string name="hint_recurring_amount">e.g. 50,000</string>
+    <string name="hint_recurring_note">e.g. Netflix, rent, gym</string>
+    <string name="hint_budget_limit">e.g. 1,500,000</string>
+    <string name="hint_income">e.g. 8,000,000</string>
+</resources>

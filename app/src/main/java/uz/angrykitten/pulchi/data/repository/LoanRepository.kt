@@ -11,6 +11,7 @@ import uz.angrykitten.pulchi.domain.model.Debt
 import uz.angrykitten.pulchi.domain.model.DebtDirection
 import uz.angrykitten.pulchi.domain.model.LoanContact
 import uz.angrykitten.pulchi.domain.model.LoanEvent
+import uz.angrykitten.pulchi.domain.model.LoanEventKind
 import uz.angrykitten.pulchi.domain.model.loanPersonKey
 import uz.angrykitten.pulchi.domain.model.originEventKind
 import uz.angrykitten.pulchi.domain.model.repaymentEventKind
@@ -236,4 +237,83 @@ class LoanRepository @Inject constructor(
             debtDao.delete(debt)
         }
     }
+
+    // ---- Undoable deletes: every delete returns a snapshot that [restore] puts back exactly ----
+
+    /** Deletes a person with all their loans and history. */
+    suspend fun deleteContactUndoable(nameKey: String): LoanSnapshot = db.withTransaction {
+        val snapshot = LoanSnapshot(
+            contact = contactDao.getByKey(nameKey),
+            debts = debtDao.getAllOnce().filter { loanPersonKey(it.name) == nameKey },
+            events = eventDao.getAll().filter { it.personKey == nameKey }
+        )
+        deleteContact(nameKey)
+        snapshot
+    }
+
+    /** Deletes one loan and its events. */
+    suspend fun deleteDebtUndoable(debt: Debt): LoanSnapshot = db.withTransaction {
+        val snapshot = LoanSnapshot(
+            contact = null,
+            debts = listOfNotNull(debtDao.getById(debt.id) ?: debt),
+            events = eventDao.getAll().filter { it.debtId == debt.id }
+        )
+        deleteDebtWithHistory(debt)
+        snapshot
+    }
+
+    /**
+     * Deletes one history entry and keeps balances consistent:
+     *  - an origin entry (lent / borrowed) removes its whole loan;
+     *  - a repayment puts its amount back on the loan(s) it paid down.
+     */
+    suspend fun deleteEventUndoable(event: LoanEvent): LoanSnapshot = db.withTransaction {
+        val isOrigin = event.kind == LoanEventKind.LENT || event.kind == LoanEventKind.BORROWED
+        val debtId = event.debtId
+        if (isOrigin && debtId != null) {
+            val debt = debtDao.getById(debtId)
+            if (debt != null) return@withTransaction deleteDebtUndoable(debt)
+        }
+        val touchedBefore = mutableListOf<Debt>()
+        if (!isOrigin) {
+            val direction = if (event.kind == LoanEventKind.RECEIVED) DebtDirection.OWED_TO_ME else DebtDirection.I_OWE
+            val candidates = if (debtId != null) {
+                listOfNotNull(debtDao.getById(debtId))
+            } else {
+                // Spread repayment: give it back newest-first to this person's loans in that direction.
+                debtDao.getAllOnce()
+                    .filter { loanPersonKey(it.name) == event.personKey && it.direction == direction }
+                    .sortedByDescending { it.id }
+            }
+            var left = event.amountMinor
+            for (d in candidates) {
+                if (left <= 0L) break
+                val room = (d.totalAmountMinor - d.remainingAmountMinor).coerceAtLeast(0L)
+                val give = minOf(room, left)
+                if (give > 0L) {
+                    touchedBefore += d
+                    debtDao.updateRemaining(d.id, d.remainingAmountMinor + give)
+                    left -= give
+                }
+            }
+        }
+        eventDao.deleteById(event.id)
+        LoanSnapshot(contact = null, debts = touchedBefore, events = listOf(event))
+    }
+
+    /** Puts back everything captured by one of the undoable deletes. */
+    suspend fun restore(snapshot: LoanSnapshot) {
+        db.withTransaction {
+            snapshot.contact?.let { c -> if (contactDao.getByKey(c.nameKey) == null) contactDao.insert(c) }
+            snapshot.debts.forEach { debtDao.insert(it) }
+            if (snapshot.events.isNotEmpty()) eventDao.insertAll(snapshot.events)
+        }
+    }
 }
+
+/** What an undoable loan delete removed or changed, so it can be put back as it was. */
+data class LoanSnapshot(
+    val contact: LoanContact?,
+    val debts: List<Debt>,
+    val events: List<LoanEvent>
+)

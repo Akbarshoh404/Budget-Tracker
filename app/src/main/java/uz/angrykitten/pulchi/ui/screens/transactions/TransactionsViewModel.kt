@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import uz.angrykitten.pulchi.data.datastore.UserPreferences
+import uz.angrykitten.pulchi.data.fx.ExchangeRateRepository
+import uz.angrykitten.pulchi.data.fx.RateTable
 import uz.angrykitten.pulchi.data.repository.CategoryTagRepository
 import uz.angrykitten.pulchi.data.repository.GoalsRepository
 import uz.angrykitten.pulchi.data.repository.LoanRepository
@@ -92,8 +94,14 @@ class TransactionsViewModel @Inject constructor(
     private val walletRepository: WalletRepository,
     private val prefs: UserPreferences,
     private val loanRepository: LoanRepository,
-    private val goalsRepository: GoalsRepository
+    private val goalsRepository: GoalsRepository,
+    private val exchangeRates: ExchangeRateRepository
 ) : ViewModel() {
+
+    /** Current exchange-rate table (bundled → cached → live); recomposes previews when it updates. */
+    val fxTable: StateFlow<RateTable> = exchangeRates.table
+    val fxStatus: StateFlow<uz.angrykitten.pulchi.data.fx.FxStatus> = exchangeRates.status
+    val fxOnline: StateFlow<Boolean> = exchangeRates.online
 
     /** Tab the add sheet opens on (Profile > Appearance): EXPENSE, INCOME, TRANSFER or LOAN. */
     val defaultEntryType: StateFlow<String> = prefs.defaultEntryType
@@ -301,7 +309,10 @@ class TransactionsViewModel @Inject constructor(
                             amountMinor = part.amountMinor,
                             categoryId = part.categoryId,
                             splitGroupId = groupId,
-                            parentId = parentId
+                            parentId = parentId,
+                            // The typed original belongs to the parent only.
+                            originalAmountMinor = null,
+                            originalCurrency = null
                         )
                     )
                 }

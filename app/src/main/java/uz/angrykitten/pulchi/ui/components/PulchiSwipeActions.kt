@@ -1,0 +1,441 @@
+package uz.angrykitten.pulchi.ui.components
+
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import uz.angrykitten.pulchi.R
+import uz.angrykitten.pulchi.ui.motion.LocalPulchiHaptics
+import uz.angrykitten.pulchi.ui.motion.LocalPulchiReducedMotion
+import uz.angrykitten.pulchi.ui.theme.PulchiTheme
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+/** One button revealed behind a swiped row. */
+@Immutable
+data class PulchiSwipeAction(
+    val label: String,
+    val icon: ImageVector,
+    val color: Color,
+    val onClick: () -> Unit
+)
+
+/** Standard red Delete action. */
+@Composable
+fun swipeDeleteAction(onClick: () -> Unit): PulchiSwipeAction = PulchiSwipeAction(
+    label = stringResource(R.string.action_delete),
+    icon = Icons.Rounded.Delete,
+    color = PulchiTheme.colors.negative,
+    onClick = onClick
+)
+
+/** Standard accent Edit action. */
+@Composable
+fun swipeEditAction(onClick: () -> Unit): PulchiSwipeAction = PulchiSwipeAction(
+    label = stringResource(R.string.main_edit),
+    icon = Icons.Rounded.Edit,
+    color = PulchiTheme.colors.accentPrimary,
+    onClick = onClick
+)
+
+/** Keeps only one swipe row open at a time (app-wide by default). */
+@Stable
+class PulchiSwipeCoordinator {
+    internal var openToken by mutableStateOf<Any?>(null)
+    fun closeAll() { openToken = null }
+}
+
+val LocalPulchiSwipeCoordinator = staticCompositionLocalOf { PulchiSwipeCoordinator() }
+
+private val ActionWidth = 74.dp
+private val ActionGap = 6.dp
+
+/**
+ * iOS-style swipe row.
+ *
+ * Swipe left reveals [trailingActions] (shown left → right; the LAST one is outermost and is what a
+ * full swipe fires — put Delete last). Swipe right reveals [leadingActions] (the FIRST one is outermost).
+ * A full swipe past the threshold triggers the outermost action with a haptic; tapping a revealed
+ * action runs it and closes the row; tapping the row while open just closes it.
+ *
+ * @param clip false for floating glass cards so their shadow isn't cut off.
+ */
+@Composable
+fun PulchiSwipeActions(
+    modifier: Modifier = Modifier,
+    trailingActions: List<PulchiSwipeAction> = emptyList(),
+    leadingActions: List<PulchiSwipeAction> = emptyList(),
+    fullSwipeTrailing: Boolean = true,
+    fullSwipeLeading: Boolean = false,
+    enabled: Boolean = true,
+    clip: Boolean = true,
+    actionShape: Shape = RoundedCornerShape(18.dp),
+    /** Identity of the row (e.g. the item id) so swipe state never jumps to a neighbour in plain loops. */
+    itemKey: Any? = null,
+    content: @Composable () -> Unit
+) {
+    key(itemKey) {
+        SwipeActionsImpl(
+            modifier, trailingActions, leadingActions, fullSwipeTrailing, fullSwipeLeading,
+            enabled, clip, actionShape, content
+        )
+    }
+}
+
+@Composable
+private fun SwipeActionsImpl(
+    modifier: Modifier,
+    trailingActions: List<PulchiSwipeAction>,
+    leadingActions: List<PulchiSwipeAction>,
+    fullSwipeTrailing: Boolean,
+    fullSwipeLeading: Boolean,
+    enabled: Boolean,
+    clip: Boolean,
+    actionShape: Shape,
+    content: @Composable () -> Unit
+) {
+    val density = LocalDensity.current
+    val haptics = LocalPulchiHaptics.current
+    val reduced = LocalPulchiReducedMotion.current
+    val coordinator = LocalPulchiSwipeCoordinator.current
+    val token = remember { Any() }
+    val scope = rememberCoroutineScope()
+
+    var offsetX by remember { mutableFloatStateOf(0f) }
+    var widthPx by remember { mutableIntStateOf(0) }
+    var armed by remember { mutableStateOf(false) }
+    var animJob by remember { mutableStateOf<Job?>(null) }
+
+    val trailing by rememberUpdatedState(trailingActions)
+    val leading by rememberUpdatedState(leadingActions)
+
+    val actionW = with(density) { ActionWidth.toPx() }
+    val gap = with(density) { ActionGap.toPx() }
+    val overscroll = with(density) { 56.dp.toPx() }
+    fun trayWidth(n: Int) = if (n == 0) 0f else n * actionW + (n + 1) * gap
+    val trailingW = trayWidth(trailingActions.size)
+    val leadingW = trayWidth(leadingActions.size)
+    val fullThreshold = max(widthPx * 0.58f, max(trailingW, leadingW) + overscroll)
+    val canFullTrailing = fullSwipeTrailing && trailingActions.isNotEmpty()
+    val canFullLeading = fullSwipeLeading && leadingActions.isNotEmpty()
+
+    fun animateTo(target: Float, then: (suspend () -> Unit)? = null) {
+        animJob?.cancel()
+        animJob = scope.launch {
+            animate(
+                initialValue = offsetX,
+                targetValue = target,
+                animationSpec = if (reduced) tween(120) else spring(dampingRatio = 0.86f, stiffness = 520f)
+            ) { v, _ -> offsetX = v }
+            then?.invoke()
+        }
+    }
+
+    fun close() {
+        if (coordinator.openToken === token) coordinator.openToken = null
+        if (offsetX != 0f) animateTo(0f)
+    }
+
+    // Another row opened: fold this one away.
+    LaunchedEffect(coordinator.openToken) {
+        if (coordinator.openToken !== token && offsetX != 0f && animJob?.isActive != true) animateTo(0f)
+    }
+    LaunchedEffect(enabled) {
+        if (!enabled) { animJob?.cancel(); offsetX = 0f; armed = false }
+    }
+
+    fun fire(action: PulchiSwipeAction, toRight: Boolean) {
+        if (coordinator.openToken === token) coordinator.openToken = null
+        animateTo(if (toRight) widthPx.toFloat() else -widthPx.toFloat()) {
+            action.onClick()
+            // If the row is still here (e.g. the action asked for confirmation), slide it back.
+            delay(420)
+            animate(
+                initialValue = offsetX,
+                targetValue = 0f,
+                animationSpec = spring(dampingRatio = 0.86f, stiffness = 420f)
+            ) { v, _ -> offsetX = v }
+        }
+    }
+
+    val dragState = rememberDraggableState { delta ->
+        val cur = offsetX
+        val hardMin = when {
+            trailing.isEmpty() -> 0f
+            canFullTrailing -> -widthPx.toFloat()
+            else -> -(trailingW + overscroll)
+        }
+        val hardMax = when {
+            leading.isEmpty() -> 0f
+            canFullLeading -> widthPx.toFloat()
+            else -> leadingW + overscroll
+        }
+        var d = delta
+        // Rubber band past the tray when a full swipe isn't allowed.
+        if ((!canFullTrailing && cur < -trailingW && delta < 0) || (!canFullLeading && cur > leadingW && delta > 0)) d *= 0.3f
+        offsetX = (cur + d).coerceIn(hardMin, hardMax)
+        val nowArmed = (canFullTrailing && offsetX < -fullThreshold) || (canFullLeading && offsetX > fullThreshold)
+        if (nowArmed != armed) {
+            armed = nowArmed
+            if (nowArmed) haptics.threshold() else haptics.tick()
+        }
+    }
+
+    val hasActions = trailingActions.isNotEmpty() || leadingActions.isNotEmpty()
+    val a11yActions = (leadingActions + trailingActions).map { a ->
+        CustomAccessibilityAction(a.label) { a.onClick(); true }
+    }
+
+    Box(
+        modifier = modifier
+            .then(if (clip) Modifier.clipToBounds() else Modifier)
+            .onSizeChanged { widthPx = it.width }
+            .semantics { if (a11yActions.isNotEmpty()) customActions = a11yActions }
+            .draggable(
+                state = dragState,
+                orientation = Orientation.Horizontal,
+                enabled = enabled && hasActions,
+                onDragStarted = {
+                    animJob?.cancel()
+                    coordinator.openToken = token
+                },
+                onDragStopped = { velocity ->
+                    val wasArmed = armed
+                    armed = false
+                    when {
+                        wasArmed && offsetX < 0f -> {
+                            haptics.confirm()
+                            fire(trailing.last(), toRight = false)
+                        }
+                        wasArmed && offsetX > 0f -> {
+                            haptics.confirm()
+                            fire(leading.first(), toRight = true)
+                        }
+                        offsetX < 0f -> {
+                            val open = velocity < -900f || (offsetX < -trailingW / 2f && velocity < 900f)
+                            if (open) {
+                                coordinator.openToken = token
+                                animateTo(-trailingW)
+                            } else close()
+                        }
+                        offsetX > 0f -> {
+                            val open = velocity > 900f || (offsetX > leadingW / 2f && velocity > -900f)
+                            if (open) {
+                                coordinator.openToken = token
+                                animateTo(leadingW)
+                            } else close()
+                        }
+                        else -> close()
+                    }
+                }
+            )
+    ) {
+        if (offsetX < 0f && trailingActions.isNotEmpty()) {
+            ActionTray(
+                actions = trailingActions,
+                revealPx = -offsetX,
+                trayPx = trailingW,
+                primaryIndex = trailingActions.lastIndex,
+                armed = armed,
+                alignEnd = true,
+                shape = actionShape,
+                onAction = { a -> a.onClick(); close() },
+                modifier = Modifier.matchParentSize()
+            )
+        }
+        if (offsetX > 0f && leadingActions.isNotEmpty()) {
+            ActionTray(
+                actions = leadingActions,
+                revealPx = offsetX,
+                trayPx = leadingW,
+                primaryIndex = 0,
+                armed = armed,
+                alignEnd = false,
+                shape = actionShape,
+                onAction = { a -> a.onClick(); close() },
+                modifier = Modifier.matchParentSize()
+            )
+        }
+        Box(Modifier.offset { IntOffset(offsetX.roundToInt(), 0) }) {
+            content()
+            if (abs(offsetX) > 0.5f) {
+                // While open, a tap on the row closes it instead of opening it.
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = { close() }
+                        )
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActionTray(
+    actions: List<PulchiSwipeAction>,
+    revealPx: Float,
+    trayPx: Float,
+    primaryIndex: Int,
+    armed: Boolean,
+    alignEnd: Boolean,
+    shape: Shape,
+    onAction: (PulchiSwipeAction) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val density = LocalDensity.current
+    val expand by animateFloatAsState(if (armed) 1f else 0f, spring(dampingRatio = 0.8f, stiffness = 600f), label = "swipeExpand")
+    val progress = if (trayPx > 0f) (revealPx / trayPx).coerceIn(0f, 1f) else 1f
+    val revealDp = with(density) { revealPx.toDp() }
+    Box(modifier) {
+        Row(
+            modifier = Modifier
+                .align(if (alignEnd) Alignment.CenterEnd else Alignment.CenterStart)
+                .width(revealDp)
+                .fillMaxHeight()
+                .padding(horizontal = ActionGap / 2),
+            horizontalArrangement = Arrangement.spacedBy(ActionGap / 2),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            actions.forEachIndexed { i, action ->
+                val isPrimary = i == primaryIndex
+                val weight = if (isPrimary) 1f + expand * actions.size else (1f - expand).coerceAtLeast(0.001f)
+                SwipePill(
+                    action = action,
+                    shape = shape,
+                    onClick = { onAction(action) },
+                    modifier = Modifier
+                        .weight(weight)
+                        .fillMaxHeight()
+                        .padding(vertical = 6.dp)
+                        .graphicsLayer {
+                            val s = 0.72f + 0.28f * progress
+                            scaleX = s; scaleY = s
+                            alpha = if (isPrimary) progress else progress * (1f - expand)
+                        }
+                )
+            }
+        }
+    }
+}
+
+/** Glass-rimmed tinted pill: icon over a short label. */
+@Composable
+private fun SwipePill(
+    action: PulchiSwipeAction,
+    shape: Shape,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val haptics = LocalPulchiHaptics.current
+    val c = action.color
+    Column(
+        modifier = modifier
+            .clip(shape)
+            .background(Brush.verticalGradient(listOf(c, c.copy(red = c.red * 0.84f, green = c.green * 0.84f, blue = c.blue * 0.84f))))
+            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.24f), Color.Transparent)))
+            .border(0.75.dp, Color.White.copy(alpha = 0.38f), shape)
+            .clickable(role = Role.Button) {
+                haptics.tick()
+                onClick()
+            }
+            .padding(horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(action.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.height(3.dp))
+        Text(
+            action.label,
+            style = MaterialTheme.typography.labelSmall,
+            color = Color.White,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Clip
+        )
+    }
+}
+
+/**
+ * Shows "message · Undo" (dismissing whatever toast is up) and calls [onUndo] if tapped.
+ * Use after any undoable delete.
+ */
+fun CoroutineScope.showUndoToast(
+    host: SnackbarHostState,
+    message: String,
+    undoLabel: String,
+    onUndo: () -> Unit
+): Job = launch {
+    host.currentSnackbarData?.dismiss()
+    val result = host.showSnackbar(message = message, actionLabel = undoLabel, duration = SnackbarDuration.Short)
+    if (result == SnackbarResult.ActionPerformed) onUndo()
+}

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fx_rates_title">Valyuta kurslari</string>
+    <string name="fx_updated_at">Yangilangan: %1$s</string>
+    <string name="fx_builtin_rates">Ichki kurslar · yangilash uchun internetga ulaning</string>
+    <string name="fx_offline_suffix">oflayn</string>
+    <string name="fx_refreshing">Yangilanmoqda…</string>
+    <string name="fx_refresh">Kurslarni yangilash</string>
+    <string name="fx_refresh_done">Valyuta kurslari yangilandi</string>
+    <string name="fx_refresh_offline">Internet yo‘q — saqlangan kurslar ishlatiladi</string>
+    <string name="fx_refresh_failed">Kurslar xizmatiga ulanib bo‘lmadi — saqlangan kurslar ishlatiladi</string>
+    <string name="fx_auto_rate">Avto (jonli kurs)</string>
+    <string name="fx_auto_rate_sub">Internet bo‘lganda avtomatik yangilanadi</string>
+    <string name="fx_rate_value">1 %1$s = %2$s %3$s</string>
+    <string name="fx_meta_auto">%1$s · %2$s · avto</string>
+
+    <string name="fx_entry_currency">Summa valyutasi</string>
+    <string name="fx_entry_currency_cd">Summa kiritiladigan valyutani o‘zgartirish: %1$s</string>
+    <string name="fx_entry_wallet_hint">Hamyonga %1$s da saqlanadi</string>
+    <string name="fx_converted_preview">≈ %1$s</string>
+
+    <string name="tx_name_hint">Nomi, masalan: Bon’da qahva</string>
+    <string name="tx_note_hint">Izoh, masalan: Jamoa bilan tushlik</string>
+    <string name="tx_clear_form">Tozalash</string>
+    <string name="tx_clear_form_cd">Summa, nom, izoh, teglar va bo‘lishni tozalash</string>
+    <string name="tx_date_pick">Sanani tanlash…</string>
+    <string name="tx_person_hint">masalan: Aziz</string>
+    <string name="tx_category_hint">masalan: Oziq-ovqat</string>
+    <string name="tx_tag_hint">masalan: ta’til</string>
+
+    <string name="wallet_name_hint">masalan: Visa karta</string>
+    <string name="wallet_balance_hint">masalan: 1,500</string>
+    <string name="wallet_rate_hint">masalan: 12,700</string>
+
+    <!-- Rate freshness / offline reminders -->
+    <string name="fx_state_live_title">Joriy valyuta kurslari</string>
+    <string name="fx_state_offline_title">Internet yo‘q · saqlangan kurslar</string>
+    <string name="fx_state_offline_line">%1$s dagi kurslar. Internet paydo bo‘lganda o‘zi yangilanadi.</string>
+    <string name="fx_state_stale_title">Saqlangan kurslar eskirgan bo‘lishi mumkin</string>
+    <string name="fx_state_stale_line">%1$s dagi kurslar. Bugungisini olish uchun yangilang.</string>
+    <string name="fx_state_builtin_title">Taxminiy kurslar</string>
+    <string name="fx_state_builtin_line">Ichki kurslar. Bir marta ulaning — yangi kurslar oflayn ishlash uchun saqlanadi.</string>
+    <string name="fx_badge_offline">Oflayn</string>
+    <string name="fx_notice_offline">Oflayn · %1$s dagi kurs</string>
+    <string name="fx_notice_stale">Eski kurs · %1$s dagi</string>
+    <string name="fx_notice_builtin">Taxminiy kurs · hali yangilanmagan</string>
+</resources>

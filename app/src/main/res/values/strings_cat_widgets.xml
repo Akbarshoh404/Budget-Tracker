@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Category manager: edit + safe delete -->
+    <string name="cat_delete_title">Delete “%1$s”?</string>
+    <string name="cat_delete_unused">Nothing uses this category, so it can be removed right away.</string>
+    <string name="cat_delete_used_by">Used by %1$s.</string>
+    <string name="cat_delete_move_to">Move them to</string>
+    <string name="cat_delete_other_new">Other (new)</string>
+    <string name="cat_delete_budget_note">Its budget moves too, unless the chosen category already has one. Then it is removed.</string>
+    <string name="cat_delete_action">Delete category</string>
+    <string name="cat_delete_and_move">Move and delete</string>
+    <string name="cat_group_label">Group</string>
+    <string name="cat_group_none">No group</string>
+    <plurals name="cat_usage_transactions">
+        <item quantity="one">%d transaction</item>
+        <item quantity="other">%d transactions</item>
+    </plurals>
+    <plurals name="cat_usage_budgets">
+        <item quantity="one">%d budget</item>
+        <item quantity="other">%d budgets</item>
+    </plurals>
+    <plurals name="cat_usage_recurring">
+        <item quantity="one">%d recurring payment</item>
+        <item quantity="other">%d recurring payments</item>
+    </plurals>
+    <plurals name="cat_usage_templates">
+        <item quantity="one">%d template</item>
+        <item quantity="other">%d templates</item>
+    </plurals>
+
+    <!-- Home-screen widgets -->
+    <string name="w_today">Today</string>
+    <string name="w_yesterday">Yesterday</string>
+    <string name="w_this_month">This month</string>
+    <string name="w_add_cd">Add transaction</string>
+    <string name="w_spent">spent</string>
+    <string name="w_safe_today">Safe to spend</string>
+    <string name="w_month_spent">Spent this month</string>
+    <string name="w_balance">Balance</string>
+    <string name="w_budget_pct">%1$d%% of budget used</string>
+    <string name="w_no_budget">No budget set</string>
+    <string name="w_recent">Recent</string>
+    <string name="w_recent_empty">No transactions yet. Tap + to add one.</string>
+    <string name="w_desc_today">What you spent today and what\'s safe to spend, with a quick add button</string>
+    <string name="w_desc_month">This month\'s balance, income, expenses and budget</string>
+    <string name="w_desc_recent">Your latest transactions, with a quick add button</string>
+    <string name="w_desc_quick">One tap to add an expense or income</string>
+    <plurals name="w_days_left">
+        <item quantity="one">%d day left</item>
+        <item quantity="other">%d days left</item>
+    </plurals>
+</resources>

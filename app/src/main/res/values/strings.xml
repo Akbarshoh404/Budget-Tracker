@@ -17,7 +17,7 @@
     <string name="action_delete">Delete</string>
     <string name="action_add">Add</string>
     <string name="action_back">Back</string>
-    <string name="offline_badge">100% offline · No account needed</string>
+    <string name="offline_badge">Works offline · No account needed</string>
 
     <!-- Home & Budgets -->
     <string name="safe_to_spend_today">Safe to spend today</string>

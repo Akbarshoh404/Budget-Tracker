@@ -42,7 +42,8 @@ data class SearchUiState(
     val selectedCategoryId: Long? = null,
     val selectedWalletId: Long? = null,
     val selectedDateRange: SearchDateRange = SearchDateRange.ALL,
-    val currencySymbol: String = "$"
+    val currencySymbol: String = "$",
+    val privacyMasked: Boolean = false
 )
 
 @HiltViewModel
@@ -76,7 +77,8 @@ class SearchViewModel @Inject constructor(
         walletRepository.getAllWallets(),
         categoryTagRepository.getAllTags(),
         transactionRepository.getSavedSearches(),
-        prefs.currencySymbol
+        prefs.currencySymbol,
+        prefs.privacyModeEnabled
     ) { values ->
         val params = values[0] as FilterParams
         @Suppress("UNCHECKED_CAST")
@@ -90,6 +92,7 @@ class SearchViewModel @Inject constructor(
         @Suppress("UNCHECKED_CAST")
         val saved = values[5] as List<SavedSearch>
         val currency = values[6] as String
+        val privacy = values[7] as Boolean
 
         val catMap = cats.associateBy { it.id }
         val walletMap = wallets.associateBy { it.id }
@@ -106,7 +109,8 @@ class SearchViewModel @Inject constructor(
             selectedCategoryId = params.categoryId,
             selectedWalletId = params.walletId,
             selectedDateRange = params.dateRange,
-            currencySymbol = currency
+            currencySymbol = currency,
+            privacyMasked = privacy
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SearchUiState())
 
@@ -138,6 +142,23 @@ class SearchViewModel @Inject constructor(
 
     fun deleteSavedSearch(search: SavedSearch) = viewModelScope.launch {
         transactionRepository.deleteSavedSearch(search)
+    }
+
+    fun clearFilters() {
+        _query.value = ""
+        _selectedType.value = null
+        _selectedCategoryId.value = null
+        _selectedWalletId.value = null
+        _selectedDateRange.value = SearchDateRange.ALL
+    }
+
+    fun deleteTransaction(tx: Transaction, onDeleted: () -> Unit) = viewModelScope.launch {
+        transactionRepository.delete(tx)
+        onDeleted()
+    }
+
+    fun restoreTransaction(tx: Transaction) = viewModelScope.launch {
+        transactionRepository.insert(tx)
     }
 
     private data class FilterParams(
@@ -211,7 +232,13 @@ class SearchViewModel @Inject constructor(
                             val lower = token.lowercase()
                             val catName = categoriesById[tx.categoryId]?.name?.lowercase().orEmpty()
                             val walletName = tx.walletId?.let { walletsById[it]?.name?.lowercase() }.orEmpty()
-                            tx.note.lowercase().contains(lower) ||
+                            // "50,000" / "50000" / "12.5" also match the exact amount.
+                            val amountMatch = token.replace(",", "").toDoubleOrNull()?.let { major ->
+                                tx.amountMinor == Money.fromMajor(major).minorUnits
+                            } ?: false
+                            amountMatch ||
+                                tx.note.lowercase().contains(lower) ||
+                                tx.payee.lowercase().contains(lower) ||
                                 catName.contains(lower) ||
                                 walletName.contains(lower)
                         }

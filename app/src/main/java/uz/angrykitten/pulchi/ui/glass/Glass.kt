@@ -165,12 +165,13 @@ fun Modifier.glass(
         m = m.drawWithCache {
             val outline = shape.createOutline(size, layoutDirection, this)
             val path = Path().apply { addOutline(outline) }
-            val radius = elevation.toPx()
+            // Light mode: Apple's shadows are wide and faint, never a dark halo.
+            val radius = elevation.toPx() * (if (dark) 1f else 1.7f)
             val paint = Paint().also {
                 it.asFrameworkPaint().apply {
                     isAntiAlias = true
                     color = android.graphics.Color.BLACK
-                    setShadowLayer(radius, 0f, radius * 0.4f, colors.glassShadow.toArgb())
+                    setShadowLayer(radius, 0f, radius * (if (dark) 0.4f else 0.3f), colors.glassShadow.toArgb())
                 }
             }
             onDrawBehind {
@@ -206,16 +207,16 @@ fun Modifier.glass(
         val outline = shape.createOutline(size, layoutDirection, this)
         val path = Path().apply { addOutline(outline) }
         val sheen = Brush.verticalGradient(
-            0f to Color.White.copy(alpha = if (dark) 0.10f else 0.38f),
+            0f to Color.White.copy(alpha = if (dark) 0.10f else 0.30f),
             0.5f to Color.Transparent,
-            1f to Color.White.copy(alpha = if (dark) 0.03f else 0.14f)
+            1f to Color.White.copy(alpha = if (dark) 0.03f else 0.06f)
         )
         val diag = Offset(size.width, size.height)
         val thickness = Brush.linearGradient(
-            0f to Color.White.copy(alpha = if (dark) 0.22f else 0.70f),
-            0.35f to Color.Transparent,
-            0.75f to Color.Transparent,
-            1f to Color.White.copy(alpha = if (dark) 0.10f else 0.45f),
+            0f to Color.White.copy(alpha = if (dark) 0.22f else 0.85f),
+            0.25f to Color.Transparent,
+            0.80f to Color.Transparent,
+            1f to Color.White.copy(alpha = if (dark) 0.10f else 0.35f),
             start = Offset.Zero,
             end = diag
         )
@@ -231,18 +232,13 @@ fun Modifier.glass(
         val refraction = Brush.linearGradient(
             0f to Color.Transparent,
             0.62f to Color.Transparent,
-            1f to accent.copy(alpha = if (dark) 0.16f else 0.20f),
+            // Light glass stays neutral: a coloured rim on white reads as a gimmick.
+            1f to accent.copy(alpha = if (dark) 0.16f else 0f),
             start = Offset.Zero,
             end = diag
         )
-        // Light mode only: soft inner shade at the bottom gives the slab visible thickness.
-        val innerShade = Brush.verticalGradient(
-            0f to Color.Transparent,
-            0.7f to Color.Transparent,
-            1f to Color(0x1A2A2160)
-        )
         val rimWidth = 1.dp.toPx()
-        val glowWidth = (if (dark) 5.dp else 7.dp).toPx()
+        val glowWidth = (if (dark) 5.dp else 3.dp).toPx()
         val edgeWidth = 0.75.dp.toPx()
         onDrawWithContent {
             drawOutline(outline, body)
@@ -251,8 +247,7 @@ fun Modifier.glass(
             drawOutline(outline, sheen)
             clipPath(path) {
                 drawOutline(outline, thickness, style = Stroke(glowWidth))
-                drawOutline(outline, refraction, style = Stroke(glowWidth * 1.4f))
-                if (!dark) drawOutline(outline, innerShade, style = Stroke(glowWidth * 1.6f))
+                if (dark) drawOutline(outline, refraction, style = Stroke(glowWidth * 1.4f))
             }
             drawOutline(outline, colors.glassEdge, style = Stroke(rimWidth + edgeWidth * 2))
             drawOutline(outline, rim, style = Stroke(rimWidth))

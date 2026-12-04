@@ -51,8 +51,8 @@ data class CurrencySpec(
 object MoneyFormatter {
 
     fun specFor(currencySymbol: String): CurrencySpec = when (currencySymbol.uppercase(Locale.ROOT)) {
-        "UZS" -> CurrencySpec("UZS", decimals = 0, prefixSymbol = false, groupingSeparator = ' ')
-        "₸" -> CurrencySpec("₸", decimals = 0, prefixSymbol = false, groupingSeparator = ' ')
+        "UZS" -> CurrencySpec("UZS", decimals = 0, prefixSymbol = false, groupingSeparator = ',')
+        "₸" -> CurrencySpec("₸", decimals = 0, prefixSymbol = false, groupingSeparator = ',')
         "₩" -> CurrencySpec("₩", decimals = 0, prefixSymbol = true, groupingSeparator = ',')
         "¥" -> CurrencySpec("¥", decimals = 0, prefixSymbol = true, groupingSeparator = ',')
         "€" -> CurrencySpec("€", decimals = 2, prefixSymbol = true, groupingSeparator = ',')

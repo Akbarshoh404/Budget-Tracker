@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Profile / Settings -->
-    <string name="set_profile_tagline">Приватно · офлайн · ваше</string>
+    <string name="set_profile_tagline">Приватно · без сети · ваше</string>
     <string name="set_tile_wallets">Кошельки</string>
     <string name="set_tile_budgets">Бюджеты</string>
     <string name="set_tile_categories">Категории</string>
@@ -125,8 +125,8 @@
     <string name="set_privacy_title">Приватность</string>
     <string name="set_privacy_hero_title">Только ваше</string>
     <string name="set_privacy_hero_line">Ваши данные не покидают телефон</string>
-    <string name="set_privacy_no_internet">Без интернета</string>
-    <string name="set_privacy_no_internet_line">Данные никуда не отправляются</string>
+    <string name="set_privacy_no_internet">Работает без сети</string>
+    <string name="set_privacy_no_internet_line">Скачиваются только курсы валют. Ваши данные не отправляются.</string>
     <string name="set_privacy_no_account">Без аккаунта</string>
     <string name="set_privacy_no_account_line">Регистрация не нужна</string>
     <string name="set_privacy_no_tracking">Без слежки</string>
@@ -164,7 +164,7 @@
     <string name="set_name">Название</string>
     <!-- Onboarding -->
     <string name="set_onb_private_title">Приватность прежде всего</string>
-    <string name="set_onb_private_line">Без аккаунта. Без интернета. Только вы.</string>
+    <string name="set_onb_private_line">Без аккаунта. Работает без сети. Только вы.</string>
     <string name="set_onb_currency_title">Ваша валюта</string>
     <string name="set_onb_currency_line">И день, когда обновляется бюджет.</string>
     <string name="set_onb_budget_title">Бюджет на месяц</string>

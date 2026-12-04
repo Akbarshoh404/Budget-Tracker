@@ -2,6 +2,17 @@
 
 package uz.angrykitten.pulchi.ui.screens.budgets
 
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.rememberCoroutineScope
+import uz.angrykitten.pulchi.ui.components.PulchiSwipeAction
+import uz.angrykitten.pulchi.ui.components.PulchiSwipeActions
+import uz.angrykitten.pulchi.ui.components.PulchiToastHost
+import uz.angrykitten.pulchi.ui.components.cleanAmountInput
+import uz.angrykitten.pulchi.ui.components.parseAmountMinor
+import uz.angrykitten.pulchi.ui.components.showUndoToast
+import uz.angrykitten.pulchi.ui.components.swipeEditAction
+import uz.angrykitten.pulchi.ui.components.toInputString
+import uz.angrykitten.pulchi.ui.util.ThousandsSeparatorTransformation
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -80,6 +91,17 @@ fun BudgetsScreen(
     val colors = PulchiTheme.colors
     var editingItem by remember { mutableStateOf<CategoryBudgetItem?>(null) }
     var show503020Dialog by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val removedMsg = stringResource(R.string.list_limit_removed)
+    val undoLabel = stringResource(R.string.main_undo)
+    fun removeWithUndo(item: CategoryBudgetItem) {
+        viewModel.removeLimit(item) {
+            scope.showUndoToast(snackbarHostState, removedMsg, undoLabel) {
+                viewModel.setLimitMinor(item.category.id, item.baseLimitMinor, item.rolloverEnabled)
+            }
+        }
+    }
 
     val masked = uiState.privacyMasked
     val fmt: (Long) -> String = { minor ->
@@ -96,7 +118,10 @@ fun BudgetsScreen(
         BudgetHealthTier.CRITICAL -> colors.negative
     }
 
-    Scaffold(containerColor = Color.Transparent) { padding ->
+    Scaffold(
+        containerColor = Color.Transparent,
+        snackbarHost = { PulchiToastHost(snackbarHostState) }
+    ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 32.dp),
@@ -182,12 +207,30 @@ fun BudgetsScreen(
             }
 
             items(uiState.items, key = { it.category.id }) { item ->
-                BudgetRow(
-                    item = item,
-                    spentText = fmt(item.spentMinor),
-                    limitText = fmt(item.effectiveLimitMinor),
-                    onClick = { editingItem = item }
-                )
+                val edit = swipeEditAction { editingItem = item }
+                PulchiSwipeActions(
+                    trailingActions = if (item.hasLimit) {
+                        listOf(
+                            edit,
+                            PulchiSwipeAction(
+                                label = stringResource(R.string.list_remove),
+                                icon = Icons.Rounded.Delete,
+                                color = colors.negative,
+                                onClick = { removeWithUndo(item) }
+                            )
+                        )
+                    } else listOf(edit),
+                    fullSwipeTrailing = item.hasLimit,
+                    clip = false,
+                    actionShape = RoundedCornerShape(22.dp)
+                ) {
+                    BudgetRow(
+                        item = item,
+                        spentText = fmt(item.spentMinor),
+                        limitText = fmt(item.effectiveLimitMinor),
+                        onClick = { editingItem = item }
+                    )
+                }
             }
 
             if (uiState.detectedSubscriptions.isNotEmpty() || uiState.activeRecurring.isNotEmpty()) {
@@ -249,7 +292,7 @@ fun BudgetsScreen(
 
     editingItem?.let { item ->
         var limitText by remember(item) {
-            mutableStateOf(if (item.baseLimitMinor > 0L) (item.baseLimitMinor / 100.0).toString().trimEnd('0').trimEnd('.') else "")
+            mutableStateOf(Money(item.baseLimitMinor).toInputString())
         }
         var rollover by remember(item) { mutableStateOf(item.rolloverEnabled) }
         val catColor = parseHexColor(item.category.colorHex, colors.accentPrimary)
@@ -274,12 +317,13 @@ fun BudgetsScreen(
                 }
                 PulchiTextField(
                     value = limitText,
-                    onValueChange = { limitText = it },
+                    onValueChange = { limitText = cleanAmountInput(it) },
                     label = stringResource(R.string.set_budget_limit_label),
-                    placeholder = "0",
+                    placeholder = stringResource(R.string.hint_budget_limit),
                     prefix = uiState.currencySymbol,
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    visualTransformation = ThousandsSeparatorTransformation,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Row(
@@ -300,19 +344,19 @@ fun BudgetsScreen(
                 PulchiPrimaryButton(
                     text = stringResource(R.string.action_save),
                     onClick = {
-                        val amt = limitText.toDoubleOrNull()
-                        if (amt != null && amt > 0.0) {
-                            viewModel.setLimit(item.category.id, amt, rollover)
+                        val minor = parseAmountMinor(limitText)
+                        if (minor > 0L) {
+                            viewModel.setLimitMinor(item.category.id, minor, rollover)
                             editingItem = null
                         }
                     },
-                    enabled = (limitText.toDoubleOrNull() ?: 0.0) > 0.0,
+                    enabled = parseAmountMinor(limitText) > 0L,
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (item.hasLimit) {
                     PulchiSecondaryButton(
                         text = stringResource(R.string.set_budget_remove_limit),
-                        onClick = { viewModel.removeLimit(item.category.id); editingItem = null },
+                        onClick = { removeWithUndo(item); editingItem = null },
                         icon = Icons.Rounded.Delete,
                         destructive = true,
                         modifier = Modifier.fillMaxWidth()
@@ -324,7 +368,7 @@ fun BudgetsScreen(
 
     if (show503020Dialog) {
         var incomeInput by remember { mutableStateOf("") }
-        val income = incomeInput.toDoubleOrNull()
+        val income = (parseAmountMinor(incomeInput) / 100.0).takeIf { it > 0.0 }
         PulchiDialog(
             title = "50/30/20",
             onDismissRequest = { show503020Dialog = false },
@@ -342,12 +386,13 @@ fun BudgetsScreen(
                 SplitVisual()
                 PulchiTextField(
                     value = incomeInput,
-                    onValueChange = { incomeInput = it },
+                    onValueChange = { incomeInput = cleanAmountInput(it) },
                     label = stringResource(R.string.set_budget_income_label),
-                    placeholder = "0",
+                    placeholder = stringResource(R.string.hint_income),
                     prefix = uiState.currencySymbol,
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    visualTransformation = ThousandsSeparatorTransformation,
                     modifier = Modifier.fillMaxWidth()
                 )
             }

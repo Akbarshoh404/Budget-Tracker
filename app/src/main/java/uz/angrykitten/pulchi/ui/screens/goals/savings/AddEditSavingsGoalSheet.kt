@@ -1,5 +1,9 @@
 package uz.angrykitten.pulchi.ui.screens.goals.savings
 
+import uz.angrykitten.pulchi.ui.components.cleanAmountInput
+import uz.angrykitten.pulchi.ui.components.parseAmountMinor
+import uz.angrykitten.pulchi.ui.components.toInputString
+import uz.angrykitten.pulchi.ui.util.ThousandsSeparatorTransformation
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -85,7 +89,7 @@ fun AddEditSavingsGoalSheet(
     val iconKeys = remember {
         if (initialIcon in goalIconKeys) goalIconKeys else listOf(initialIcon) + goalIconKeys
     }
-    var targetText by remember { mutableStateOf(goal?.targetMoney?.toMajorDouble()?.let { if (it == 0.0) "" else it.toString() } ?: "") }
+    var targetText by remember { mutableStateOf(goal?.targetMoney?.toInputString() ?: "") }
     var colorHex by remember { mutableStateOf(goal?.colorHex ?: "#00E5A0") }
     var hasDeadline by remember { mutableStateOf(goal?.deadline != null) }
     var deadlineMs by remember { mutableStateOf(goal?.deadline ?: System.currentTimeMillis()) }
@@ -93,7 +97,7 @@ fun AddEditSavingsGoalSheet(
 
     val selectedColor = runCatching { Color(android.graphics.Color.parseColor(colorHex)) }
         .getOrDefault(colors.accentPrimary)
-    val parsedTarget = targetText.replace(",", ".").toDoubleOrNull() ?: 0.0
+    val targetMinor = parseAmountMinor(targetText)
 
     PulchiBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -115,17 +119,19 @@ fun AddEditSavingsGoalSheet(
                 onValueChange = { name = it },
                 modifier = Modifier.fillMaxWidth(),
                 label = stringResource(R.string.set_name),
+                placeholder = stringResource(R.string.hint_goal_name),
                 singleLine = true
             )
 
             PulchiTextField(
                 value = targetText,
-                onValueChange = { targetText = it },
+                onValueChange = { targetText = cleanAmountInput(it) },
                 modifier = Modifier.fillMaxWidth(),
                 label = stringResource(R.string.set_goal_target),
-                placeholder = "0",
+                placeholder = stringResource(R.string.hint_goal_target),
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                visualTransformation = ThousandsSeparatorTransformation
             )
 
             Text(stringResource(R.string.set_icon), style = MaterialTheme.typography.labelLarge, color = colors.contentSecondary)
@@ -190,14 +196,14 @@ fun AddEditSavingsGoalSheet(
                     )).copy(
                         name = name.trim(),
                         icon = icon.ifEmpty { DEFAULT_GOAL_ICON },
-                        targetAmountMinor = Money.fromMajor(parsedTarget).minorUnits,
+                        targetAmountMinor = targetMinor,
                         colorHex = colorHex,
                         deadline = if (hasDeadline) deadlineMs else null
                     )
                     onSave(newGoal)
                     onDismiss()
                 },
-                enabled = name.isNotBlank() && parsedTarget > 0,
+                enabled = name.isNotBlank() && targetMinor > 0L,
                 modifier = Modifier.fillMaxWidth()
             )
 

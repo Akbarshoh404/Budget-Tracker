@@ -17,7 +17,7 @@
     <string name="action_delete">O‘chirish</string>
     <string name="action_add">Qo‘shish</string>
     <string name="action_back">Orqaga</string>
-    <string name="offline_badge">100% oflayn · Hisob shart emas</string>
+    <string name="offline_badge">Oflayn ishlaydi · Hisob shart emas</string>
 
     <!-- Home & Budgets -->
     <string name="safe_to_spend_today">Bugun sarflash mumkin</string>

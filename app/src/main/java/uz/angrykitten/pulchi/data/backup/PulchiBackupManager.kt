@@ -118,6 +118,8 @@ class PulchiBackupManager @Inject constructor(
                         put("walletId", t.walletId ?: JSONObject.NULL)
                         put("transferTargetWalletId", t.transferTargetWalletId ?: JSONObject.NULL)
                         put("transferFeeMinor", t.transferFeeMinor)
+                        put("originalAmountMinor", t.originalAmountMinor ?: JSONObject.NULL)
+                        put("originalCurrency", t.originalCurrency ?: JSONObject.NULL)
                     })
                 }
             })
@@ -348,7 +350,9 @@ class PulchiBackupManager @Inject constructor(
                         payee = o.optString("payee", ""),
                         walletId = if (o.isNull("walletId")) null else o.optLong("walletId"),
                         transferTargetWalletId = if (o.isNull("transferTargetWalletId")) null else o.optLong("transferTargetWalletId"),
-                        transferFeeMinor = o.optLong("transferFeeMinor", 0L)
+                        transferFeeMinor = o.optLong("transferFeeMinor", 0L),
+                        originalAmountMinor = if (!o.has("originalAmountMinor") || o.isNull("originalAmountMinor")) null else o.optLong("originalAmountMinor"),
+                        originalCurrency = if (!o.has("originalCurrency") || o.isNull("originalCurrency")) null else o.optString("originalCurrency")
                     )
                 )
             }

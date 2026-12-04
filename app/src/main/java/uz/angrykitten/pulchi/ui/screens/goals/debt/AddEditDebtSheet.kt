@@ -1,5 +1,9 @@
 package uz.angrykitten.pulchi.ui.screens.goals.debt
 
+import uz.angrykitten.pulchi.ui.components.cleanAmountInput
+import uz.angrykitten.pulchi.ui.components.parseAmountMinor
+import uz.angrykitten.pulchi.ui.components.toInputString
+import uz.angrykitten.pulchi.ui.util.ThousandsSeparatorTransformation
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import uz.angrykitten.pulchi.R
@@ -69,7 +73,7 @@ fun AddEditDebtSheet(
     val colors = PulchiTheme.colors
     var name by remember { mutableStateOf(debt?.name ?: initialName) }
     var amountText by remember {
-        mutableStateOf(debt?.totalMoney?.toMajorDouble()?.let { if (it == 0.0) "" else it.toString() } ?: "")
+        mutableStateOf(debt?.totalMoney?.toInputString() ?: "")
     }
     var direction by remember { mutableStateOf(debt?.direction ?: initialDirection ?: DebtDirection.OWED_TO_ME) }
     var hasDueDate by remember { mutableStateOf(debt?.dueDate != null) }
@@ -114,6 +118,7 @@ fun AddEditDebtSheet(
                 onValueChange = { name = it },
                 modifier = Modifier.fillMaxWidth(),
                 label = stringResource(if (direction == DebtDirection.I_OWE) R.string.loan_borrowed_from else R.string.loan_lent_to),
+                placeholder = stringResource(R.string.hint_person),
                 singleLine = true
             )
             // Quick-pick someone you already have loans with.
@@ -132,11 +137,13 @@ fun AddEditDebtSheet(
             }
             uz.angrykitten.pulchi.ui.components.PulchiTextField(
                 value = amountText,
-                onValueChange = { amountText = it.filter { c -> c.isDigit() || c == '.' || c == ',' } },
+                onValueChange = { amountText = cleanAmountInput(it) },
                 modifier = Modifier.fillMaxWidth(),
                 label = stringResource(R.string.loan_amount),
+                placeholder = stringResource(R.string.hint_loan_amount),
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                visualTransformation = ThousandsSeparatorTransformation
             )
 
             Row(
@@ -158,10 +165,10 @@ fun AddEditDebtSheet(
 
             PulchiPrimaryButton(
                 text = stringResource(R.string.action_save),
-                enabled = name.isNotBlank() && (amountText.replace(",", ".").toDoubleOrNull() ?: 0.0) > 0,
+                enabled = name.isNotBlank() && parseAmountMinor(amountText) > 0L,
                 modifier = Modifier.fillMaxWidth(),
                 onClick = {
-                    val amount = Money.fromMajor(amountText.replace(",", ".").toDoubleOrNull() ?: 0.0).minorUnits
+                    val amount = parseAmountMinor(amountText)
                     val base = debt ?: Debt(name = "", totalAmountMinor = 0L, remainingAmountMinor = 0L)
                     // Editing the amount keeps what was already repaid.
                     val repaid = (base.totalAmountMinor - base.remainingAmountMinor).coerceAtLeast(0L)

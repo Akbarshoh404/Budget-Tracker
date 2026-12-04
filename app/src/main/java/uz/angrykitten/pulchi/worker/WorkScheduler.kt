@@ -5,7 +5,9 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.ContextCompat
+import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -35,6 +37,18 @@ class WorkScheduler @Inject constructor(
             BUDGET_ALERT_WORK_NAME,
             ExistingPeriodicWorkPolicy.KEEP,
             budgetAlertRequest
+        )
+    }
+
+    /** Exchange rates every 12h, only when a network is connected. */
+    fun scheduleFxRefresh() {
+        val request = PeriodicWorkRequestBuilder<FxRefreshWorker>(12, TimeUnit.HOURS)
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .build()
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+            FX_REFRESH_WORK_NAME,
+            ExistingPeriodicWorkPolicy.KEEP,
+            request
         )
     }
 
@@ -72,6 +86,7 @@ class WorkScheduler @Inject constructor(
         const val BUDGET_ALERT_WORK_NAME = "pulchi_monthly_budget_alert"
         const val DAILY_REMINDER_WORK_NAME = "pulchi_daily_reminder"
         const val AUTO_BACKUP_WORK_NAME = "pulchi_auto_backup"
+        const val FX_REFRESH_WORK_NAME = "pulchi_fx_refresh"
 
         fun hasNotificationPermission(context: Context): Boolean {
             return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

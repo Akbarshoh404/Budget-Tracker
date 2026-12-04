@@ -16,6 +16,9 @@ import uz.angrykitten.pulchi.data.datastore.UserPreferences
 import uz.angrykitten.pulchi.data.repository.CategoryTagRepository
 import uz.angrykitten.pulchi.data.repository.GoalsRepository
 import uz.angrykitten.pulchi.data.repository.LoanRepository
+import uz.angrykitten.pulchi.data.repository.LoanSnapshot
+import uz.angrykitten.pulchi.data.repository.WalletRepository
+import uz.angrykitten.pulchi.domain.model.Wallet
 import uz.angrykitten.pulchi.domain.model.Category
 import uz.angrykitten.pulchi.domain.model.Debt
 import uz.angrykitten.pulchi.domain.model.DebtDirection
@@ -51,12 +54,16 @@ data class GoalsUiState(
     /** Lend & Borrow people, sorted by name (case-insensitive). */
     val contacts: List<LoanContact> = emptyList(),
     /** Lend & Borrow history, newest first (date DESC, id DESC). */
-    val loanEvents: List<LoanEvent> = emptyList()
+    val loanEvents: List<LoanEvent> = emptyList(),
+    val wallets: List<Wallet> = emptyList(),
+    val privacyMasked: Boolean = false
 )
 
 private data class LoanData(
     val contacts: List<LoanContact>,
-    val events: List<LoanEvent>
+    val events: List<LoanEvent>,
+    val wallets: List<Wallet>,
+    val privacy: Boolean
 )
 
 @HiltViewModel
@@ -65,7 +72,8 @@ class GoalsViewModel @Inject constructor(
     private val loanRepository: LoanRepository,
     private val categoryTagRepository: CategoryTagRepository,
     private val prefs: UserPreferences,
-    private val simulateDebtPayoff: SimulateDebtPayoffUseCase
+    private val simulateDebtPayoff: SimulateDebtPayoffUseCase,
+    private val walletRepository: WalletRepository
 ) : ViewModel() {
 
     private val customBudgetMinor = MutableStateFlow<Long?>(null)
@@ -74,8 +82,10 @@ class GoalsViewModel @Inject constructor(
 
     private val loanData = combine(
         loanRepository.observeContacts(),
-        loanRepository.observeEvents()
-    ) { contacts, events -> LoanData(contacts, events) }
+        loanRepository.observeEvents(),
+        walletRepository.getActiveWallets(),
+        prefs.privacyModeEnabled
+    ) { contacts, events, wallets, privacy -> LoanData(contacts, events, wallets, privacy) }
 
     val uiState: StateFlow<GoalsUiState> = combine(
         goalsRepository.getAllSavingsGoals(),
@@ -117,7 +127,9 @@ class GoalsViewModel @Inject constructor(
             monthlyPayoffBudgetMinor = effectiveBudget,
             debtSimulation = simulation,
             contacts = loans.contacts,
-            loanEvents = loans.events
+            loanEvents = loans.events,
+            wallets = loans.wallets,
+            privacyMasked = loans.privacy
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), GoalsUiState())
 
@@ -246,6 +258,37 @@ class GoalsViewModel @Inject constructor(
     fun updateRecurring(r: RecurringTransaction) = viewModelScope.launch {
         goalsRepository.updateRecurring(r)
     }
+
+    // ---- Undoable deletes (UI shows "Deleted · Undo") ----
+
+    fun deleteGoal(goal: SavingsGoal, onDeleted: () -> Unit) = viewModelScope.launch {
+        goalsRepository.deleteSavingsGoal(goal)
+        onDeleted()
+    }
+
+    /** Re-inserts with the same id, so it comes back exactly as it was. */
+    fun restoreGoal(goal: SavingsGoal) = viewModelScope.launch { goalsRepository.insertSavingsGoal(goal) }
+
+    fun deleteRecurring(r: RecurringTransaction, onDeleted: () -> Unit) = viewModelScope.launch {
+        goalsRepository.deleteRecurring(r)
+        onDeleted()
+    }
+
+    fun restoreRecurring(r: RecurringTransaction) = viewModelScope.launch { goalsRepository.insertRecurring(r) }
+
+    fun deleteDebtUndoable(debt: Debt, onDeleted: (LoanSnapshot) -> Unit) = viewModelScope.launch {
+        onDeleted(loanRepository.deleteDebtUndoable(debt))
+    }
+
+    fun deleteContactUndoable(nameKey: String, onDeleted: (LoanSnapshot) -> Unit) = viewModelScope.launch {
+        onDeleted(loanRepository.deleteContactUndoable(nameKey))
+    }
+
+    fun deleteLoanEventUndoable(event: LoanEvent, onDeleted: (LoanSnapshot) -> Unit) = viewModelScope.launch {
+        onDeleted(loanRepository.deleteEventUndoable(event))
+    }
+
+    fun restoreLoans(snapshot: LoanSnapshot) = viewModelScope.launch { loanRepository.restore(snapshot) }
 
     companion object {
         fun advanceDate(fromMs: Long, frequency: RecurringFrequency): Long {

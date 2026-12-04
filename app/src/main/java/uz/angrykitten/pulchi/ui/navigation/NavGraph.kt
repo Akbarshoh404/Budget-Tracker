@@ -1,5 +1,6 @@
 package uz.angrykitten.pulchi.ui.navigation
 
+import uz.angrykitten.pulchi.domain.model.TransactionType
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -168,12 +169,18 @@ private val bottomNavRoutes = setOf(
 @Composable
 fun PulchiApp(
     showOnboarding: Boolean = false,
-    initialQuickAdd: Boolean = false
+    initialQuickAdd: Boolean = false,
+    /** EXPENSE / INCOME from a widget or shortcut; null opens the user's default tab. */
+    initialQuickAddType: String? = null
 ) {
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var showAddSheet by remember(initialQuickAdd) { mutableStateOf(initialQuickAdd && !showOnboarding) }
+    // Only the launch that came from the widget/shortcut opens on its type; later FAB taps use the default.
+    var pendingQuickType by remember(initialQuickAddType) {
+        mutableStateOf(initialQuickAddType?.let { t -> TransactionType.entries.firstOrNull { it.name == t } })
+    }
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
@@ -309,9 +316,11 @@ fun PulchiApp(
         val savedMsg = stringResource(R.string.main_tx_saved)
         AddEditTransactionSheet(
             transactionId = null,
-            onDismiss = { showAddSheet = false },
+            initialType = pendingQuickType,
+            onDismiss = { showAddSheet = false; pendingQuickType = null },
             onSaved = {
                 showAddSheet = false
+                pendingQuickType = null
                 scope.launch { snackbarHostState.showSnackbar(savedMsg) }
             }
         )

@@ -38,7 +38,7 @@ import uz.angrykitten.pulchi.domain.model.Wallet
         LoanContact::class,
         LoanEvent::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -297,6 +297,14 @@ abstract class AppDatabase : RoomDatabase() {
                 )
                 db.execSQL("DROP TABLE transaction_templates")
                 db.execSQL("ALTER TABLE transaction_templates_new RENAME TO transaction_templates")
+            }
+        }
+
+        /** v5: remember the amount + currency a transaction was typed in before conversion. */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE transactions ADD COLUMN originalAmountMinor INTEGER")
+                db.execSQL("ALTER TABLE transactions ADD COLUMN originalCurrency TEXT")
             }
         }
 

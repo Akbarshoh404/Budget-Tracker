@@ -23,6 +23,23 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.foundation.shape.RoundedCornerShape
+import uz.angrykitten.pulchi.domain.model.Wallet
+import uz.angrykitten.pulchi.ui.components.PulchiSwipeActions
+import uz.angrykitten.pulchi.ui.components.PulchiSwitch
+import uz.angrykitten.pulchi.ui.components.PulchiToastHost
+import uz.angrykitten.pulchi.ui.components.cleanAmountInput
+import uz.angrykitten.pulchi.ui.components.parseAmountMinor
+import uz.angrykitten.pulchi.ui.components.privacyRedact
+import uz.angrykitten.pulchi.ui.components.showUndoToast
+import uz.angrykitten.pulchi.ui.components.swipeDeleteAction
+import uz.angrykitten.pulchi.ui.components.swipeEditAction
+import uz.angrykitten.pulchi.ui.components.toInputString
+import uz.angrykitten.pulchi.ui.util.ThousandsSeparatorTransformation
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -89,12 +106,18 @@ fun RecurringTransactionsScreen(
     val scope = rememberCoroutineScope()
     var showSheet by remember { mutableStateOf(false) }
     var editingItem by remember { mutableStateOf<RecurringTransaction?>(null) }
-    val removedMsg = stringResource(R.string.set_removed)
+    val removedMsg = stringResource(R.string.list_deleted)
+    val undoLabel = stringResource(R.string.main_undo)
     val savedMsg = stringResource(R.string.set_saved)
+    fun deleteWithUndo(item: RecurringTransaction) {
+        viewModel.deleteRecurring(item) {
+            scope.showUndoToast(snackbarHostState, removedMsg, undoLabel) { viewModel.restoreRecurring(item) }
+        }
+    }
 
     Scaffold(
         containerColor = Color.Transparent,
-        snackbarHost = { SnackbarHost(snackbarHostState) }
+        snackbarHost = { PulchiToastHost(snackbarHostState) }
     ) { padding ->
         LazyColumn(
             modifier = Modifier
@@ -132,13 +155,11 @@ fun RecurringTransactionsScreen(
                         item = item,
                         category = category,
                         currencySymbol = uiState.currencySymbol,
+                        privacyMasked = uiState.privacyMasked,
                         onPauseToggle = { viewModel.togglePause(item) },
                         onSkipNext = { viewModel.skipNextOccurrence(item) },
                         onEdit = { editingItem = item; showSheet = true },
-                        onDelete = {
-                            viewModel.deleteRecurring(item)
-                            scope.launch { snackbarHostState.showSnackbar(removedMsg) }
-                        }
+                        onDelete = { deleteWithUndo(item) }
                     )
                 }
             }
@@ -149,6 +170,7 @@ fun RecurringTransactionsScreen(
         AddEditRecurringSheet(
             item = editingItem,
             categories = uiState.categories,
+            wallets = uiState.wallets,
             currencySymbol = uiState.currencySymbol,
             onDismiss = { showSheet = false; editingItem = null },
             onSave = { recurring ->
@@ -159,121 +181,128 @@ fun RecurringTransactionsScreen(
                 scope.launch { snackbarHostState.showSnackbar(savedMsg) }
             },
             onDelete = {
-                editingItem?.let { viewModel.deleteRecurring(it) }
+                editingItem?.let { deleteWithUndo(it) }
                 showSheet = false
                 editingItem = null
-                scope.launch { snackbarHostState.showSnackbar(removedMsg) }
             }
         )
     }
 }
 
+/**
+ * One recurring item: swipe left for Edit / Delete (full swipe deletes, undoable),
+ * buttons for Pause, Skip and Edit. Shared by the Recurring screen and the Goals tab.
+ */
 @Composable
-private fun RecurringItemCard(
+internal fun RecurringItemCard(
     item: RecurringTransaction,
     category: Category?,
     currencySymbol: String,
     onPauseToggle: () -> Unit,
     onSkipNext: () -> Unit,
     onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    privacyMasked: Boolean = false
 ) {
     val colors = PulchiTheme.colors
     val isIncome = item.type == TransactionType.INCOME
     val frequency = stringResource(item.frequency.labelRes())
     val fallbackTitle = if (category != null) displayName(category) else stringResource(R.string.set_recurring_title)
-    var showDeleteDialog by remember { mutableStateOf(false) }
 
-    PulchiSurfaceCard(
-        onClick = onEdit,
-        contentPadding = PaddingValues(16.dp)
+    PulchiSwipeActions(
+        trailingActions = listOf(swipeEditAction(onEdit), swipeDeleteAction(onDelete)),
+        clip = false,
+        actionShape = RoundedCornerShape(22.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        PulchiSurfaceCard(
+            onClick = onEdit,
+            contentPadding = PaddingValues(16.dp)
         ) {
-            PulchiIconBadge(
-                icon = if (category != null) PulchiIconMapper.categoryIcon(category) else PulchiIconMapper.recurringFallbackIcon(),
-                tint = if (item.isPaused) colors.contentTertiary else colors.accentPrimary,
-                size = 42.dp
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = item.note.ifBlank { fallbackTitle },
-                    style = MaterialTheme.typography.titleMedium,
-                    color = colors.contentPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                PulchiIconBadge(
+                    icon = if (category != null) PulchiIconMapper.categoryIcon(category) else PulchiIconMapper.recurringFallbackIcon(),
+                    tint = if (item.isPaused) colors.contentTertiary else colors.accentPrimary,
+                    size = 42.dp
                 )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = item.note.ifBlank { fallbackTitle },
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.contentPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = if (item.isPaused) {
+                            stringResource(R.string.set_recurring_paused_meta, frequency)
+                        } else {
+                            stringResource(R.string.set_recurring_meta, frequency, formatShortDate(item.nextDue))
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.contentSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
                 Text(
-                    text = if (item.isPaused) {
-                        stringResource(R.string.set_recurring_paused_meta, frequency)
-                    } else {
-                        stringResource(R.string.set_recurring_meta, frequency, formatShortDate(item.nextDue))
+                    text = (if (isIncome) "+" else "−") + MoneyFormatter.format(item.money, currencySymbol),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = when {
+                        item.isPaused -> colors.contentTertiary
+                        isIncome -> colors.positive
+                        else -> colors.negative
                     },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.contentSecondary,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    modifier = Modifier.privacyRedact(privacyMasked)
                 )
             }
-            Text(
-                text = (if (isIncome) "+" else "−") + MoneyFormatter.format(item.money, currencySymbol),
-                style = MaterialTheme.typography.titleMedium,
-                color = when {
-                    item.isPaused -> colors.contentTertiary
-                    isIncome -> colors.positive
-                    else -> colors.negative
-                },
-                maxLines = 1
-            )
+
+            Spacer(Modifier.height(14.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                PulchiSecondaryButton(
+                    text = if (item.isPaused) stringResource(R.string.set_recurring_resume) else stringResource(R.string.set_recurring_pause),
+                    icon = if (item.isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                    onClick = onPauseToggle,
+                    height = 40.dp,
+                    modifier = Modifier.weight(1f)
+                )
+                PulchiSecondaryButton(
+                    text = stringResource(R.string.set_recurring_skip),
+                    icon = Icons.Rounded.SkipNext,
+                    onClick = onSkipNext,
+                    height = 40.dp,
+                    modifier = Modifier.weight(1f)
+                )
+                PulchiSecondaryButton(
+                    text = stringResource(R.string.main_edit),
+                    icon = Icons.Rounded.Edit,
+                    onClick = onEdit,
+                    height = 40.dp,
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
-
-        Spacer(Modifier.height(14.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            PulchiSecondaryButton(
-                text = if (item.isPaused) stringResource(R.string.set_recurring_resume) else stringResource(R.string.set_recurring_pause),
-                onClick = onPauseToggle,
-                height = 40.dp,
-                modifier = Modifier.weight(1f)
-            )
-            PulchiSecondaryButton(
-                text = stringResource(R.string.set_recurring_skip),
-                onClick = onSkipNext,
-                height = 40.dp
-            )
-            PulchiSecondaryButton(
-                text = stringResource(R.string.action_delete),
-                onClick = { showDeleteDialog = true },
-                destructive = true,
-                height = 40.dp
-            )
-        }
-    }
-
-    if (showDeleteDialog) {
-        PulchiDialog(
-            title = stringResource(R.string.set_recurring_delete_title),
-            onDismissRequest = { showDeleteDialog = false },
-            icon = Icons.Rounded.Delete,
-            destructive = true,
-            message = stringResource(R.string.set_recurring_delete_body),
-            confirmLabel = stringResource(R.string.action_delete),
-            onConfirm = { showDeleteDialog = false; onDelete() }
-        )
     }
 }
 
+/**
+ * Add / edit a recurring item: type, amount, category, wallet, frequency, start / next date,
+ * note and an Active switch. Shared by the Recurring screen and the Goals tab.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AddEditRecurringSheet(
+internal fun AddEditRecurringSheet(
     item: RecurringTransaction?,
     categories: List<Category>,
+    wallets: List<Wallet>,
     currencySymbol: String,
     onDismiss: () -> Unit,
     onSave: (RecurringTransaction) -> Unit,
@@ -284,25 +313,25 @@ private fun AddEditRecurringSheet(
     val expenseLabel = stringResource(R.string.set_type_expense)
 
     var txType by remember { mutableStateOf(item?.type ?: TransactionType.EXPENSE) }
-    var amountText by remember {
-        mutableStateOf(item?.money?.toMajorDouble()?.let {
-            it.toString().trimEnd('0').trimEnd('.')
-        } ?: "")
-    }
+    var amountText by remember { mutableStateOf(item?.money?.toInputString() ?: "") }
     var selectedCategoryId by remember { mutableStateOf(item?.categoryId) }
+    var walletId by remember { mutableStateOf(item?.walletId) }
     var frequency by remember { mutableStateOf(item?.frequency ?: RecurringFrequency.MONTHLY) }
-    var startDateMillis by remember {
-        mutableStateOf(item?.startDate ?: Calendar.getInstance().apply {
+    val noon = remember {
+        Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, 12); set(Calendar.MINUTE, 0)
             set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-        }.timeInMillis)
+        }.timeInMillis
     }
+    var startDateMillis by remember { mutableStateOf(item?.startDate ?: noon) }
+    var nextDueMillis by remember { mutableStateOf(item?.nextDue ?: noon) }
+    var active by remember { mutableStateOf(!(item?.isPaused ?: false)) }
     var note by remember { mutableStateOf(item?.note ?: "") }
-    var showDatePicker by remember { mutableStateOf(false) }
+    var pickingDate by remember { mutableStateOf<DateField?>(null) }
 
     val filteredCategories = categories.filter { it.type == txType }
-    val parsedAmount = amountText.toDoubleOrNull() ?: 0.0
-    val isValid = parsedAmount > 0 && selectedCategoryId != null
+    val amountMinor = parseAmountMinor(amountText)
+    val isValid = amountMinor > 0L && selectedCategoryId != null
 
     PulchiBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -323,26 +352,36 @@ private fun AddEditRecurringSheet(
                 options = listOf(TransactionType.EXPENSE, TransactionType.INCOME),
                 selectedOption = txType,
                 onOptionSelected = { type ->
-                    txType = type
-                    selectedCategoryId = null
+                    if (type != txType) {
+                        txType = type
+                        selectedCategoryId = null
+                    }
                 },
                 labelFor = { if (it == TransactionType.INCOME) incomeLabel else expenseLabel }
             )
 
             PulchiTextField(
                 value = amountText,
-                onValueChange = { v ->
-                    if (v.count { it == '.' } <= 1 && v.length <= 12) amountText = v
-                },
+                onValueChange = { amountText = cleanAmountInput(it) },
                 label = stringResource(R.string.set_amount),
-                placeholder = "0",
+                placeholder = stringResource(R.string.hint_recurring_amount),
                 prefix = currencySymbol,
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                visualTransformation = ThousandsSeparatorTransformation,
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Text(stringResource(R.string.set_category), style = MaterialTheme.typography.labelLarge, color = colors.contentSecondary)
+            PulchiTextField(
+                value = note,
+                onValueChange = { note = it },
+                label = stringResource(R.string.set_note),
+                placeholder = stringResource(R.string.hint_recurring_note),
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+
+            SheetLabel(stringResource(R.string.set_category))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(filteredCategories, key = { it.id }) { cat ->
                     PulchiChip(
@@ -354,18 +393,55 @@ private fun AddEditRecurringSheet(
                 }
             }
 
-            Text(stringResource(R.string.set_recurring_repeats), style = MaterialTheme.typography.labelLarge, color = colors.contentSecondary)
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                RecurringFrequency.entries.forEach { freq ->
-                    PulchiChip(
-                        label = stringResource(freq.labelRes()),
-                        selected = frequency == freq,
-                        onClick = { frequency = freq }
-                    )
+            if (wallets.isNotEmpty()) {
+                SheetLabel(stringResource(R.string.main_wallet))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item(key = "w_default") {
+                        PulchiChip(
+                            label = stringResource(R.string.rec_default_wallet),
+                            selected = walletId == null,
+                            onClick = { walletId = null }
+                        )
+                    }
+                    items(wallets, key = { "w_${it.id}" }) { w ->
+                        PulchiChip(
+                            label = displayName(w),
+                            selected = walletId == w.id,
+                            leadingIcon = PulchiIconMapper.walletIcon(w),
+                            onClick = { walletId = w.id }
+                        )
+                    }
                 }
+            }
+
+            SheetLabel(stringResource(R.string.set_recurring_repeats))
+            // 2 × 2 grid of equal chips: no ragged gaps, long labels still fit.
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                RecurringFrequency.entries.chunked(2).forEach { rowFreqs ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        rowFreqs.forEach { freq ->
+                            PulchiChip(
+                                label = stringResource(freq.labelRes()),
+                                selected = frequency == freq,
+                                onClick = { frequency = freq },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+            }
+
+            DateRow(
+                label = stringResource(R.string.set_recurring_starts),
+                millis = startDateMillis,
+                onClick = { pickingDate = DateField.START }
+            )
+            if (item != null) {
+                DateRow(
+                    label = stringResource(R.string.rec_next_date),
+                    millis = nextDueMillis,
+                    onClick = { pickingDate = DateField.NEXT }
+                )
             }
 
             Row(
@@ -373,22 +449,12 @@ private fun AddEditRecurringSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(stringResource(R.string.set_recurring_starts), style = MaterialTheme.typography.bodyLarge, color = colors.contentPrimary)
-                PulchiChip(
-                    label = formatShortDate(startDateMillis),
-                    selected = true,
-                    leadingIcon = Icons.Rounded.CalendarToday,
-                    onClick = { showDatePicker = true }
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.rec_active), style = MaterialTheme.typography.bodyLarge, color = colors.contentPrimary)
+                    Text(stringResource(R.string.rec_active_sub), style = MaterialTheme.typography.bodySmall, color = colors.contentSecondary)
+                }
+                PulchiSwitch(checked = active, onCheckedChange = { active = it })
             }
-
-            PulchiTextField(
-                value = note,
-                onValueChange = { note = it },
-                label = stringResource(R.string.set_note),
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true
-            )
 
             PulchiPrimaryButton(
                 text = stringResource(R.string.action_save),
@@ -396,17 +462,25 @@ private fun AddEditRecurringSheet(
                     val categoryId = selectedCategoryId
                     if (!isValid || categoryId == null) return@PulchiPrimaryButton
                     val now = System.currentTimeMillis()
+                    val base = item ?: RecurringTransaction(
+                        categoryId = categoryId,
+                        amountMinor = 0L,
+                        type = txType,
+                        frequency = frequency,
+                        startDate = startDateMillis,
+                        nextDue = startDateMillis
+                    )
                     onSave(
-                        RecurringTransaction(
-                            id = item?.id ?: 0,
+                        base.copy(
                             categoryId = categoryId,
-                            amountMinor = Money.fromMajor(parsedAmount).minorUnits,
+                            amountMinor = amountMinor,
                             type = txType,
+                            walletId = walletId,
                             frequency = frequency,
                             startDate = startDateMillis,
-                            nextDue = startDateMillis.coerceAtLeast(now),
-                            note = note,
-                            isPaused = item?.isPaused ?: false
+                            nextDue = if (item != null) nextDueMillis else startDateMillis.coerceAtLeast(now),
+                            note = note.trim(),
+                            isPaused = !active
                         )
                     )
                 },
@@ -426,12 +500,39 @@ private fun AddEditRecurringSheet(
         }
     }
 
-    if (showDatePicker) {
+    pickingDate?.let { field ->
         PulchiDatePickerDialog(
-            initialMillis = startDateMillis,
-            title = stringResource(R.string.set_recurring_starts),
-            onDismiss = { showDatePicker = false },
-            onConfirm = { startDateMillis = it; showDatePicker = false }
+            initialMillis = if (field == DateField.START) startDateMillis else nextDueMillis,
+            title = stringResource(if (field == DateField.START) R.string.set_recurring_starts else R.string.rec_next_date),
+            onDismiss = { pickingDate = null },
+            onConfirm = {
+                if (field == DateField.START) startDateMillis = it else nextDueMillis = it
+                pickingDate = null
+            }
+        )
+    }
+}
+
+private enum class DateField { START, NEXT }
+
+@Composable
+private fun SheetLabel(text: String) {
+    Text(text, style = MaterialTheme.typography.labelLarge, color = PulchiTheme.colors.contentSecondary)
+}
+
+@Composable
+private fun DateRow(label: String, millis: Long, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyLarge, color = PulchiTheme.colors.contentPrimary)
+        PulchiChip(
+            label = formatShortDate(millis),
+            selected = true,
+            leadingIcon = Icons.Rounded.CalendarToday,
+            onClick = onClick
         )
     }
 }

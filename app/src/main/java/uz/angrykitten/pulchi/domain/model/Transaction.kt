@@ -17,7 +17,11 @@ data class Transaction(
     val transferTargetWalletId: Long? = null,
     val transferFeeMinor: Long = 0L,
     val splitGroupId: String? = null,
-    val parentId: Long? = null
+    val parentId: Long? = null,
+    /** What the user typed when it was in another currency; [amountMinor] is the converted wallet amount. */
+    val originalAmountMinor: Long? = null,
+    /** Currency symbol of [originalAmountMinor] (e.g. "UZS"), or null when entered in the wallet currency. */
+    val originalCurrency: String? = null
 ) {
     val money: Money get() = Money(amountMinor)
 }

@@ -56,13 +56,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -88,7 +83,12 @@ import uz.angrykitten.pulchi.domain.model.TransactionType
 import uz.angrykitten.pulchi.ui.components.GlassIconButton
 import uz.angrykitten.pulchi.ui.components.PulchiAddButton
 import uz.angrykitten.pulchi.ui.components.PulchiEmptyState
-import uz.angrykitten.pulchi.ui.components.PulchiFilterBar
+import uz.angrykitten.pulchi.ui.components.PulchiSwipeAction
+import uz.angrykitten.pulchi.ui.components.PulchiSwipeActions
+import uz.angrykitten.pulchi.ui.components.showUndoToast
+import uz.angrykitten.pulchi.ui.components.swipeDeleteAction
+import uz.angrykitten.pulchi.ui.components.swipeEditAction
+import uz.angrykitten.pulchi.ui.screens.search.PulchiEqualFilterRow
 import uz.angrykitten.pulchi.ui.components.PulchiFilterOption
 import uz.angrykitten.pulchi.ui.components.PulchiMoneyText
 import uz.angrykitten.pulchi.ui.components.PulchiScreenHeader
@@ -124,13 +124,12 @@ fun TransactionsScreen(
     val groupedTransactions = uiState.transactions.groupBy { formatTransactionDate(it.date) }
     val isMultiSelectMode = uiState.selectedIds.isNotEmpty()
 
-    // Counts are only known for the active filter (the list is filtered upstream).
     val filterOptions = listOf(
         PulchiFilterOption(TypeFilter.ALL, stringResource(R.string.main_filter_all)),
         PulchiFilterOption(TypeFilter.EXPENSE, stringResource(R.string.main_filter_expenses)),
         PulchiFilterOption(TypeFilter.INCOME, stringResource(R.string.main_filter_income)),
         PulchiFilterOption(TypeFilter.TRANSFER, stringResource(R.string.main_filter_transfers))
-    ).map { if (it.value == uiState.typeFilter) it.copy(count = uiState.transactions.size) else it }
+    )
 
     Scaffold(
         snackbarHost = { PulchiToastHost(snackbarHostState) },
@@ -153,6 +152,24 @@ fun TransactionsScreen(
                             contentDescription = stringResource(R.string.main_cd_search),
                             onClick = onNavigateSearch
                         )
+                        Box {
+                            GlassIconButton(
+                                icon = Icons.Rounded.SwapVert,
+                                contentDescription = stringResource(R.string.main_cd_sort, sortLabel(uiState.sortOrder)),
+                                onClick = { showSortMenu = true }
+                            )
+                            if (showSortMenu) {
+                                SortPopup(
+                                    current = uiState.sortOrder,
+                                    onSelect = { sort ->
+                                        haptics.tick()
+                                        viewModel.setSortOrder(sort)
+                                        showSortMenu = false
+                                    },
+                                    onDismiss = { showSortMenu = false }
+                                )
+                            }
+                        }
                         PulchiAddButton(
                             contentDescription = stringResource(R.string.main_cd_add_transaction),
                             onClick = {
@@ -262,37 +279,13 @@ fun TransactionsScreen(
                                 )
                             }
                         } else {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                PulchiFilterBar(
-                                    options = filterOptions,
-                                    selected = uiState.typeFilter,
-                                    onSelect = { viewModel.setTypeFilter(it) },
-                                    modifier = Modifier.weight(1f),
-                                    contentPadding = PaddingValues(start = 20.dp, end = 8.dp)
-                                )
-                                Box {
-                                    GlassIconButton(
-                                        icon = Icons.Rounded.SwapVert,
-                                        contentDescription = stringResource(R.string.main_cd_sort, sortLabel(uiState.sortOrder)),
-                                        onClick = { showSortMenu = true }
-                                    )
-                                    if (showSortMenu) {
-                                        SortPopup(
-                                            current = uiState.sortOrder,
-                                            onSelect = { sort ->
-                                                haptics.tick()
-                                                viewModel.setSortOrder(sort)
-                                                showSortMenu = false
-                                            },
-                                            onDismiss = { showSortMenu = false }
-                                        )
-                                    }
-                                }
-                                Spacer(Modifier.width(20.dp))
-                            }
+                            // Equal-width chips fill the row edge to edge, no ragged gaps.
+                            PulchiEqualFilterRow(
+                                options = filterOptions,
+                                selected = uiState.typeFilter,
+                                onSelect = { viewModel.setTypeFilter(it) },
+                                modifier = Modifier.padding(horizontal = 20.dp)
+                            )
                         }
                     }
                 }
@@ -367,17 +360,14 @@ fun TransactionsScreen(
                                             val deletedMsg = context.getString(R.string.main_tx_deleted)
                                             val undoLabel = context.getString(R.string.main_undo)
                                             viewModel.deleteTransaction(tx) {
-                                                scope.launch {
-                                                    val res = snackbarHostState.showSnackbar(
-                                                        message = deletedMsg,
-                                                        actionLabel = undoLabel,
-                                                        duration = SnackbarDuration.Short
-                                                    )
-                                                    if (res == SnackbarResult.ActionPerformed) {
-                                                        viewModel.restoreTransaction(tx)
-                                                    }
+                                                scope.showUndoToast(snackbarHostState, deletedMsg, undoLabel) {
+                                                    viewModel.restoreTransaction(tx)
                                                 }
                                             }
+                                        },
+                                        onEdit = {
+                                            editingTransactionId = tx.id
+                                            showAddSheet = true
                                         },
                                         onDuplicate = {
                                             val dupMsg = context.getString(R.string.main_tx_duplicated)
@@ -482,11 +472,11 @@ private fun SwipeTransactionRow(
     onLongPress: () -> Unit,
     onToggleSelect: () -> Unit,
     onDelete: () -> Unit,
+    onEdit: () -> Unit,
     onDuplicate: () -> Unit,
     onTap: () -> Unit
 ) {
     val colors = PulchiTheme.colors
-    val haptics = LocalPulchiHaptics.current
 
     if (isMultiSelectMode) {
         Row(
@@ -516,46 +506,17 @@ private fun SwipeTransactionRow(
         return
     }
 
-    val dismissState = rememberSwipeToDismissBoxState(
-        confirmValueChange = { value ->
-            when (value) {
-                SwipeToDismissBoxValue.EndToStart -> {
-                    haptics.threshold()
-                    onDelete()
-                    true
-                }
-                SwipeToDismissBoxValue.StartToEnd -> {
-                    haptics.confirm()
-                    onDuplicate()
-                    false
-                }
-                else -> false
-            }
-        }
-    )
-    val direction = dismissState.dismissDirection
-    val dragging = direction != SwipeToDismissBoxValue.Settled
-
-    SwipeToDismissBox(
-        state = dismissState,
-        backgroundContent = {
-            if (dragging) {
-                val isDelete = direction == SwipeToDismissBoxValue.EndToStart
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(if (isDelete) colors.negativeSubtle else colors.accentSubtle)
-                        .padding(horizontal = 20.dp),
-                    contentAlignment = if (isDelete) Alignment.CenterEnd else Alignment.CenterStart
-                ) {
-                    Icon(
-                        imageVector = if (isDelete) Icons.Rounded.Delete else Icons.Rounded.ContentCopy,
-                        contentDescription = null,
-                        tint = if (isDelete) colors.negative else colors.accentPrimary
-                    )
-                }
-            }
-        }
+    PulchiSwipeActions(
+        itemKey = transaction.id,
+        leadingActions = listOf(
+            PulchiSwipeAction(
+                label = stringResource(R.string.main_cd_duplicate),
+                icon = Icons.Rounded.ContentCopy,
+                color = colors.positive,
+                onClick = onDuplicate
+            )
+        ),
+        trailingActions = listOf(swipeEditAction(onEdit), swipeDeleteAction(onDelete))
     ) {
         PulchiTransactionRow(
             transaction = transaction,
@@ -563,9 +524,7 @@ private fun SwipeTransactionRow(
             walletName = walletName,
             currencySymbol = currencySymbol,
             privacyMasked = privacyMasked,
-            modifier = Modifier
-                .then(if (dragging) Modifier.background(colors.surface1) else Modifier)
-                .combinedClickable(onClick = onTap, onLongClick = onLongPress)
+            modifier = Modifier.combinedClickable(onClick = onTap, onLongClick = onLongPress)
         )
     }
 }

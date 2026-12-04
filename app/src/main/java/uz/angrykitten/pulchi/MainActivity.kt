@@ -206,7 +206,8 @@ class MainActivity : FragmentActivity() {
                     Box(modifier = Modifier.fillMaxSize()) {
                         PulchiApp(
                             showOnboarding = !hasCompletedOnboarding,
-                            initialQuickAdd = initialQuickAdd
+                            initialQuickAdd = initialQuickAdd,
+                            initialQuickAddType = intent?.getStringExtra("extra_quick_add_type")
                         )
                         if (isLocked && hasLockConfigured) {
                             LockScreenOverlay(

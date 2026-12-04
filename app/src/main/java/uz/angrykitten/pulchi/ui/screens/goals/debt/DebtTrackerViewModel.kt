@@ -1,5 +1,7 @@
 package uz.angrykitten.pulchi.ui.screens.goals.debt
 
+import uz.angrykitten.pulchi.data.repository.LoanRepository
+import uz.angrykitten.pulchi.data.repository.LoanSnapshot
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -21,7 +23,8 @@ data class DebtTrackerUiState(
 @HiltViewModel
 class DebtTrackerViewModel @Inject constructor(
     private val repository: BudgetRepository,
-    private val prefs: UserPreferences
+    private val prefs: UserPreferences,
+    private val loanRepository: LoanRepository
 ) : ViewModel() {
 
     val uiState: StateFlow<DebtTrackerUiState> = combine(
@@ -42,6 +45,16 @@ class DebtTrackerViewModel @Inject constructor(
     fun deleteDebt(debt: Debt) = viewModelScope.launch {
         repository.deleteDebt(debt)
     }
+
+    /** Deletes a loan with its history; [onDeleted] gets what's needed to undo it exactly. */
+    fun deleteDebtUndoable(debt: Debt, onDeleted: (LoanSnapshot) -> Unit) = viewModelScope.launch {
+        onDeleted(loanRepository.deleteDebtUndoable(debt))
+    }
+
+    fun deleteLoanEventUndoable(event: uz.angrykitten.pulchi.domain.model.LoanEvent, onDeleted: (LoanSnapshot) -> Unit) =
+        viewModelScope.launch { onDeleted(loanRepository.deleteEventUndoable(event)) }
+
+    fun restoreLoans(snapshot: LoanSnapshot) = viewModelScope.launch { loanRepository.restore(snapshot) }
 
     fun updateDebtRemaining(debtId: Long, newRemaining: Double) = viewModelScope.launch {
         repository.updateDebtRemaining(debtId, uz.angrykitten.pulchi.domain.model.Money.fromMajor(newRemaining).minorUnits)

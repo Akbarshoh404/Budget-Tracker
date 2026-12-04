@@ -163,7 +163,7 @@ fun LockScreenOverlay(
             modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(Modifier.weight(0.8f))
+            Spacer(Modifier.weight(0.55f))
             PulchiLogoMark(size = 72.dp)
             Spacer(Modifier.height(20.dp))
             Text(
@@ -199,7 +199,7 @@ fun LockScreenOverlay(
                         maxLines = 1
                     )
                 }
-                Spacer(Modifier.weight(0.5f))
+                Spacer(Modifier.weight(0.3f))
                 PulchiPinPad(
                     enabled = !busy,
                     onDigit = { d ->
@@ -242,7 +242,7 @@ fun LockScreenOverlay(
                         {
                             Box(
                                 modifier = Modifier
-                                    .size(64.dp)
+                                    .fillMaxSize()
                                     .clip(CircleShape)
                                     .clickable(role = Role.Button) { launchBiometric() },
                                 contentAlignment = Alignment.Center
@@ -258,6 +258,8 @@ fun LockScreenOverlay(
                     } else null,
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
+                // Lifts the pad off the bottom edge so every key sits in easy thumb reach.
+                Spacer(Modifier.weight(0.35f))
             } else {
                 Spacer(Modifier.height(10.dp))
                 Box(Modifier.height(36.dp), contentAlignment = Alignment.Center) {

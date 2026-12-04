@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -56,6 +57,10 @@ class UserPreferences @Inject constructor(
         val HOME_RECENT_COUNT = intPreferencesKey("home_recent_count")
         val DEFAULT_ENTRY_TYPE = stringPreferencesKey("default_entry_type")
         val REDUCE_MOTION = booleanPreferencesKey("reduce_motion")
+        /** Cached exchange-rate table (JSON: USD-based rates + fetch time). */
+        val FX_RATES_JSON = stringPreferencesKey("fx_rates_json")
+        /** Wallet ids whose exchangeRateToBase the user typed by hand (not auto-updated). */
+        val FX_MANUAL_WALLET_IDS = stringSetPreferencesKey("fx_manual_wallet_ids")
     }
 
     val currencySymbol: Flow<String> = dataStore.data.map { it[Keys.CURRENCY_SYMBOL] ?: "$" }
@@ -104,6 +109,20 @@ class UserPreferences @Inject constructor(
     /** EXPENSE, INCOME, TRANSFER or LOAN — the tab the add sheet opens on. */
     val defaultEntryType: Flow<String> = dataStore.data.map { it[Keys.DEFAULT_ENTRY_TYPE] ?: "EXPENSE" }
     val reduceMotion: Flow<Boolean> = dataStore.data.map { it[Keys.REDUCE_MOTION] ?: false }
+
+    // Exchange rates
+    val fxRatesJson: Flow<String?> = dataStore.data.map { it[Keys.FX_RATES_JSON] }
+    val fxManualWalletIds: Flow<Set<Long>> = dataStore.data.map { prefs ->
+        prefs[Keys.FX_MANUAL_WALLET_IDS].orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
+    }
+
+    suspend fun setFxRatesJson(json: String) { dataStore.edit { it[Keys.FX_RATES_JSON] = json } }
+    suspend fun setWalletManualRate(walletId: Long, manual: Boolean) {
+        dataStore.edit {
+            val current = it[Keys.FX_MANUAL_WALLET_IDS].orEmpty()
+            it[Keys.FX_MANUAL_WALLET_IDS] = if (manual) current + walletId.toString() else current - walletId.toString()
+        }
+    }
 
     suspend fun setGlassStyle(key: String) {
         glassOverride.value = key

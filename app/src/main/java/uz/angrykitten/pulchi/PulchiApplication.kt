@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import uz.angrykitten.pulchi.data.datastore.UserPreferences
+import uz.angrykitten.pulchi.data.fx.ExchangeRateRepository
 import uz.angrykitten.pulchi.di.ApplicationScope
 import uz.angrykitten.pulchi.worker.WorkScheduler
 import javax.inject.Inject
@@ -25,6 +26,9 @@ class PulchiApplication : Application(), Configuration.Provider {
     lateinit var userPreferences: UserPreferences
 
     @Inject
+    lateinit var exchangeRates: ExchangeRateRepository
+
+    @Inject
     @ApplicationScope
     lateinit var applicationScope: CoroutineScope
 
@@ -36,6 +40,10 @@ class PulchiApplication : Application(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
         workScheduler.scheduleRecurringAndBudgetChecks()
+        uz.angrykitten.pulchi.widget.PulchiWidgets.startAutoRefresh(this, applicationScope)
+        workScheduler.scheduleFxRefresh()
+        // Off the main thread; silently no-ops when offline or when rates are < 12h old.
+        applicationScope.launch { exchangeRates.refreshIfStale() }
         applicationScope.launch {
             val enabled = userPreferences.notificationsEnabled.first()
             if (enabled) {

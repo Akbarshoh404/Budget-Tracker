@@ -1,5 +1,10 @@
 package uz.angrykitten.pulchi.ui.screens.goals.debt
 
+import uz.angrykitten.pulchi.ui.components.PulchiToastHost
+import uz.angrykitten.pulchi.ui.components.cleanAmountInput
+import uz.angrykitten.pulchi.ui.components.parseAmountMinor
+import uz.angrykitten.pulchi.ui.components.showUndoToast
+import uz.angrykitten.pulchi.ui.util.ThousandsSeparatorTransformation
 import uz.angrykitten.pulchi.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
@@ -60,12 +65,20 @@ fun DebtTrackerScreen(
     var prefillDirection by remember { mutableStateOf<DebtDirection?>(null) }
     val context = androidx.compose.ui.platform.LocalContext.current
 
+    fun deleteWithUndo(d: Debt) {
+        viewModel.deleteDebtUndoable(d) { snap ->
+            scope.showUndoToast(snackbarHostState, context.getString(R.string.goals_deleted, d.name), context.getString(R.string.main_undo)) {
+                viewModel.restoreLoans(snap)
+            }
+        }
+    }
+
     val onBack: (() -> Unit)? = navController?.let { nc ->
         { nc.popBackStack(); Unit }
     }
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { PulchiToastHost(snackbarHostState) },
         containerColor = Color.Transparent
     ) { padding ->
         LazyColumn(
@@ -102,7 +115,7 @@ fun DebtTrackerScreen(
 
     // Payment dialog
     paymentDebt?.let { debt ->
-        val payment = paymentText.replace(",", ".").toDoubleOrNull()
+        val payment = (parseAmountMinor(paymentText) / 100.0).takeIf { it > 0.0 }
         val valid = payment != null && payment > 0
         PulchiDialog(
             title = stringResource(if (debt.direction == DebtDirection.I_OWE) R.string.loan_repay_title else R.string.loan_paid_back_title, debt.name),
@@ -123,12 +136,13 @@ fun DebtTrackerScreen(
         ) {
             PulchiTextField(
                 value = paymentText,
-                onValueChange = { paymentText = it },
+                onValueChange = { paymentText = cleanAmountInput(it) },
                 label = stringResource(R.string.loan_amount),
-                placeholder = "0",
+                placeholder = stringResource(R.string.hint_loan_amount),
                 prefix = uiState.currencySymbol,
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                visualTransformation = ThousandsSeparatorTransformation,
                 modifier = Modifier.fillMaxWidth()
             )
         }
@@ -144,7 +158,16 @@ fun DebtTrackerScreen(
             onNewLoan = { name, dir -> prefillName = name; prefillDirection = dir; showAddSheet = true },
             onRepay = null,
             onEditPerson = null,
-            onDismiss = { openPersonKey = null }
+            onDismiss = { openPersonKey = null },
+            onDeleteLoan = { d -> deleteWithUndo(d) },
+            onDeleteEvent = { ev ->
+                viewModel.deleteLoanEventUndoable(ev) { snap ->
+                    scope.showUndoToast(snackbarHostState, context.getString(R.string.list_entry_deleted), context.getString(R.string.main_undo)) {
+                        viewModel.restoreLoans(snap)
+                    }
+                }
+            },
+            toastHost = snackbarHostState
         )
     }
 
@@ -164,19 +187,7 @@ fun DebtTrackerScreen(
         AddEditDebtSheet(
             debt = debt,
             onSave = { viewModel.updateDebt(it) },
-            onDelete = { d ->
-                viewModel.deleteDebt(d)
-                scope.launch {
-                    val result = snackbarHostState.showSnackbar(
-                        message = context.getString(R.string.goals_deleted, d.name),
-                        actionLabel = context.getString(R.string.main_undo),
-                        duration = SnackbarDuration.Short
-                    )
-                    if (result == SnackbarResult.ActionPerformed) {
-                        viewModel.insertDebt(d)
-                    }
-                }
-            },
+            onDelete = { d -> deleteWithUndo(d) },
             onDismiss = { editingDebt = null }
         )
     }

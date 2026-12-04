@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -38,6 +39,9 @@ import uz.angrykitten.pulchi.ui.motion.PulchiMotionSpecs
 import uz.angrykitten.pulchi.ui.theme.InterNumeric
 import uz.angrykitten.pulchi.ui.theme.PulchiTheme
 import uz.angrykitten.pulchi.ui.theme.pulchiAmbientGlow
+
+/** Shown in place of hidden figures, like "•••• UZS" in banking apps. */
+const val MaskedFigure = "••••"
 
 @Composable
 fun PulchiMoneyText(
@@ -80,10 +84,26 @@ fun PulchiMoneyText(
 
     Row(
         modifier = modifier
-            .semantics(mergeDescendants = true) { contentDescription = accessibleText }
-            .privacyRedact(effectiveMasked, color.copy(alpha = 0.16f)),
+            .semantics(mergeDescendants = true) { contentDescription = accessibleText },
         verticalAlignment = Alignment.Bottom
     ) {
+        if (effectiveMasked) {
+            // Banking-app convention: keep the currency, replace the figure with dots.
+            if (parts.prefixSymbol) {
+                Text(text = parts.symbol, style = subStyle, modifier = Modifier.alignByBaseline())
+                Spacer(Modifier.width(4.dp))
+            }
+            Text(
+                text = MaskedFigure,
+                style = style.copy(color = color.copy(alpha = 0.9f), letterSpacing = (style.fontSize.value * 0.06f).sp),
+                maxLines = 1,
+                modifier = Modifier.alignByBaseline()
+            )
+            if (!parts.prefixSymbol) {
+                Text(text = " ${parts.symbol}", style = subStyle, modifier = Modifier.alignByBaseline())
+            }
+            return@Row
+        }
         if (displaySign.isNotEmpty()) {
             Text(
                 text = displaySign,

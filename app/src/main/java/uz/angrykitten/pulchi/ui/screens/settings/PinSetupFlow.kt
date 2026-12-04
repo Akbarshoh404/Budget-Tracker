@@ -1,5 +1,7 @@
 package uz.angrykitten.pulchi.ui.screens.settings
 
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -286,9 +288,9 @@ private fun PinFlowContent(
             }
         }
 
-        Spacer(Modifier.height(44.dp))
+        Spacer(Modifier.height(36.dp))
 
-        Spacer(Modifier.weight(0.4f))
+        Spacer(Modifier.weight(0.25f))
 
         PulchiPinPad(
             enabled = step != PinStep.DONE && !busy,
@@ -307,6 +309,8 @@ private fun PinFlowContent(
             onDelete = { if (entry.isNotEmpty()) entry = entry.dropLast(1) },
             modifier = Modifier.padding(bottom = 12.dp)
         )
+        // Lifts the pad off the bottom edge so the thumb reaches every key comfortably.
+        Spacer(Modifier.weight(0.3f))
     }
 }
 
@@ -360,7 +364,7 @@ fun PinDots(filled: Int, total: Int, modifier: Modifier = Modifier) {
     }
 }
 
-/** iOS-style round passcode keypad (glass keys, 1–9, 0 and delete). */
+/** iOS-style round passcode keypad (glass keys, 1–9, 0 and delete), sized to the screen. */
 @Composable
 fun PulchiPinPad(
     onDigit: (Char) -> Unit,
@@ -370,52 +374,93 @@ fun PulchiPinPad(
     bottomLeft: (@Composable () -> Unit)? = null
 ) {
     val rows = listOf("123", "456", "789")
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        rows.forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(26.dp)) {
-                row.forEach { d -> PinKey(enabled = enabled, onClick = { onDigit(d) }) { DigitLabel(d) } }
+    BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.Center) {
+        val hGap = 26.dp
+        // As large as the width allows, capped at 88dp (iOS uses ~80pt on a 390pt screen).
+        val key = ((maxWidth - hGap * 2) / 3).coerceIn(68.dp, 88.dp)
+        val vGap = (key * 0.2f).coerceAtLeast(14.dp)
+        Column(verticalArrangement = Arrangement.spacedBy(vGap), horizontalAlignment = Alignment.CenterHorizontally) {
+            rows.forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(hGap)) {
+                    row.forEach { d -> PinKey(key, enabled = enabled, onClick = { onDigit(d) }) { DigitLabel(d, key) } }
+                }
             }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(26.dp)) {
-            Box(Modifier.size(78.dp), contentAlignment = Alignment.Center) { bottomLeft?.invoke() }
-            PinKey(enabled = enabled, onClick = { onDigit('0') }) { DigitLabel('0') }
-            val desc = stringResource(R.string.pin_delete)
-            Box(
-                Modifier
-                    .size(78.dp)
-                    .clip(CircleShape)
-                    .clickable(enabled = enabled, role = Role.Button, onClickLabel = desc) { onDelete() },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    Icons.AutoMirrored.Rounded.Backspace,
-                    contentDescription = desc,
-                    tint = PulchiTheme.colors.contentPrimary,
-                    modifier = Modifier.size(26.dp)
-                )
+            Row(horizontalArrangement = Arrangement.spacedBy(hGap)) {
+                Box(Modifier.size(key), contentAlignment = Alignment.Center) { bottomLeft?.invoke() }
+                PinKey(key, enabled = enabled, onClick = { onDigit('0') }) { DigitLabel('0', key) }
+                val desc = stringResource(R.string.pin_delete)
+                val haptics = LocalPulchiHaptics.current
+                val interaction = remember { MutableInteractionSource() }
+                Box(
+                    Modifier
+                        .size(key)
+                        .pulchiPressScale(interaction, 0.88f)
+                        .clip(CircleShape)
+                        .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClickLabel = desc) {
+                            haptics.tick()
+                            onDelete()
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Rounded.Backspace,
+                        contentDescription = desc,
+                        tint = PulchiTheme.colors.contentPrimary,
+                        modifier = Modifier.size(key * 0.34f)
+                    )
+                }
             }
         }
     }
 }
 
+private val KeyLetters = mapOf(
+    '2' to "ABC", '3' to "DEF", '4' to "GHI", '5' to "JKL",
+    '6' to "MNO", '7' to "PQRS", '8' to "TUV", '9' to "WXYZ"
+)
+
 @Composable
-private fun DigitLabel(d: Char) {
-    Text(
-        d.toString(),
-        style = MaterialTheme.typography.headlineMedium.copy(fontSize = 32.sp),
-        color = PulchiTheme.colors.contentPrimary
-    )
+private fun DigitLabel(d: Char, key: androidx.compose.ui.unit.Dp) {
+    val colors = PulchiTheme.colors
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            d.toString(),
+            style = MaterialTheme.typography.headlineMedium.copy(
+                fontSize = (key.value * 0.42f).sp,
+                lineHeight = (key.value * 0.46f).sp,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Normal
+            ),
+            color = colors.contentPrimary
+        )
+        // Letters (blank on 1 and 0) keep every digit on the same baseline, like iOS.
+        Text(
+            KeyLetters[d] ?: " ",
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = (key.value * 0.12f).sp,
+                letterSpacing = (key.value * 0.025f).sp,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+            ),
+            color = colors.contentSecondary
+        )
+    }
 }
 
 @Composable
-private fun PinKey(enabled: Boolean, onClick: () -> Unit, content: @Composable () -> Unit) {
+private fun PinKey(key: androidx.compose.ui.unit.Dp, enabled: Boolean, onClick: () -> Unit, content: @Composable () -> Unit) {
     val haptics = LocalPulchiHaptics.current
+    val colors = PulchiTheme.colors
     val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
     Box(
         modifier = Modifier
-            .size(78.dp)
-            .pulchiPressScale(interaction, 0.9f)
-            .glass(shape = CircleShape, elevation = 4.dp)
+            .size(key)
+            .pulchiPressScale(interaction, 0.92f)
+            .glass(
+                shape = CircleShape,
+                strong = pressed,
+                tint = if (pressed) colors.accentPrimary.copy(alpha = 0.22f) else Color.Unspecified,
+                elevation = 4.dp
+            )
             .clip(CircleShape)
             .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button) {
                 haptics.tick()
@@ -424,3 +469,4 @@ private fun PinKey(enabled: Boolean, onClick: () -> Unit, content: @Composable (
         contentAlignment = Alignment.Center
     ) { content() }
 }
+

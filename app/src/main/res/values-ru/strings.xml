@@ -17,7 +17,7 @@
     <string name="action_delete">Удалить</string>
     <string name="action_add">Добавить</string>
     <string name="action_back">Назад</string>
-    <string name="offline_badge">100% офлайн · Без аккаунта</string>
+    <string name="offline_badge">Работает без сети · Без аккаунта</string>
 
     <!-- Home & Budgets -->
     <string name="safe_to_spend_today">Можно потратить сегодня</string>

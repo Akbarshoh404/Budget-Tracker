@@ -8,6 +8,9 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.LocaleList
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Sync
+import uz.angrykitten.pulchi.data.fx.FxFormat
+import uz.angrykitten.pulchi.data.fx.FxRefreshResult
 import androidx.compose.ui.res.stringResource
 import uz.angrykitten.pulchi.R
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -120,6 +123,8 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val fxStatus by viewModel.fxStatus.collectAsStateWithLifecycle()
+    val fxOnline by viewModel.fxOnline.collectAsStateWithLifecycle()
     val colors = PulchiTheme.colors
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -133,6 +138,9 @@ fun SettingsScreen(
     var showClearDialog by remember { mutableStateOf(false) }
 
     val notifDeniedMsg = stringResource(R.string.set_notif_denied)
+    val fxDoneMsg = stringResource(R.string.fx_refresh_done)
+    val fxOfflineMsg = stringResource(R.string.fx_refresh_offline)
+    val fxFailedMsg = stringResource(R.string.fx_refresh_failed)
     val sampleReadyMsg = stringResource(R.string.set_sample_data_ready)
     val ledgerClearedMsg = stringResource(R.string.set_ledger_cleared)
     val themeDark = stringResource(R.string.set_theme_dark)
@@ -232,6 +240,34 @@ fun SettingsScreen(
                         valueText = uiState.currencySymbol,
                         icon = Icons.Rounded.CurrencyExchange,
                         onClick = { showCurrencySheet = true }
+                    )
+                    PulchiSettingsRow(
+                        title = stringResource(R.string.fx_rates_title),
+                        subtitle = when (uz.angrykitten.pulchi.ui.components.fxFreshness(fxStatus, fxOnline)) {
+                            uz.angrykitten.pulchi.ui.components.FxFreshness.UPDATING -> stringResource(R.string.fx_refreshing)
+                            uz.angrykitten.pulchi.ui.components.FxFreshness.LIVE ->
+                                stringResource(R.string.fx_updated_at, FxFormat.fetchedAt(fxStatus.fetchedAtMs))
+                            uz.angrykitten.pulchi.ui.components.FxFreshness.OFFLINE_SAVED ->
+                                stringResource(R.string.fx_notice_offline, FxFormat.fetchedAt(fxStatus.fetchedAtMs))
+                            uz.angrykitten.pulchi.ui.components.FxFreshness.STALE_SAVED ->
+                                stringResource(R.string.fx_notice_stale, FxFormat.fetchedAt(fxStatus.fetchedAtMs))
+                            uz.angrykitten.pulchi.ui.components.FxFreshness.BUILT_IN -> stringResource(R.string.fx_builtin_rates)
+                        },
+                        valueText = stringResource(R.string.fx_refresh),
+                        icon = Icons.Rounded.Sync,
+                        showChevron = false,
+                        onClick = {
+                            if (!fxStatus.refreshing) {
+                                viewModel.refreshRates { result ->
+                                    val msg = when (result) {
+                                        FxRefreshResult.UPDATED, FxRefreshResult.FRESH -> fxDoneMsg
+                                        FxRefreshResult.OFFLINE -> fxOfflineMsg
+                                        FxRefreshResult.FAILED -> fxFailedMsg
+                                    }
+                                    scope.launch { snackbarHostState.showSnackbar(msg) }
+                                }
+                            }
+                        }
                     )
                     PulchiSettingsRow(
                         title = stringResource(R.string.set_row_cycle_start),

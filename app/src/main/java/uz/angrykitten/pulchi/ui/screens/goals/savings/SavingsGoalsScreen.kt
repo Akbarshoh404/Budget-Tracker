@@ -1,5 +1,13 @@
 package uz.angrykitten.pulchi.ui.screens.goals.savings
 
+import uz.angrykitten.pulchi.ui.components.PulchiSwipeActions
+import uz.angrykitten.pulchi.ui.components.PulchiToastHost
+import uz.angrykitten.pulchi.ui.components.cleanAmountInput
+import uz.angrykitten.pulchi.ui.components.parseAmountMinor
+import uz.angrykitten.pulchi.ui.components.showUndoToast
+import uz.angrykitten.pulchi.ui.components.swipeDeleteAction
+import uz.angrykitten.pulchi.ui.components.swipeEditAction
+import uz.angrykitten.pulchi.ui.util.ThousandsSeparatorTransformation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -72,14 +80,22 @@ fun SavingsGoalsScreen(
     var editingGoal by remember { mutableStateOf<SavingsGoal?>(null) }
     var depositGoal by remember { mutableStateOf<SavingsGoal?>(null) }
     var depositText by remember { mutableStateOf("") }
-    var deletedGoal by remember { mutableStateOf<SavingsGoal?>(null) }
+
+    fun deleteWithUndo(g: SavingsGoal) {
+        viewModel.deleteGoal(g)
+        scope.showUndoToast(
+            snackbarHostState,
+            context.getString(R.string.set_goal_deleted, g.name),
+            context.getString(R.string.set_undo)
+        ) { viewModel.insertGoal(g) }
+    }
 
     val onBack: (() -> Unit)? = navController?.let { nc ->
         { nc.popBackStack(); Unit }
     }
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { PulchiToastHost(snackbarHostState) },
         containerColor = Color.Transparent
     ) { padding ->
         LazyColumn(
@@ -120,7 +136,8 @@ fun SavingsGoalsScreen(
                             depositGoal = goal
                             depositText = ""
                         },
-                        onEdit = { editingGoal = goal }
+                        onEdit = { editingGoal = goal },
+                        onDelete = { deleteWithUndo(goal) }
                     )
                 }
             }
@@ -129,7 +146,7 @@ fun SavingsGoalsScreen(
 
     // Deposit dialog
     depositGoal?.let { goal ->
-        val amount = depositText.replace(",", ".").toDoubleOrNull()
+        val amount = (parseAmountMinor(depositText) / 100.0).takeIf { it > 0.0 }
         val valid = amount != null && amount > 0
         PulchiDialog(
             title = stringResource(R.string.set_goal_add_to, goal.name),
@@ -150,12 +167,13 @@ fun SavingsGoalsScreen(
         ) {
             PulchiTextField(
                 value = depositText,
-                onValueChange = { depositText = it },
+                onValueChange = { depositText = cleanAmountInput(it) },
                 label = stringResource(R.string.set_amount),
-                placeholder = "0",
+                placeholder = stringResource(R.string.hint_deposit),
                 prefix = uiState.currencySymbol,
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                visualTransformation = ThousandsSeparatorTransformation,
                 modifier = Modifier.fillMaxWidth()
             )
         }
@@ -176,21 +194,7 @@ fun SavingsGoalsScreen(
         AddEditSavingsGoalSheet(
             goal = goal,
             onSave = { viewModel.updateGoal(it) },
-            onDelete = { g ->
-                deletedGoal = g
-                viewModel.deleteGoal(g)
-                scope.launch {
-                    val result = snackbarHostState.showSnackbar(
-                        message = context.getString(R.string.set_goal_deleted, g.name),
-                        actionLabel = context.getString(R.string.set_undo),
-                        duration = SnackbarDuration.Short
-                    )
-                    if (result == SnackbarResult.ActionPerformed) {
-                        viewModel.insertGoal(g)
-                    }
-                    deletedGoal = null
-                }
-            },
+            onDelete = { g -> deleteWithUndo(g) },
             onDismiss = { editingGoal = null }
         )
     }
@@ -201,7 +205,8 @@ private fun SavingsGoalCard(
     goal: SavingsGoal,
     currencySymbol: String,
     onDeposit: () -> Unit,
-    onEdit: () -> Unit
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
 ) {
     val colors = PulchiTheme.colors
     val progress = if (goal.targetAmountMinor > 0) {
@@ -213,7 +218,12 @@ private fun SavingsGoalCard(
         Color(android.graphics.Color.parseColor(goal.colorHex))
     }.getOrDefault(colors.accentPrimary)
 
-    PulchiSurfaceCard(contentPadding = PaddingValues(16.dp)) {
+    PulchiSwipeActions(
+        trailingActions = listOf(swipeEditAction(onEdit), swipeDeleteAction(onDelete)),
+        clip = false,
+        actionShape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp)
+    ) {
+    PulchiSurfaceCard(contentPadding = PaddingValues(16.dp), onClick = onEdit) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -284,8 +294,10 @@ private fun SavingsGoalCard(
             PulchiSecondaryButton(
                 text = stringResource(R.string.set_edit),
                 onClick = onEdit,
-                height = 40.dp
+                height = 40.dp,
+                modifier = Modifier.weight(1f)
             )
         }
+    }
     }
 }

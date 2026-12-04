@@ -72,6 +72,24 @@ import uz.angrykitten.pulchi.ui.components.PulchiScreenHeader
 import uz.angrykitten.pulchi.ui.components.PulchiSecondaryButton
 import uz.angrykitten.pulchi.ui.components.PulchiSegmentedControl
 import uz.angrykitten.pulchi.ui.components.PulchiSurfaceCard
+import uz.angrykitten.pulchi.ui.components.PulchiSwipeAction
+import uz.angrykitten.pulchi.ui.components.PulchiSwipeActions
+import uz.angrykitten.pulchi.ui.components.PulchiToastHost
+import uz.angrykitten.pulchi.ui.components.cleanAmountInput
+import uz.angrykitten.pulchi.ui.components.parseAmountMinor
+import uz.angrykitten.pulchi.ui.components.privacyRedact
+import uz.angrykitten.pulchi.ui.components.showUndoToast
+import uz.angrykitten.pulchi.ui.components.swipeDeleteAction
+import uz.angrykitten.pulchi.ui.components.swipeEditAction
+import uz.angrykitten.pulchi.ui.components.toInputString
+import uz.angrykitten.pulchi.ui.screens.recurring.AddEditRecurringSheet
+import uz.angrykitten.pulchi.ui.screens.recurring.RecurringItemCard
+import uz.angrykitten.pulchi.ui.util.ThousandsSeparatorTransformation
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
 import uz.angrykitten.pulchi.ui.motion.LocalPulchiHaptics
 import uz.angrykitten.pulchi.ui.motion.LocalPulchiReducedMotion
 import uz.angrykitten.pulchi.ui.screens.goals.debt.AddEditDebtSheet
@@ -119,6 +137,37 @@ fun GoalsScreen(
     }
 
     var activeMilestone by remember { mutableStateOf<MilestoneEvent?>(null) }
+    var editingRecurring by remember { mutableStateOf<RecurringTransaction?>(null) }
+
+    val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
+    val undoLabel = stringResource(R.string.main_undo)
+
+    fun deleteGoalWithUndo(goal: SavingsGoal) {
+        viewModel.deleteGoal(goal) {
+            scope.showUndoToast(snackbarHostState, context.getString(R.string.list_item_deleted, goal.name), undoLabel) {
+                viewModel.restoreGoal(goal)
+            }
+        }
+    }
+    fun deleteRecurringWithUndo(r: RecurringTransaction) {
+        viewModel.deleteRecurring(r) {
+            scope.showUndoToast(snackbarHostState, context.getString(R.string.list_deleted), undoLabel) {
+                viewModel.restoreRecurring(r)
+            }
+        }
+    }
+    fun undoLoans(message: String): (uz.angrykitten.pulchi.data.repository.LoanSnapshot) -> Unit = { snapshot ->
+        scope.showUndoToast(snackbarHostState, message, undoLabel) { viewModel.restoreLoans(snapshot) }
+    }
+    fun deleteDebtWithUndo(debt: Debt) {
+        viewModel.deleteDebtUndoable(debt, undoLoans(context.getString(R.string.list_loan_deleted)))
+    }
+    fun deletePersonWithUndo(person: LoanPerson) {
+        if (openPersonKey == person.key) openPersonKey = null
+        viewModel.deleteContactUndoable(person.key, undoLoans(context.getString(R.string.list_item_deleted, person.name)))
+    }
 
     LaunchedEffect(Unit) {
         viewModel.milestoneEvents.collect { event ->
@@ -129,7 +178,11 @@ fun GoalsScreen(
         }
     }
 
-    Scaffold(containerColor = Color.Transparent) { padding ->
+    Scaffold(
+        containerColor = Color.Transparent,
+        // Lifted above the floating tab bar.
+        snackbarHost = { PulchiToastHost(snackbarHostState, modifier = Modifier.padding(bottom = 92.dp)) }
+    ) { padding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -216,12 +269,13 @@ fun GoalsScreen(
                                 SavingsGoalCard(
                                     goal = goal,
                                     currencySymbol = uiState.currencySymbol,
+                                    privacyMasked = uiState.privacyMasked,
                                     onDeposit = { depositTarget = goal },
                                     onEdit = {
                                         editingGoal = goal
                                         showAddGoal = true
                                     },
-                                    onDelete = { viewModel.deleteGoal(goal) }
+                                    onDelete = { deleteGoalWithUndo(goal) }
                                 )
                             }
                         }
@@ -235,7 +289,10 @@ fun GoalsScreen(
                             onFilter = { loanFilter = it },
                             onOpenPerson = { openPersonKey = it },
                             onAddPerson = { showNewPerson = true },
-                            onAddLoan = { editingDebt = null; prefillName = ""; prefillDirection = null; showAddDebt = true }
+                            onAddLoan = { editingDebt = null; prefillName = ""; prefillDirection = null; showAddDebt = true },
+                            privacyMasked = uiState.privacyMasked,
+                            onEditPerson = { personEditor = it },
+                            onDeletePerson = { deletePersonWithUndo(it) }
                         )
                     }
 
@@ -274,13 +331,15 @@ fun GoalsScreen(
                             }
                             items(uiState.recurring, key = { "rec_${it.id}" }) { r ->
                                 val cat = uiState.categories.find { it.id == r.categoryId }
-                                RecurringCard(
+                                RecurringItemCard(
                                     item = r,
                                     category = cat,
                                     currencySymbol = uiState.currencySymbol,
-                                    onTogglePause = { viewModel.togglePauseRecurring(r) },
+                                    privacyMasked = uiState.privacyMasked,
+                                    onPauseToggle = { viewModel.togglePauseRecurring(r) },
                                     onSkipNext = { viewModel.skipNextOccurrence(r) },
-                                    onDelete = { viewModel.deleteRecurring(r) }
+                                    onEdit = { editingRecurring = r },
+                                    onDelete = { deleteRecurringWithUndo(r) }
                                 )
                             }
                         }
@@ -305,7 +364,7 @@ fun GoalsScreen(
                 if (editingGoal == null) viewModel.insertGoal(goal) else viewModel.updateGoal(goal)
                 showAddGoal = false
             },
-            onDelete = editingGoal?.let { g -> { viewModel.deleteGoal(g); showAddGoal = false } },
+            onDelete = editingGoal?.let { g -> { deleteGoalWithUndo(g); showAddGoal = false } },
             onDismiss = { showAddGoal = false }
         )
     }
@@ -317,7 +376,7 @@ fun GoalsScreen(
                 if (editingDebt == null) viewModel.insertDebt(debt) else viewModel.updateDebt(debt)
                 showAddDebt = false
             },
-            onDelete = editingDebt?.let { d -> { viewModel.deleteDebt(d); showAddDebt = false } },
+            onDelete = editingDebt?.let { d -> { deleteDebtWithUndo(d); showAddDebt = false } },
             onDismiss = { showAddDebt = false },
             initialName = prefillName,
             initialDirection = prefillDirection,
@@ -330,7 +389,6 @@ fun GoalsScreen(
         PersonLoansSheet(
             person = person,
             currencySymbol = uiState.currencySymbol,
-            privacyMasked = false,
             onRecord = { paymentTarget = it },
             onEdit = { editingDebt = it; showAddDebt = true },
             onNewLoan = { name, dir ->
@@ -341,7 +399,13 @@ fun GoalsScreen(
             },
             onRepay = if (person.netMinor != 0L) ({ repayPerson = person }) else null,
             onEditPerson = { personEditor = person },
-            onDismiss = { openPersonKey = null }
+            onDismiss = { openPersonKey = null },
+            privacyMasked = uiState.privacyMasked,
+            onDeleteLoan = { deleteDebtWithUndo(it) },
+            onDeleteEvent = { ev ->
+                viewModel.deleteLoanEventUndoable(ev, undoLoans(context.getString(R.string.list_entry_deleted)))
+            },
+            toastHost = snackbarHostState
         )
     }
 
@@ -363,10 +427,27 @@ fun GoalsScreen(
             },
             onDelete = personEditor?.let { p ->
                 {
-                    viewModel.deleteContact(p.key)
-                    if (openPersonKey == p.key) openPersonKey = null
+                    deletePersonWithUndo(p)
                     personEditor = null
                 }
+            }
+        )
+    }
+
+    editingRecurring?.let { r ->
+        AddEditRecurringSheet(
+            item = r,
+            categories = uiState.categories,
+            wallets = uiState.wallets,
+            currencySymbol = uiState.currencySymbol,
+            onDismiss = { editingRecurring = null },
+            onSave = { updated ->
+                viewModel.updateRecurring(updated)
+                editingRecurring = null
+            },
+            onDelete = {
+                deleteRecurringWithUndo(r)
+                editingRecurring = null
             }
         )
     }
@@ -391,6 +472,7 @@ fun GoalsScreen(
             title = stringResource(R.string.set_goal_add_to, goal.name),
             currencySymbol = uiState.currencySymbol,
             confirmLabel = stringResource(R.string.action_add),
+            placeholder = stringResource(R.string.hint_deposit),
             onDismiss = { depositTarget = null },
             onConfirmMinor = { amountMinor ->
                 viewModel.addToSaved(goal, amountMinor)
@@ -500,6 +582,7 @@ private fun StatTile(
 private fun SavingsGoalCard(
     goal: SavingsGoal,
     currencySymbol: String,
+    privacyMasked: Boolean,
     onDeposit: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit
@@ -512,157 +595,100 @@ private fun SavingsGoalCard(
     } else 0f
     val done = goal.targetAmountMinor > 0L && goal.savedAmountMinor >= goal.targetAmountMinor
 
-    PulchiSurfaceCard(contentPadding = PaddingValues(16.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            PulchiProgressRing(
-                progress = progress,
-                size = 52.dp,
-                strokeWidth = 5.dp,
-                ringColor = accent
+    PulchiSwipeActions(
+        leadingActions = listOf(
+            PulchiSwipeAction(
+                label = stringResource(R.string.list_add_money),
+                icon = Icons.Rounded.Add,
+                color = colors.positive,
+                onClick = onDeposit
+            )
+        ),
+        trailingActions = listOf(swipeEditAction(onEdit), swipeDeleteAction(onDelete)),
+        clip = false,
+        actionShape = RoundedCornerShape(22.dp)
+    ) {
+        PulchiSurfaceCard(contentPadding = PaddingValues(16.dp), onClick = onEdit) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Icon(
-                    imageVector = PulchiIconMapper.goalIcon(goal.icon, goal.name),
-                    contentDescription = null,
-                    tint = accent,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    goal.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = colors.contentPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    stringResource(
-                        R.string.goals_progress,
-                        MoneyFormatter.format(goal.savedMoney, currencySymbol),
-                        MoneyFormatter.format(goal.targetMoney, currencySymbol)
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.contentSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (goal.deadline != null && !done) {
-                    Text(
-                        stringResource(R.string.set_goal_due, formatShortDate(goal.deadline)),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.contentTertiary
+                PulchiProgressRing(
+                    progress = progress,
+                    size = 52.dp,
+                    strokeWidth = 5.dp,
+                    ringColor = accent
+                ) {
+                    Icon(
+                        imageVector = PulchiIconMapper.goalIcon(goal.icon, goal.name),
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier.size(22.dp)
                     )
                 }
-            }
-            Text(
-                if (done) stringResource(R.string.set_goal_done) else "${(progress * 100).toInt()}%",
-                style = MaterialTheme.typography.titleMedium,
-                color = if (done) colors.positive else colors.accentPrimary
-            )
-        }
-        Spacer(Modifier.height(14.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            PulchiSecondaryButton(
-                text = stringResource(R.string.set_goal_deposit),
-                onClick = onDeposit,
-                height = 40.dp,
-                modifier = Modifier.weight(1f)
-            )
-            PulchiSecondaryButton(
-                text = stringResource(R.string.set_edit),
-                onClick = onEdit,
-                height = 40.dp
-            )
-            PulchiSecondaryButton(
-                text = stringResource(R.string.action_delete),
-                onClick = onDelete,
-                destructive = true,
-                height = 40.dp
-            )
-        }
-    }
-}
-
-@Composable
-private fun RecurringCard(
-    item: RecurringTransaction,
-    category: Category?,
-    currencySymbol: String,
-    onTogglePause: () -> Unit,
-    onSkipNext: () -> Unit,
-    onDelete: () -> Unit
-) {
-    val colors = PulchiTheme.colors
-    val isIncome = item.type == TransactionType.INCOME
-    val frequency = stringResource(item.frequency.labelRes())
-
-    PulchiSurfaceCard(contentPadding = PaddingValues(16.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            PulchiIconBadge(
-                icon = if (category != null) PulchiIconMapper.categoryIcon(category) else PulchiIconMapper.recurringFallbackIcon(),
-                tint = if (item.isPaused) colors.contentTertiary else colors.accentPrimary,
-                size = 42.dp
-            )
-            Column(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        goal.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.contentPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        stringResource(
+                            R.string.goals_progress,
+                            MoneyFormatter.format(goal.savedMoney, currencySymbol),
+                            MoneyFormatter.format(goal.targetMoney, currencySymbol)
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.contentSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.privacyRedact(privacyMasked)
+                    )
+                    if (goal.deadline != null && !done) {
+                        Text(
+                            stringResource(R.string.set_goal_due, formatShortDate(goal.deadline)),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.contentTertiary
+                        )
+                    }
+                }
                 Text(
-                    item.note.ifBlank { if (category != null) displayName(category) else stringResource(R.string.set_recurring_title) },
+                    if (done) stringResource(R.string.set_goal_done) else "${(progress * 100).toInt()}%",
                     style = MaterialTheme.typography.titleMedium,
-                    color = colors.contentPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    if (item.isPaused) stringResource(R.string.set_recurring_paused_meta, frequency)
-                    else stringResource(R.string.set_recurring_meta, frequency, formatShortDate(item.nextDue)),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.contentSecondary,
-                    maxLines = 1
+                    color = if (done) colors.positive else colors.accentPrimary
                 )
             }
-            Text(
-                MoneyFormatter.format(item.money, currencySymbol),
-                style = MaterialTheme.typography.titleMedium,
-                color = when {
-                    item.isPaused -> colors.contentTertiary
-                    isIncome -> colors.positive
-                    else -> colors.contentPrimary
-                },
-                maxLines = 1
-            )
-        }
-        Spacer(Modifier.height(14.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            PulchiSecondaryButton(
-                text = stringResource(if (item.isPaused) R.string.set_recurring_resume else R.string.set_recurring_pause),
-                onClick = onTogglePause,
-                height = 40.dp,
-                modifier = Modifier.weight(1f)
-            )
-            PulchiSecondaryButton(
-                text = stringResource(R.string.set_recurring_skip),
-                onClick = onSkipNext,
-                height = 40.dp
-            )
-            PulchiSecondaryButton(
-                text = stringResource(R.string.action_delete),
-                onClick = onDelete,
-                destructive = true,
-                height = 40.dp
-            )
+            Spacer(Modifier.height(14.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                PulchiSecondaryButton(
+                    text = stringResource(R.string.set_goal_deposit),
+                    icon = Icons.Rounded.Add,
+                    onClick = onDeposit,
+                    height = 40.dp,
+                    modifier = Modifier.weight(1f)
+                )
+                PulchiSecondaryButton(
+                    text = stringResource(R.string.set_edit),
+                    icon = Icons.Rounded.Edit,
+                    onClick = onEdit,
+                    height = 40.dp,
+                    modifier = Modifier.weight(1f)
+                )
+                PulchiSecondaryButton(
+                    text = stringResource(R.string.action_delete),
+                    icon = Icons.Rounded.Delete,
+                    onClick = onDelete,
+                    destructive = true,
+                    height = 40.dp,
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
     }
 }
@@ -754,26 +780,29 @@ private fun AmountPromptDialog(
     confirmLabel: String,
     onDismiss: () -> Unit,
     onConfirmMinor: (Long) -> Unit,
-    maxMinor: Long? = null
+    maxMinor: Long? = null,
+    placeholder: String = stringResource(R.string.hint_loan_amount)
 ) {
     var input by remember { mutableStateOf("") }
-    val parsed = input.replace(",", ".").toDoubleOrNull() ?: 0.0
+    val parsed = parseAmountMinor(input) / 100.0
     PulchiDialog(
         title = title,
         onDismissRequest = onDismiss,
         confirmLabel = confirmLabel,
         confirmEnabled = parsed > 0.0,
         onConfirm = {
-            if (parsed > 0.0) onConfirmMinor(Money.fromMajor(parsed).minorUnits)
+            if (parsed > 0.0) onConfirmMinor(parseAmountMinor(input))
         },
         dismissLabel = stringResource(R.string.action_cancel)
     ) {
         uz.angrykitten.pulchi.ui.components.PulchiTextField(
             value = input,
-            onValueChange = { input = it.filter { c -> c.isDigit() || c == '.' || c == ',' } },
-            placeholder = stringResource(R.string.loan_amount),
+            onValueChange = { input = cleanAmountInput(it) },
+            label = stringResource(R.string.loan_amount),
+            placeholder = placeholder,
             prefix = currencySymbol,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            visualTransformation = ThousandsSeparatorTransformation,
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
@@ -782,11 +811,8 @@ private fun AmountPromptDialog(
             // One tap to settle the whole amount.
             uz.angrykitten.pulchi.ui.components.PulchiChip(
                 label = MoneyFormatter.format(Money(maxMinor), currencySymbol),
-                selected = Money.fromMajor(parsed).minorUnits == maxMinor,
-                onClick = {
-                    val major = Money(maxMinor).toMajorDouble()
-                    input = if (major % 1.0 == 0.0) major.toLong().toString() else major.toString()
-                }
+                selected = parseAmountMinor(input) == maxMinor,
+                onClick = { input = Money(maxMinor).toInputString() }
             )
         }
     }
@@ -803,21 +829,6 @@ private fun PersonEditorDialog(
     var name by remember { mutableStateOf(person?.name.orEmpty()) }
     var phone by remember { mutableStateOf(person?.contact?.phone.orEmpty()) }
     var note by remember { mutableStateOf(person?.contact?.note.orEmpty()) }
-    var confirmDelete by remember { mutableStateOf(false) }
-
-    if (confirmDelete && onDelete != null) {
-        PulchiDialog(
-            title = stringResource(R.string.loan_delete_person),
-            message = stringResource(R.string.loan_delete_person_msg),
-            icon = Icons.Rounded.Delete,
-            destructive = true,
-            confirmLabel = stringResource(R.string.action_delete),
-            onConfirm = onDelete,
-            dismissLabel = stringResource(R.string.action_cancel),
-            onDismissRequest = { confirmDelete = false }
-        )
-        return
-    }
 
     PulchiDialog(
         title = stringResource(if (person == null) R.string.loan_add_person else R.string.loan_edit_person),
@@ -832,14 +843,16 @@ private fun PersonEditorDialog(
             uz.angrykitten.pulchi.ui.components.PulchiTextField(
                 value = name,
                 onValueChange = { name = it },
-                placeholder = stringResource(R.string.main_name),
+                label = stringResource(R.string.main_name),
+                placeholder = stringResource(R.string.hint_person),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
             uz.angrykitten.pulchi.ui.components.PulchiTextField(
                 value = phone,
                 onValueChange = { phone = it.filter { c -> c.isDigit() || c in "+-() " } },
-                placeholder = stringResource(R.string.loan_phone),
+                label = stringResource(R.string.loan_phone),
+                placeholder = stringResource(R.string.hint_phone),
                 leadingIcon = Icons.Rounded.Phone,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                 singleLine = true,
@@ -848,14 +861,15 @@ private fun PersonEditorDialog(
             uz.angrykitten.pulchi.ui.components.PulchiTextField(
                 value = note,
                 onValueChange = { note = it },
-                placeholder = stringResource(R.string.main_note),
+                label = stringResource(R.string.main_note),
+                placeholder = stringResource(R.string.hint_person_note),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
             if (onDelete != null) {
                 uz.angrykitten.pulchi.ui.components.PulchiCapsuleButton(
                     text = stringResource(R.string.loan_delete_person),
-                    onClick = { confirmDelete = true },
+                    onClick = onDelete,
                     destructive = true,
                     filled = false,
                     icon = Icons.Rounded.Delete,

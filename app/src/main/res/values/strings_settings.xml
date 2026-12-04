@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Profile / Settings -->
-    <string name="set_profile_tagline">Private · offline · yours</string>
+    <string name="set_profile_tagline">Private · works offline · yours</string>
     <string name="set_tile_wallets">Wallets</string>
     <string name="set_tile_budgets">Budgets</string>
     <string name="set_tile_categories">Categories</string>
@@ -115,8 +115,8 @@
     <string name="set_privacy_title">Privacy</string>
     <string name="set_privacy_hero_title">Yours alone</string>
     <string name="set_privacy_hero_line">Your data never leaves this phone</string>
-    <string name="set_privacy_no_internet">No internet</string>
-    <string name="set_privacy_no_internet_line">Your data isn\'t sent anywhere</string>
+    <string name="set_privacy_no_internet">Works offline</string>
+    <string name="set_privacy_no_internet_line">Only exchange rates are downloaded. Nothing of yours is uploaded.</string>
     <string name="set_privacy_no_account">No account</string>
     <string name="set_privacy_no_account_line">Nothing to sign up for</string>
     <string name="set_privacy_no_tracking">No tracking</string>
@@ -154,7 +154,7 @@
     <string name="set_name">Name</string>
     <!-- Onboarding -->
     <string name="set_onb_private_title">Private by design</string>
-    <string name="set_onb_private_line">No account. No internet. Just you.</string>
+    <string name="set_onb_private_line">No account. Works offline. Just you.</string>
     <string name="set_onb_currency_title">Your currency</string>
     <string name="set_onb_currency_line">And the day your budget resets.</string>
     <string name="set_onb_budget_title">Monthly budget</string>
