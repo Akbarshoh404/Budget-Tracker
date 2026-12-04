@@ -26,4 +26,10 @@ interface WalletDao {
 
     @Delete
     suspend fun delete(wallet: Wallet)
+
+    @Query("SELECT COUNT(*) FROM wallets")
+    suspend fun count(): Int
+
+    @Query("DELETE FROM wallets WHERE id = :id")
+    suspend fun deleteById(id: Long)
 }

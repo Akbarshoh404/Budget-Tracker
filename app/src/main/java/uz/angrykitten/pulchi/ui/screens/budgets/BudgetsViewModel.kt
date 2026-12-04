@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import uz.angrykitten.pulchi.data.datastore.UserPreferences
+import uz.angrykitten.pulchi.data.fx.BaseCurrencyConverter
 import uz.angrykitten.pulchi.data.repository.BudgetRepository
 import uz.angrykitten.pulchi.data.repository.CategoryTagRepository
 import uz.angrykitten.pulchi.data.repository.GoalsRepository
@@ -30,6 +31,7 @@ import uz.angrykitten.pulchi.ui.util.currentYearMonth
 import uz.angrykitten.pulchi.ui.util.daysElapsedInMonth
 import uz.angrykitten.pulchi.ui.util.daysInMonth
 import uz.angrykitten.pulchi.ui.util.getMonthRange
+import uz.angrykitten.pulchi.ui.util.currentCycleYearMonth
 import java.util.Calendar
 import javax.inject.Inject
 
@@ -65,7 +67,8 @@ class BudgetsViewModel @Inject constructor(
     private val goalsRepository: GoalsRepository,
     private val prefs: UserPreferences,
     private val calculateBudgetHealth: CalculateBudgetHealthUseCase,
-    private val detectSubscriptions: DetectSubscriptionsUseCase
+    private val detectSubscriptions: DetectSubscriptionsUseCase,
+    private val baseConverter: BaseCurrencyConverter
 ) : ViewModel() {
 
     private val year = currentYearMonth().first
@@ -76,6 +79,8 @@ class BudgetsViewModel @Inject constructor(
         prefs.privacyModeEnabled,
         prefs.monthStartDay
     ) { c, p, d -> Triple(c, p, d) }.flatMapLatest { (currency, privacy, startDay) ->
+        // The cycle containing today (start day 25 on 5 Dec → the cycle from 25 Nov).
+        val (year, month) = currentCycleYearMonth(startDay)
         val (start, end) = getMonthRange(year, month, startDay)
         val prevCal = Calendar.getInstance().apply {
             set(year, month - 1, 1)
@@ -88,8 +93,12 @@ class BudgetsViewModel @Inject constructor(
             transactionRepository.getByMonth(prevStart, prevEnd),
             transactionRepository.getAll(),
             categoryTagRepository.getCategoriesByType(TransactionType.EXPENSE),
-            combine(budgetRepository.getAllLimits(), goalsRepository.getAllRecurring()) { l, r -> l to r }
-        ) { currentTx, prevTx, allTx, cats, (limits, recurring) ->
+            combine(budgetRepository.getAllLimits(), goalsRepository.getAllRecurring(), baseConverter.snapshot) { l, r, fx -> Triple(l, r, fx) }
+        ) { rawCurrentTx, rawPrevTx, rawAllTx, cats, (limits, recurring, fx) ->
+            // Budgets are in the base currency: convert each tx from its wallet's currency.
+            val currentTx = fx.toBase(rawCurrentTx)
+            val prevTx = fx.toBase(rawPrevTx)
+            val allTx = fx.toBase(rawAllTx)
             val currentExpenses = currentTx.filter { it.type == TransactionType.EXPENSE }
             val currentIncomeMinor = currentTx.filter { it.type == TransactionType.INCOME }.sumOf { it.amountMinor }
             val prevExpenses = prevTx.filter { it.type == TransactionType.EXPENSE }
@@ -137,6 +146,8 @@ class BudgetsViewModel @Inject constructor(
                 items = items,
                 detectedSubscriptions = detectSubscriptions(allTx),
                 activeRecurring = recurring.filter { !it.isPaused && it.type == TransactionType.EXPENSE }
+                    // Shown/summed with the base symbol, so convert from the wallet's currency.
+                    .map { it.copy(amountMinor = fx.toBaseMinor(it.amountMinor, it.walletId)) }
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), BudgetsUiState())

@@ -6,7 +6,20 @@
 package uz.angrykitten.pulchi.ui.screens.transactions
 
 import uz.angrykitten.pulchi.ui.components.privacyRedact
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.key
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
@@ -98,6 +111,10 @@ import uz.angrykitten.pulchi.ui.components.PulchiTransactionRow
 import uz.angrykitten.pulchi.ui.glass.glassBar
 import uz.angrykitten.pulchi.ui.motion.LocalPulchiHaptics
 import uz.angrykitten.pulchi.ui.motion.LocalPulchiReducedMotion
+import uz.angrykitten.pulchi.ui.motion.PulchiMotionSpecs
+import uz.angrykitten.pulchi.ui.motion.pulchiAnimateItem
+import uz.angrykitten.pulchi.ui.motion.pulchiStaggerIn
+import uz.angrykitten.pulchi.ui.motion.rememberPulchiIntro
 import uz.angrykitten.pulchi.ui.theme.PulchiTheme
 import uz.angrykitten.pulchi.R
 import uz.angrykitten.pulchi.ui.util.displayName
@@ -122,6 +139,8 @@ fun TransactionsScreen(
     var showSortMenu by remember { mutableStateOf(false) }
 
     val groupedTransactions = uiState.transactions.groupBy { formatTransactionDate(it.date) }
+    val playIntro = rememberPulchiIntro()
+    val reduced = LocalPulchiReducedMotion.current
     val isMultiSelectMode = uiState.selectedIds.isNotEmpty()
 
     val filterOptions = listOf(
@@ -183,7 +202,7 @@ fun TransactionsScreen(
 
             item(key = "summary") {
                 PulchiSurfaceCard(
-                    modifier = Modifier.padding(horizontal = 20.dp),
+                    modifier = Modifier.padding(horizontal = 20.dp).pulchiStaggerIn(0, playIntro),
                     contentPadding = PaddingValues(16.dp)
                 ) {
                     Row(
@@ -195,14 +214,32 @@ fun TransactionsScreen(
                             contentDescription = stringResource(R.string.main_cd_prev_month),
                             onClick = { viewModel.prevMonth() }
                         )
-                        Text(
-                            text = formatMonthYear(uiState.selectedYear, uiState.selectedMonth),
-                            style = MaterialTheme.typography.titleLarge,
-                            color = colors.contentPrimary,
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
+                        // Month label slides the way you paged (prev ← / → next).
+                        AnimatedContent(
+                            targetState = uiState.selectedYear * 12 + uiState.selectedMonth,
+                            transitionSpec = {
+                                if (reduced) {
+                                    fadeIn(tween(120)) togetherWith fadeOut(tween(90))
+                                } else {
+                                    val dir = if (targetState > initialState) 1 else -1
+                                    (slideInHorizontally(PulchiMotionSpecs.smooth()) { w -> dir * w / 3 } + fadeIn(tween(200))) togetherWith
+                                        (slideOutHorizontally(PulchiMotionSpecs.smooth()) { w -> -dir * w / 3 } + fadeOut(tween(140)))
+                                }
+                            },
+                            label = "txMonth",
                             modifier = Modifier.weight(1f)
-                        )
+                        ) { key ->
+                            val year = if (key % 12 == 0) key / 12 - 1 else key / 12
+                            val month = if (key % 12 == 0) 12 else key % 12
+                            Text(
+                                text = formatMonthYear(year, month),
+                                style = MaterialTheme.typography.titleLarge,
+                                color = colors.contentPrimary,
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                         GlassIconButton(
                             icon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                             contentDescription = stringResource(R.string.main_cd_next_month),
@@ -302,21 +339,22 @@ fun TransactionsScreen(
                             editingTransactionId = null
                             showAddSheet = true
                         },
-                        modifier = Modifier.padding(top = 24.dp)
+                        modifier = pulchiAnimateItem(Modifier.padding(top = 24.dp))
                     )
                 }
             } else {
-                groupedTransactions.forEach { (dateLabel, txs) ->
+                groupedTransactions.entries.forEachIndexed { groupIndex, (dateLabel, txs) ->
                     val dayNetMinor = txs.sumOf {
-                        when (it.type) {
-                            TransactionType.INCOME -> it.amountMinor
-                            TransactionType.EXPENSE -> -it.amountMinor
+                        when (it.type) { // base currency (converted from each wallet's currency)
+                            TransactionType.INCOME -> uiState.baseMinor(it)
+                            TransactionType.EXPENSE -> -uiState.baseMinor(it)
                             TransactionType.TRANSFER -> 0L
                         }
                     }
                     item(key = "hdr_$dateLabel") {
                         Row(
-                            modifier = Modifier
+                            modifier = pulchiAnimateItem()
+                                .pulchiStaggerIn(groupIndex + 1, playIntro)
                                 .fillMaxWidth()
                                 .padding(start = 24.dp, end = 24.dp, top = 14.dp, bottom = 8.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -337,11 +375,21 @@ fun TransactionsScreen(
                     }
                     item(key = "card_$dateLabel") {
                         PulchiSurfaceCard(
-                            modifier = Modifier.padding(horizontal = 20.dp),
+                            modifier = pulchiAnimateItem()
+                                .pulchiStaggerIn(groupIndex + 1, playIntro)
+                                .padding(horizontal = 20.dp),
                             contentPadding = PaddingValues(vertical = 4.dp)
                         ) {
-                            Column(modifier = Modifier.clip(RoundedCornerShape(24.dp))) {
+                            // Height eases when a row inside the day is deleted or added.
+                            Column(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(24.dp))
+                                    .animateContentSize(
+                                        animationSpec = if (reduced) snap() else spring(dampingRatio = 0.9f, stiffness = 420f)
+                                    )
+                            ) {
                                 txs.forEachIndexed { idx, tx ->
+                                  key(tx.id) {
                                     val wallet = uiState.wallets.find { it.id == tx.walletId }
                                     SwipeTransactionRow(
                                         transaction = tx,
@@ -383,6 +431,7 @@ fun TransactionsScreen(
                                             color = colors.contentPrimary.copy(alpha = 0.08f)
                                         )
                                     }
+                                  }
                                 }
                             }
                         }
@@ -454,7 +503,8 @@ private fun FlowStat(
                 color = colors.contentPrimary,
                 style = MaterialTheme.typography.titleMedium,
                 privacyMasked = masked,
-                animateOdometer = false
+                // Rolls when the month changes or a transaction lands.
+                animateOdometer = true
             )
         }
     }
@@ -485,14 +535,27 @@ private fun SwipeTransactionRow(
                 .combinedClickable(onClick = onToggleSelect, onLongClick = onLongPress),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = if (isSelected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-                contentDescription = stringResource(if (isSelected) R.string.main_cd_selected else R.string.main_cd_not_selected),
-                tint = if (isSelected) colors.accentPrimary else colors.contentTertiary,
-                modifier = Modifier
-                    .padding(start = 16.dp)
-                    .size(22.dp)
-            )
+            val reduced = LocalPulchiReducedMotion.current
+            AnimatedContent(
+                targetState = isSelected,
+                transitionSpec = {
+                    if (reduced) {
+                        EnterTransition.None togetherWith ExitTransition.None
+                    } else {
+                        (scaleIn(spring(dampingRatio = 0.5f, stiffness = 600f), initialScale = 0.6f) + fadeIn(tween(120))) togetherWith
+                            fadeOut(tween(90))
+                    }
+                },
+                label = "txSelectCheck",
+                modifier = Modifier.padding(start = 16.dp)
+            ) { checked ->
+                Icon(
+                    imageVector = if (checked) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                    contentDescription = stringResource(if (checked) R.string.main_cd_selected else R.string.main_cd_not_selected),
+                    tint = if (checked) colors.accentPrimary else colors.contentTertiary,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
             PulchiTransactionRow(
                 transaction = transaction,
                 category = category,
@@ -524,6 +587,7 @@ private fun SwipeTransactionRow(
             walletName = walletName,
             currencySymbol = currencySymbol,
             privacyMasked = privacyMasked,
+            heroTransition = true,
             modifier = Modifier.combinedClickable(onClick = onTap, onLongClick = onLongPress)
         )
     }

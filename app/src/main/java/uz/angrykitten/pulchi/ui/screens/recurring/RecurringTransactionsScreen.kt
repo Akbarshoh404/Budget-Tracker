@@ -2,6 +2,12 @@
 
 package uz.angrykitten.pulchi.ui.screens.recurring
 
+import uz.angrykitten.pulchi.ui.motion.pulchiAnimateItem
+import uz.angrykitten.pulchi.ui.motion.pulchiStaggerIn
+import uz.angrykitten.pulchi.ui.motion.rememberPulchiIntro
+
+import androidx.compose.foundation.layout.Box
+import uz.angrykitten.pulchi.ui.motion.pulchiAnimateItem
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -102,6 +108,7 @@ fun RecurringTransactionsScreen(
     viewModel: RecurringTransactionsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val playIntro = rememberPulchiIntro()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var showSheet by remember { mutableStateOf(false) }
@@ -127,40 +134,46 @@ fun RecurringTransactionsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item(key = "header") {
-                PulchiScreenHeader(
-                    title = stringResource(R.string.set_recurring_title),
-                    onBack = onBack,
-                    actions = {
-                        PulchiAddButton(
-                            contentDescription = stringResource(R.string.set_recurring_add_cd),
-                            onClick = { editingItem = null; showSheet = true }
-                        )
-                    }
-                )
+                Box(pulchiAnimateItem().pulchiStaggerIn(0, playIntro)) {
+                    PulchiScreenHeader(
+                        title = stringResource(R.string.set_recurring_title),
+                        onBack = onBack,
+                        actions = {
+                            PulchiAddButton(
+                                contentDescription = stringResource(R.string.set_recurring_add_cd),
+                                onClick = { editingItem = null; showSheet = true }
+                            )
+                        }
+                    )
+                }
             }
 
             if (uiState.recurring.isEmpty()) {
                 item(key = "empty") {
-                    PulchiEmptyState(
-                        icon = Icons.Rounded.Repeat,
-                        title = stringResource(R.string.set_recurring_empty_title),
-                        subtitle = stringResource(R.string.set_recurring_empty_sub),
-                        modifier = Modifier.padding(top = 48.dp)
-                    )
+                    Box(pulchiAnimateItem().pulchiStaggerIn(1, playIntro)) {
+                        PulchiEmptyState(
+                            icon = Icons.Rounded.Repeat,
+                            title = stringResource(R.string.set_recurring_empty_title),
+                            subtitle = stringResource(R.string.set_recurring_empty_sub),
+                            modifier = Modifier.padding(top = 48.dp)
+                        )
+                    }
                 }
             } else {
                 items(uiState.recurring, key = { it.id }) { item ->
-                    val category = uiState.categories.find { it.id == item.categoryId }
-                    RecurringItemCard(
-                        item = item,
-                        category = category,
-                        currencySymbol = uiState.currencySymbol,
-                        privacyMasked = uiState.privacyMasked,
-                        onPauseToggle = { viewModel.togglePause(item) },
-                        onSkipNext = { viewModel.skipNextOccurrence(item) },
-                        onEdit = { editingItem = item; showSheet = true },
-                        onDelete = { deleteWithUndo(item) }
-                    )
+                    Box(pulchiAnimateItem().pulchiStaggerIn(2 + uiState.recurring.indexOf(item), playIntro)) {
+                        val category = uiState.categories.find { it.id == item.categoryId }
+                        RecurringItemCard(
+                            item = item,
+                            category = category,
+                            currencySymbol = uiState.currencySymbol,
+                            privacyMasked = uiState.privacyMasked,
+                            onPauseToggle = { viewModel.togglePause(item) },
+                            onSkipNext = { viewModel.skipNextOccurrence(item) },
+                            onEdit = { editingItem = item; showSheet = true },
+                            onDelete = { deleteWithUndo(item) }
+                        )
+                    }
                 }
             }
         }

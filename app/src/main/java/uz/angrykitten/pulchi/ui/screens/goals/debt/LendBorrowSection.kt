@@ -1,5 +1,13 @@
 package uz.angrykitten.pulchi.ui.screens.goals.debt
 
+import uz.angrykitten.pulchi.ui.motion.pulchiAnimateItem
+import uz.angrykitten.pulchi.ui.motion.LocalPulchiReducedMotion
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.runtime.key
+import uz.angrykitten.pulchi.ui.motion.animatePulchiProgress
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -153,36 +161,42 @@ fun LazyListScope.lendBorrowItems(
     val owed = people.sumOf { it.owedToMeMinor }
 
     item(key = "lb_summary") {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            SummaryTile(stringResource(R.string.loan_owed_to_you), owed, currencySymbol, negative = false, privacyMasked, Icons.AutoMirrored.Rounded.CallMade, Modifier.weight(1f))
-            SummaryTile(stringResource(R.string.loan_you_owe), owe, currencySymbol, negative = true, privacyMasked, Icons.AutoMirrored.Rounded.CallReceived, Modifier.weight(1f))
+        Box(pulchiAnimateItem()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SummaryTile(stringResource(R.string.loan_owed_to_you), owed, currencySymbol, negative = false, privacyMasked, Icons.AutoMirrored.Rounded.CallMade, Modifier.weight(1f))
+                SummaryTile(stringResource(R.string.loan_you_owe), owe, currencySymbol, negative = true, privacyMasked, Icons.AutoMirrored.Rounded.CallReceived, Modifier.weight(1f))
+            }
         }
     }
 
     if (people.isEmpty()) {
         item(key = "lb_empty") {
-            PulchiEmptyState(
-                icon = Icons.Rounded.Groups,
-                title = stringResource(R.string.loan_empty_title),
-                subtitle = stringResource(R.string.loan_empty_sub),
-                actionLabel = stringResource(R.string.loan_add_person),
-                onAction = onAddPerson
-            )
+            Box(pulchiAnimateItem()) {
+                PulchiEmptyState(
+                    icon = Icons.Rounded.Groups,
+                    title = stringResource(R.string.loan_empty_title),
+                    subtitle = stringResource(R.string.loan_empty_sub),
+                    actionLabel = stringResource(R.string.loan_add_person),
+                    onAction = onAddPerson
+                )
+            }
         }
         return
     }
 
     item(key = "lb_filter") {
-        // Three equal chips spanning the full row.
-        PulchiEqualFilterRow(
-            options = listOf(
-                PulchiFilterOption(LoanFilter.ALL, stringResource(R.string.loan_filter_all), count = people.size),
-                PulchiFilterOption(LoanFilter.OWE_ME, stringResource(R.string.loan_filter_owe_me), count = people.count { it.netMinor > 0L }),
-                PulchiFilterOption(LoanFilter.I_OWE, stringResource(R.string.loan_filter_i_owe), count = people.count { it.netMinor < 0L })
-            ),
-            selected = filter,
-            onSelect = onFilter
-        )
+        Box(pulchiAnimateItem()) {
+            // Three equal chips spanning the full row.
+            PulchiEqualFilterRow(
+                options = listOf(
+                    PulchiFilterOption(LoanFilter.ALL, stringResource(R.string.loan_filter_all), count = people.size),
+                    PulchiFilterOption(LoanFilter.OWE_ME, stringResource(R.string.loan_filter_owe_me), count = people.count { it.netMinor > 0L }),
+                    PulchiFilterOption(LoanFilter.I_OWE, stringResource(R.string.loan_filter_i_owe), count = people.count { it.netMinor < 0L })
+                ),
+                selected = filter,
+                onSelect = onFilter
+            )
+        }
     }
 
     val visible = when (filter) {
@@ -192,37 +206,49 @@ fun LazyListScope.lendBorrowItems(
     }
 
     item(key = "lb_people") {
-        PulchiSurfaceCard(contentPadding = PaddingValues(vertical = 6.dp)) {
-            if (visible.isEmpty()) {
-                Text(
-                    stringResource(R.string.loan_all_square),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = PulchiTheme.colors.contentSecondary,
-                    modifier = Modifier.padding(18.dp)
-                )
-            }
-            visible.forEach { person ->
-                val actions = buildList {
-                    if (onEditPerson != null) add(swipeEditAction { onEditPerson(person) })
-                    if (onDeletePerson != null) add(swipeDeleteAction { onDeletePerson(person) })
+        Box(pulchiAnimateItem()) {
+            // Filtering / deleting people eases the card height instead of jumping.
+            PulchiSurfaceCard(
+                modifier = Modifier.animateContentSize(
+                    animationSpec = if (LocalPulchiReducedMotion.current) snap() else spring(dampingRatio = 0.9f, stiffness = 420f)
+                ),
+                contentPadding = PaddingValues(vertical = 6.dp)
+            ) {
+                if (visible.isEmpty()) {
+                    Text(
+                        stringResource(R.string.loan_all_square),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = PulchiTheme.colors.contentSecondary,
+                        modifier = Modifier.padding(18.dp)
+                    )
                 }
-                PulchiSwipeActions(itemKey = person.key, trailingActions = actions, fullSwipeTrailing = onDeletePerson != null) {
-                    PersonRow(person, currencySymbol, privacyMasked) { onOpenPerson(person.key) }
+                visible.forEach { person ->
+                  key(person.key) {
+                    val actions = buildList {
+                        if (onEditPerson != null) add(swipeEditAction { onEditPerson(person) })
+                        if (onDeletePerson != null) add(swipeDeleteAction { onDeletePerson(person) })
+                    }
+                    PulchiSwipeActions(itemKey = person.key, trailingActions = actions, fullSwipeTrailing = onDeletePerson != null) {
+                        PersonRow(person, currencySymbol, privacyMasked) { onOpenPerson(person.key) }
+                    }
+                    RowDivider()
+                  }
                 }
-                RowDivider()
+                AddRow(Icons.Rounded.PersonAdd, stringResource(R.string.loan_add_person), onAddPerson)
             }
-            AddRow(Icons.Rounded.PersonAdd, stringResource(R.string.loan_add_person), onAddPerson)
         }
     }
 
     item(key = "lb_new_loan") {
-        PulchiSecondaryButton(
-            text = stringResource(R.string.loan_new),
-            icon = Icons.AutoMirrored.Rounded.CallMade,
-            onClick = onAddLoan,
-            modifier = Modifier.fillMaxWidth(),
-            height = 52.dp
-        )
+        Box(pulchiAnimateItem()) {
+            PulchiSecondaryButton(
+                text = stringResource(R.string.loan_new),
+                icon = Icons.AutoMirrored.Rounded.CallMade,
+                onClick = onAddLoan,
+                modifier = Modifier.fillMaxWidth(),
+                height = 52.dp
+            )
+        }
     }
 }
 
@@ -727,9 +753,10 @@ private fun LoanRow(
                         .clip(CircleShape)
                         .background(colors.contentTertiary.copy(alpha = 0.16f))
                 ) {
+                    val shownProgress = animatePulchiProgress(progress, label = "loanProgress")
                     Box(
                         Modifier
-                            .fillMaxWidth(progress)
+                            .fillMaxWidth(shownProgress)
                             .height(5.dp)
                             .clip(CircleShape)
                             .background(tint)

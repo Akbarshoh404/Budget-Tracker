@@ -2,6 +2,11 @@
 
 package uz.angrykitten.pulchi.ui.screens.budgets
 
+import uz.angrykitten.pulchi.ui.motion.pulchiAnimateItem
+import uz.angrykitten.pulchi.ui.motion.pulchiStaggerIn
+import uz.angrykitten.pulchi.ui.motion.rememberPulchiIntro
+
+import uz.angrykitten.pulchi.ui.motion.pulchiAnimateItem
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.rememberCoroutineScope
 import uz.angrykitten.pulchi.ui.components.PulchiSwipeAction
@@ -88,6 +93,7 @@ fun BudgetsScreen(
     viewModel: BudgetsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val playIntro = rememberPulchiIntro()
     val colors = PulchiTheme.colors
     var editingItem by remember { mutableStateOf<CategoryBudgetItem?>(null) }
     var show503020Dialog by remember { mutableStateOf(false) }
@@ -128,67 +134,71 @@ fun BudgetsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item(key = "header") {
-                PulchiScreenHeader(title = stringResource(R.string.set_budgets_title), onBack = onBack) {
-                    GlassIconButton(
-                        icon = Icons.Rounded.AutoAwesome,
-                        contentDescription = stringResource(R.string.set_budget_preset_cd),
-                        onClick = { show503020Dialog = true },
-                        tint = colors.accentPrimary
-                    )
+                Box(pulchiAnimateItem().pulchiStaggerIn(0, playIntro)) {
+                    PulchiScreenHeader(title = stringResource(R.string.set_budgets_title), onBack = onBack) {
+                        GlassIconButton(
+                            icon = Icons.Rounded.AutoAwesome,
+                            contentDescription = stringResource(R.string.set_budget_preset_cd),
+                            onClick = { show503020Dialog = true },
+                            tint = colors.accentPrimary
+                        )
+                    }
                 }
             }
 
             item(key = "health") {
-                PulchiSurfaceCard {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                text = stringResource(R.string.set_budget_health, uiState.health.score),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = healthColor
-                            )
-                            Text(
-                                text = if (uiState.totalBudgetMinor > 0L) {
-                                    stringResource(
-                                        R.string.set_budget_left,
-                                        fmt((uiState.totalBudgetMinor - uiState.totalSpentMinor).coerceAtLeast(0L))
-                                    )
-                                } else {
-                                    stringResource(R.string.set_budget_no_limits)
-                                },
-                                style = MaterialTheme.typography.titleLarge,
-                                color = colors.contentPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = when (uiState.health.summaryKey) {
-                                    "health_excellent" -> stringResource(R.string.set_budget_sum_excellent)
-                                    "health_on_track" -> stringResource(R.string.set_budget_sum_on_track)
-                                    "health_caution" -> stringResource(R.string.set_budget_sum_caution)
-                                    "health_critical" -> stringResource(R.string.set_budget_sum_critical)
-                                    else -> stringResource(R.string.set_budget_sum_start)
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.contentSecondary
-                            )
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        PulchiProgressRing(
-                            progress = totalProgress,
-                            size = 72.dp,
-                            strokeWidth = 6.dp,
-                            ringColor = pulchiBudgetStatusColor(totalProgress),
-                            trackColor = colors.surface3.copy(alpha = 0.5f)
+                Box(pulchiAnimateItem().pulchiStaggerIn(1, playIntro)) {
+                    PulchiSurfaceCard {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                "${(totalProgress * 100).roundToInt()}%",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = colors.contentPrimary
-                            )
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    text = stringResource(R.string.set_budget_health, uiState.health.score),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = healthColor
+                                )
+                                Text(
+                                    text = if (uiState.totalBudgetMinor > 0L) {
+                                        stringResource(
+                                            R.string.set_budget_left,
+                                            fmt((uiState.totalBudgetMinor - uiState.totalSpentMinor).coerceAtLeast(0L))
+                                        )
+                                    } else {
+                                        stringResource(R.string.set_budget_no_limits)
+                                    },
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = colors.contentPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = when (uiState.health.summaryKey) {
+                                        "health_excellent" -> stringResource(R.string.set_budget_sum_excellent)
+                                        "health_on_track" -> stringResource(R.string.set_budget_sum_on_track)
+                                        "health_caution" -> stringResource(R.string.set_budget_sum_caution)
+                                        "health_critical" -> stringResource(R.string.set_budget_sum_critical)
+                                        else -> stringResource(R.string.set_budget_sum_start)
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.contentSecondary
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            PulchiProgressRing(
+                                progress = totalProgress,
+                                size = 72.dp,
+                                strokeWidth = 6.dp,
+                                ringColor = pulchiBudgetStatusColor(totalProgress),
+                                trackColor = colors.surface3.copy(alpha = 0.5f)
+                            ) {
+                                Text(
+                                    "${(totalProgress * 100).roundToInt()}%",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = colors.contentPrimary
+                                )
+                            }
                         }
                     }
                 }
@@ -198,90 +208,96 @@ fun BudgetsScreen(
 
             if (uiState.items.isEmpty()) {
                 item(key = "limits_empty") {
-                    PulchiEmptyState(
-                        icon = Icons.Rounded.Category,
-                        title = stringResource(R.string.set_cat_empty_title),
-                        subtitle = stringResource(R.string.set_budget_empty_sub)
-                    )
+                    Box(pulchiAnimateItem().pulchiStaggerIn(2, playIntro)) {
+                        PulchiEmptyState(
+                            icon = Icons.Rounded.Category,
+                            title = stringResource(R.string.set_cat_empty_title),
+                            subtitle = stringResource(R.string.set_budget_empty_sub)
+                        )
+                    }
                 }
             }
 
             items(uiState.items, key = { it.category.id }) { item ->
-                val edit = swipeEditAction { editingItem = item }
-                PulchiSwipeActions(
-                    trailingActions = if (item.hasLimit) {
-                        listOf(
-                            edit,
-                            PulchiSwipeAction(
-                                label = stringResource(R.string.list_remove),
-                                icon = Icons.Rounded.Delete,
-                                color = colors.negative,
-                                onClick = { removeWithUndo(item) }
+                Box(pulchiAnimateItem().pulchiStaggerIn(3 + uiState.items.indexOf(item), playIntro)) {
+                    val edit = swipeEditAction { editingItem = item }
+                    PulchiSwipeActions(
+                        trailingActions = if (item.hasLimit) {
+                            listOf(
+                                edit,
+                                PulchiSwipeAction(
+                                    label = stringResource(R.string.list_remove),
+                                    icon = Icons.Rounded.Delete,
+                                    color = colors.negative,
+                                    onClick = { removeWithUndo(item) }
+                                )
                             )
+                        } else listOf(edit),
+                        fullSwipeTrailing = item.hasLimit,
+                        clip = false,
+                        actionShape = RoundedCornerShape(22.dp)
+                    ) {
+                        BudgetRow(
+                            item = item,
+                            spentText = fmt(item.spentMinor),
+                            limitText = fmt(item.effectiveLimitMinor),
+                            onClick = { editingItem = item }
                         )
-                    } else listOf(edit),
-                    fullSwipeTrailing = item.hasLimit,
-                    clip = false,
-                    actionShape = RoundedCornerShape(22.dp)
-                ) {
-                    BudgetRow(
-                        item = item,
-                        spentText = fmt(item.spentMinor),
-                        limitText = fmt(item.effectiveLimitMinor),
-                        onClick = { editingItem = item }
-                    )
+                    }
                 }
             }
 
             if (uiState.detectedSubscriptions.isNotEmpty() || uiState.activeRecurring.isNotEmpty()) {
                 item(key = "bills_header") { PulchiSectionHeader(title = stringResource(R.string.set_budget_bills)) }
                 item(key = "bills") {
-                    val monthlySubTotal = uiState.activeRecurring.sumOf { it.amountMinor } +
-                        uiState.detectedSubscriptions.sumOf { it.amountMinor }
-                    PulchiSurfaceCard {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(stringResource(R.string.set_budget_monthly), style = MaterialTheme.typography.bodyMedium, color = colors.contentSecondary)
-                            Text(fmt(monthlySubTotal), style = MaterialTheme.typography.titleLarge, color = colors.contentPrimary)
-                        }
-                        uiState.detectedSubscriptions.forEach { sub ->
-                            HorizontalDivider(
-                                modifier = Modifier.padding(vertical = 10.dp),
-                                color = colors.borderHairline
-                            )
+                    Box(pulchiAnimateItem().pulchiStaggerIn(3 + uiState.items.size, playIntro)) {
+                        val monthlySubTotal = uiState.activeRecurring.sumOf { it.amountMinor } +
+                            uiState.detectedSubscriptions.sumOf { it.amountMinor }
+                        PulchiSurfaceCard {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                PulchiIconBadge(
-                                    icon = Icons.Rounded.Repeat,
-                                    tint = colors.accentPrimary,
-                                    size = 36.dp,
-                                    iconSize = 18.dp
+                                Text(stringResource(R.string.set_budget_monthly), style = MaterialTheme.typography.bodyMedium, color = colors.contentSecondary)
+                                Text(fmt(monthlySubTotal), style = MaterialTheme.typography.titleLarge, color = colors.contentPrimary)
+                            }
+                            uiState.detectedSubscriptions.forEach { sub ->
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(vertical = 10.dp),
+                                    color = colors.borderHairline
                                 )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        sub.label,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = colors.contentPrimary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    PulchiIconBadge(
+                                        icon = Icons.Rounded.Repeat,
+                                        tint = colors.accentPrimary,
+                                        size = 36.dp,
+                                        iconSize = 18.dp
                                     )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            sub.label,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = colors.contentPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            pluralStringResource(R.plurals.set_budget_every_days, sub.estimatedPeriodDays, sub.estimatedPeriodDays),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = colors.contentSecondary
+                                        )
+                                    }
                                     Text(
-                                        pluralStringResource(R.plurals.set_budget_every_days, sub.estimatedPeriodDays, sub.estimatedPeriodDays),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = colors.contentSecondary
+                                        fmt(sub.amountMinor),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = colors.contentPrimary
                                     )
                                 }
-                                Text(
-                                    fmt(sub.amountMinor),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = colors.contentPrimary
-                                )
                             }
                         }
                     }

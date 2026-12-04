@@ -55,6 +55,9 @@ import uz.angrykitten.pulchi.R
 import uz.angrykitten.pulchi.ui.glass.GlassShapes
 import uz.angrykitten.pulchi.ui.glass.glass
 import uz.angrykitten.pulchi.ui.motion.LocalPulchiHaptics
+import uz.angrykitten.pulchi.ui.motion.animatePulchiSelection
+import uz.angrykitten.pulchi.ui.motion.pulchiPopIn
+import uz.angrykitten.pulchi.ui.motion.pulchiSelectionFill
 import uz.angrykitten.pulchi.ui.theme.PulchiTheme
 import uz.angrykitten.pulchi.ui.theme.pulchiPressScale
 
@@ -172,12 +175,12 @@ fun PulchiFilterPill(
     var m = modifier
         .heightIn(min = 40.dp)
         .pulchiPressScale(interaction, 0.94f)
-    m = if (selected) {
-        m.clip(shape).background(Brush.verticalGradient(listOf(colors.accentPrimary, colors.accentButtonFill)))
-            .border(0.75.dp, Color.White.copy(alpha = 0.35f), shape)
-    } else {
-        m.glass(shape = shape, elevation = 0.dp)
+    val selection by animatePulchiSelection(selected, label = "pillSelection")
+    val fill = remember(colors.accentPrimary, colors.accentButtonFill) {
+        Brush.verticalGradient(listOf(colors.accentPrimary, colors.accentButtonFill))
     }
+    m = m.glass(shape = shape, elevation = 0.dp)
+        .pulchiSelectionFill(fraction = { selection }, fill = fill, shape = shape)
     Row(
         modifier = m
             .clip(shape)
@@ -418,6 +421,7 @@ fun PulchiEmptyState(
         Box(
             modifier = Modifier
                 .size(64.dp)
+                .pulchiPopIn(float = true)
                 .glass(shape = CircleShape, strong = true, tint = colors.accentSubtle, elevation = 8.dp),
             contentAlignment = Alignment.Center
         ) {

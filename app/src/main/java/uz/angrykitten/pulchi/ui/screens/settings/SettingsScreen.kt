@@ -2,6 +2,8 @@
 
 package uz.angrykitten.pulchi.ui.screens.settings
 
+import uz.angrykitten.pulchi.ui.motion.pulchiStaggerIn
+import uz.angrykitten.pulchi.ui.motion.rememberPulchiIntro
 import android.Manifest
 import android.app.LocaleManager
 import android.content.pm.PackageManager
@@ -126,6 +128,7 @@ fun SettingsScreen(
     val fxStatus by viewModel.fxStatus.collectAsStateWithLifecycle()
     val fxOnline by viewModel.fxOnline.collectAsStateWithLifecycle()
     val colors = PulchiTheme.colors
+    val playIntro = rememberPulchiIntro()
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -178,48 +181,52 @@ fun SettingsScreen(
         ) {
             // Identity header
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    uz.angrykitten.pulchi.ui.components.PulchiLogoMark(size = 60.dp)
-                    Column(Modifier.weight(1f)) {
-                        Text("Pulchi", style = MaterialTheme.typography.headlineLarge, color = colors.contentPrimary)
-                        Text(
-                            stringResource(R.string.set_profile_tagline),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.contentSecondary
-                        )
+                Box(Modifier.pulchiStaggerIn(0, playIntro)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        uz.angrykitten.pulchi.ui.components.PulchiLogoMark(size = 60.dp)
+                        Column(Modifier.weight(1f)) {
+                            Text("Pulchi", style = MaterialTheme.typography.headlineLarge, color = colors.contentPrimary)
+                            Text(
+                                stringResource(R.string.set_profile_tagline),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.contentSecondary
+                            )
+                        }
                     }
                 }
             }
 
             // Shortcuts grid
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    val rows = listOf(
-                        listOf(
-                            Triple(stringResource(R.string.set_tile_wallets), Icons.Rounded.AccountBalanceWallet, onNavigateWallets),
-                            Triple(stringResource(R.string.set_tile_budgets), Icons.Rounded.PieChart, onNavigateBudgets)
-                        ),
-                        listOf(
-                            Triple(stringResource(R.string.set_tile_categories), Icons.Rounded.Category, onNavigateCategoriesTags),
-                            Triple(stringResource(R.string.set_tile_recurring), Icons.Rounded.Repeat, onNavigateRecurring)
-                        ),
-                        listOf(
-                            Triple(stringResource(R.string.set_tile_security), Icons.Rounded.Lock, onNavigateSecurity),
-                            Triple(stringResource(R.string.set_tile_backup), Icons.Rounded.Backup, onNavigateBackup)
-                        ),
-                        listOf(
-                            Triple(stringResource(R.string.set_tile_import), Icons.Rounded.FileUpload, onNavigateCsvImport),
-                            Triple(stringResource(R.string.set_tile_privacy), Icons.Rounded.Shield, onNavigatePrivacyPromise)
+                Box(Modifier.pulchiStaggerIn(1, playIntro)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        val rows = listOf(
+                            listOf(
+                                Triple(stringResource(R.string.set_tile_wallets), Icons.Rounded.AccountBalanceWallet, onNavigateWallets),
+                                Triple(stringResource(R.string.set_tile_budgets), Icons.Rounded.PieChart, onNavigateBudgets)
+                            ),
+                            listOf(
+                                Triple(stringResource(R.string.set_tile_categories), Icons.Rounded.Category, onNavigateCategoriesTags),
+                                Triple(stringResource(R.string.set_tile_recurring), Icons.Rounded.Repeat, onNavigateRecurring)
+                            ),
+                            listOf(
+                                Triple(stringResource(R.string.set_tile_security), Icons.Rounded.Lock, onNavigateSecurity),
+                                Triple(stringResource(R.string.set_tile_backup), Icons.Rounded.Backup, onNavigateBackup)
+                            ),
+                            listOf(
+                                Triple(stringResource(R.string.set_tile_import), Icons.Rounded.FileUpload, onNavigateCsvImport),
+                                Triple(stringResource(R.string.set_tile_privacy), Icons.Rounded.Shield, onNavigatePrivacyPromise)
+                            )
                         )
-                    )
-                    rows.forEach { pair ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            pair.forEach { (label, icon, action) ->
-                                ProfileTile(label, icon, action, Modifier.weight(1f))
+                        rows.forEach { pair ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                pair.forEach { (label, icon, action) ->
+                                    ProfileTile(label, icon, action, Modifier.weight(1f))
+                                }
                             }
                         }
                     }
@@ -228,125 +235,129 @@ fun SettingsScreen(
 
             // Preferences
             item {
-                PulchiSurfaceCard(contentPadding = PaddingValues(vertical = 4.dp)) {
-                    PulchiSettingsRow(
-                        title = stringResource(R.string.settings_appearance),
-                        valueText = themeLabel(uiState.themeMode),
-                        icon = Icons.Rounded.Palette,
-                        onClick = { showAppearanceSheet = true }
-                    )
-                    PulchiSettingsRow(
-                        title = stringResource(R.string.set_row_currency),
-                        valueText = uiState.currencySymbol,
-                        icon = Icons.Rounded.CurrencyExchange,
-                        onClick = { showCurrencySheet = true }
-                    )
-                    PulchiSettingsRow(
-                        title = stringResource(R.string.fx_rates_title),
-                        subtitle = when (uz.angrykitten.pulchi.ui.components.fxFreshness(fxStatus, fxOnline)) {
-                            uz.angrykitten.pulchi.ui.components.FxFreshness.UPDATING -> stringResource(R.string.fx_refreshing)
-                            uz.angrykitten.pulchi.ui.components.FxFreshness.LIVE ->
-                                stringResource(R.string.fx_updated_at, FxFormat.fetchedAt(fxStatus.fetchedAtMs))
-                            uz.angrykitten.pulchi.ui.components.FxFreshness.OFFLINE_SAVED ->
-                                stringResource(R.string.fx_notice_offline, FxFormat.fetchedAt(fxStatus.fetchedAtMs))
-                            uz.angrykitten.pulchi.ui.components.FxFreshness.STALE_SAVED ->
-                                stringResource(R.string.fx_notice_stale, FxFormat.fetchedAt(fxStatus.fetchedAtMs))
-                            uz.angrykitten.pulchi.ui.components.FxFreshness.BUILT_IN -> stringResource(R.string.fx_builtin_rates)
-                        },
-                        valueText = stringResource(R.string.fx_refresh),
-                        icon = Icons.Rounded.Sync,
-                        showChevron = false,
-                        onClick = {
-                            if (!fxStatus.refreshing) {
-                                viewModel.refreshRates { result ->
-                                    val msg = when (result) {
-                                        FxRefreshResult.UPDATED, FxRefreshResult.FRESH -> fxDoneMsg
-                                        FxRefreshResult.OFFLINE -> fxOfflineMsg
-                                        FxRefreshResult.FAILED -> fxFailedMsg
+                Box(Modifier.pulchiStaggerIn(2, playIntro)) {
+                    PulchiSurfaceCard(contentPadding = PaddingValues(vertical = 4.dp)) {
+                        PulchiSettingsRow(
+                            title = stringResource(R.string.settings_appearance),
+                            valueText = themeLabel(uiState.themeMode),
+                            icon = Icons.Rounded.Palette,
+                            onClick = { showAppearanceSheet = true }
+                        )
+                        PulchiSettingsRow(
+                            title = stringResource(R.string.set_row_currency),
+                            valueText = uiState.currencySymbol,
+                            icon = Icons.Rounded.CurrencyExchange,
+                            onClick = { showCurrencySheet = true }
+                        )
+                        PulchiSettingsRow(
+                            title = stringResource(R.string.fx_rates_title),
+                            subtitle = when (uz.angrykitten.pulchi.ui.components.fxFreshness(fxStatus, fxOnline)) {
+                                uz.angrykitten.pulchi.ui.components.FxFreshness.UPDATING -> stringResource(R.string.fx_refreshing)
+                                uz.angrykitten.pulchi.ui.components.FxFreshness.LIVE ->
+                                    stringResource(R.string.fx_updated_at, FxFormat.fetchedAt(fxStatus.fetchedAtMs))
+                                uz.angrykitten.pulchi.ui.components.FxFreshness.OFFLINE_SAVED ->
+                                    stringResource(R.string.fx_notice_offline, FxFormat.fetchedAt(fxStatus.fetchedAtMs))
+                                uz.angrykitten.pulchi.ui.components.FxFreshness.STALE_SAVED ->
+                                    stringResource(R.string.fx_notice_stale, FxFormat.fetchedAt(fxStatus.fetchedAtMs))
+                                uz.angrykitten.pulchi.ui.components.FxFreshness.BUILT_IN -> stringResource(R.string.fx_builtin_rates)
+                            },
+                            valueText = stringResource(R.string.fx_refresh),
+                            icon = Icons.Rounded.Sync,
+                            showChevron = false,
+                            onClick = {
+                                if (!fxStatus.refreshing) {
+                                    viewModel.refreshRates { result ->
+                                        val msg = when (result) {
+                                            FxRefreshResult.UPDATED, FxRefreshResult.FRESH -> fxDoneMsg
+                                            FxRefreshResult.OFFLINE -> fxOfflineMsg
+                                            FxRefreshResult.FAILED -> fxFailedMsg
+                                        }
+                                        scope.launch { snackbarHostState.showSnackbar(msg) }
                                     }
-                                    scope.launch { snackbarHostState.showSnackbar(msg) }
                                 }
                             }
-                        }
-                    )
-                    PulchiSettingsRow(
-                        title = stringResource(R.string.set_row_cycle_start),
-                        valueText = stringResource(R.string.set_day_n, uiState.monthStartDay),
-                        icon = Icons.Rounded.CalendarMonth,
-                        onClick = { showCycleDayDialog = true }
-                    )
-                    PulchiSettingsRow(
-                        title = stringResource(R.string.set_row_hide_amounts),
-                        icon = Icons.Rounded.VisibilityOff,
-                        trailing = {
-                            PulchiSwitch(
-                                checked = uiState.privacyModeEnabled,
-                                onCheckedChange = viewModel::setPrivacyModeEnabled,
-                                colors = SwitchDefaults.colors(checkedTrackColor = colors.accentPrimary)
-                            )
-                        }
-                    )
-                    PulchiSettingsRow(
-                        title = stringResource(R.string.set_row_daily_reminder),
-                        valueText = if (uiState.notificationsEnabled) String.format("%02d:%02d", uiState.notificationHour, uiState.notificationMinute) else null,
-                        icon = Icons.Rounded.Notifications,
-                        onClick = { showTimePicker = true },
-                        trailing = {
-                            PulchiSwitch(
-                                checked = uiState.notificationsEnabled,
-                                onCheckedChange = { wantEnable ->
-                                    if (!wantEnable) {
-                                        viewModel.setNotificationsEnabled(false, uiState.notificationHour, uiState.notificationMinute)
-                                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
-                                        != PackageManager.PERMISSION_GRANTED
-                                    ) {
-                                        notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                    } else {
-                                        viewModel.setNotificationsEnabled(true, uiState.notificationHour, uiState.notificationMinute)
-                                    }
-                                },
-                                colors = SwitchDefaults.colors(checkedTrackColor = colors.accentPrimary)
-                            )
-                        }
-                    )
+                        )
+                        PulchiSettingsRow(
+                            title = stringResource(R.string.set_row_cycle_start),
+                            valueText = stringResource(R.string.set_day_n, uiState.monthStartDay),
+                            icon = Icons.Rounded.CalendarMonth,
+                            onClick = { showCycleDayDialog = true }
+                        )
+                        PulchiSettingsRow(
+                            title = stringResource(R.string.set_row_hide_amounts),
+                            icon = Icons.Rounded.VisibilityOff,
+                            trailing = {
+                                PulchiSwitch(
+                                    checked = uiState.privacyModeEnabled,
+                                    onCheckedChange = viewModel::setPrivacyModeEnabled,
+                                    colors = SwitchDefaults.colors(checkedTrackColor = colors.accentPrimary)
+                                )
+                            }
+                        )
+                        PulchiSettingsRow(
+                            title = stringResource(R.string.set_row_daily_reminder),
+                            valueText = if (uiState.notificationsEnabled) String.format("%02d:%02d", uiState.notificationHour, uiState.notificationMinute) else null,
+                            icon = Icons.Rounded.Notifications,
+                            onClick = { showTimePicker = true },
+                            trailing = {
+                                PulchiSwitch(
+                                    checked = uiState.notificationsEnabled,
+                                    onCheckedChange = { wantEnable ->
+                                        if (!wantEnable) {
+                                            viewModel.setNotificationsEnabled(false, uiState.notificationHour, uiState.notificationMinute)
+                                        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
+                                            != PackageManager.PERMISSION_GRANTED
+                                        ) {
+                                            notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                        } else {
+                                            viewModel.setNotificationsEnabled(true, uiState.notificationHour, uiState.notificationMinute)
+                                        }
+                                    },
+                                    colors = SwitchDefaults.colors(checkedTrackColor = colors.accentPrimary)
+                                )
+                            }
+                        )
+                    }
                 }
             }
 
             // Footer
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row {
-                        TextButton(onClick = {
-                            viewModel.seedDemoData {
-                                scope.launch { snackbarHostState.showSnackbar(sampleReadyMsg) }
+                Box(Modifier.pulchiStaggerIn(3, playIntro)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row {
+                            TextButton(onClick = {
+                                viewModel.seedDemoData {
+                                    scope.launch { snackbarHostState.showSnackbar(sampleReadyMsg) }
+                                }
+                            }) {
+                                Text(
+                                    stringResource(R.string.set_sample_data),
+                                    color = colors.contentSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
-                        }) {
-                            Text(
-                                stringResource(R.string.set_sample_data),
-                                color = colors.contentSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            TextButton(onClick = { showClearDialog = true }) {
+                                Text(
+                                    stringResource(R.string.set_clear_all),
+                                    color = colors.negative,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
-                        TextButton(onClick = { showClearDialog = true }) {
-                            Text(
-                                stringResource(R.string.set_clear_all),
-                                color = colors.negative,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                        Text(
+                            text = "v${BuildConfig.VERSION_NAME}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.contentTertiary
+                        )
                     }
-                    Text(
-                        text = "v${BuildConfig.VERSION_NAME}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colors.contentTertiary
-                    )
                 }
             }
         }

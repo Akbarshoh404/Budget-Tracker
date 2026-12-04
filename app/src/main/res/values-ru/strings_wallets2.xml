@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wallets2_current_balance">Текущий баланс (%1$s)</string>
+    <string name="wallets2_current_balance_note">Меняется начальный баланс; ваши операции остаются как есть</string>
+    <string name="wallets2_starting_balance_note">Сколько было в кошельке до первой операции в Pulchi</string>
+    <string name="wallets2_adjust_balance">Изменить баланс</string>
+    <string name="wallets2_adjust_balance_sub">Введите, сколько сейчас в «%1$s»</string>
+    <string name="wallets2_options_cd">Изменить кошелёк</string>
+    <string name="wallets2_delete">Удалить кошелёк</string>
+    <string name="wallets2_delete_title">Удалить «%1$s»?</string>
+    <string name="wallets2_delete_nothing">Этот кошелёк нигде не используется. Он просто будет удалён.</string>
+    <string name="wallets2_usage_header">Кошелёк используется в:</string>
+    <plurals name="wallets2_usage_transactions">
+        <item quantity="one">%1$d операция</item>
+        <item quantity="few">%1$d операции</item>
+        <item quantity="many">%1$d операций</item>
+        <item quantity="other">%1$d операции</item>
+    </plurals>
+    <plurals name="wallets2_usage_recurring">
+        <item quantity="one">%1$d регулярный платёж</item>
+        <item quantity="few">%1$d регулярных платежа</item>
+        <item quantity="many">%1$d регулярных платежей</item>
+        <item quantity="other">%1$d регулярного платежа</item>
+    </plurals>
+    <plurals name="wallets2_usage_templates">
+        <item quantity="one">%1$d шаблон</item>
+        <item quantity="few">%1$d шаблона</item>
+        <item quantity="many">%1$d шаблонов</item>
+        <item quantity="other">%1$d шаблона</item>
+    </plurals>
+    <string name="wallets2_move_to">Перенести в другой кошелёк</string>
+    <string name="wallets2_move_sub">Переводы между этими двумя кошельками будут удалены.</string>
+    <string name="wallets2_delete_them">Удалить вместе с ними</string>
+    <string name="wallets2_delete_them_sub">Операции (включая переводы в этот кошелёк) и регулярные платежи будут удалены. Шаблоны сохранятся.</string>
+    <string name="wallets2_cannot_undo">Это действие нельзя отменить.</string>
+    <string name="wallets2_last_wallet">Нельзя удалить единственный кошелёк. Сначала добавьте ещё один.</string>
+    <string name="wallets2_archive_instead">Архивировать</string>
+    <string name="wallets2_archive_hint">Архив скрывает кошелёк, но сохраняет его историю.</string>
+    <string name="wallets2_deleted">Кошелёк удалён</string>
+    <string name="wallets2_balance_updated">Баланс обновлён</string>
+    <string name="wallets2_checking">Проверяем, где используется кошелёк…</string>
+</resources>

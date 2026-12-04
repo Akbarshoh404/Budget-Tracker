@@ -30,6 +30,8 @@ import uz.angrykitten.pulchi.R
 import uz.angrykitten.pulchi.domain.model.Category
 import uz.angrykitten.pulchi.domain.model.Transaction
 import uz.angrykitten.pulchi.domain.model.TransactionType
+import uz.angrykitten.pulchi.ui.motion.PulchiHero
+import uz.angrykitten.pulchi.ui.motion.pulchiSharedElement
 import uz.angrykitten.pulchi.ui.theme.PulchiTheme
 import uz.angrykitten.pulchi.ui.theme.pulchiPressScale
 import uz.angrykitten.pulchi.ui.util.displayName
@@ -52,6 +54,8 @@ fun PulchiTransactionRow(
     subtitleOverride: String? = null,
     /** Soft halo of the category color behind the icon badge. */
     iconGlow: Boolean = false,
+    /** Fly the category badge into TransactionDetailScreen (needs NavGraph's shared scopes). */
+    heroTransition: Boolean = false,
     onClick: (() -> Unit)? = null
 ) {
     val colors = PulchiTheme.colors
@@ -105,13 +109,14 @@ fun PulchiTransactionRow(
         PulchiIconBadge(
             icon = if (isTransfer) Icons.Rounded.SwapHoriz else PulchiIconMapper.categoryIcon(category),
             tint = badgeTint,
-            modifier = if (iconGlow) Modifier.drawBehind {
+            modifier = (if (heroTransition && PulchiHero.activeTxId == transaction.id) Modifier.pulchiSharedElement(txHeroBadgeKey(transaction.id)) else Modifier)
+                .then(if (iconGlow) Modifier.drawBehind {
                 val r = size.minDimension * 0.95f
                 drawCircle(
                     Brush.radialGradient(listOf(badgeTint.copy(alpha = 0.30f), Color.Transparent), center = center, radius = r),
                     radius = r
                 )
-            } else Modifier
+            } else Modifier)
         )
         Spacer(Modifier.width(12.dp))
         Column(
@@ -149,3 +154,6 @@ fun PulchiTransactionRow(
         )
     }
 }
+
+/** Shared-element key for a transaction's category badge (row ↔ detail hero). */
+fun txHeroBadgeKey(transactionId: Long): String = "tx-badge-$transactionId"

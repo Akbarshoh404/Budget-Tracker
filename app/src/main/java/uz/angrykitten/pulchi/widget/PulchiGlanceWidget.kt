@@ -41,6 +41,7 @@ interface PulchiWidgetEntryPoint {
     fun categoryTagRepository(): CategoryTagRepository
     fun userPreferences(): UserPreferences
     fun calculateSafeToSpend(): CalculateSafeToSpendUseCase
+    fun baseCurrencyConverter(): uz.angrykitten.pulchi.data.fx.BaseCurrencyConverter
 }
 
 class PulchiWidgetReceiver : GlanceAppWidgetReceiver() {

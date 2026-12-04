@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import uz.angrykitten.pulchi.data.datastore.UserPreferences
+import uz.angrykitten.pulchi.data.fx.BaseCurrencyConverter
 import uz.angrykitten.pulchi.data.repository.BudgetRepository
 import uz.angrykitten.pulchi.data.repository.CategoryTagRepository
 import uz.angrykitten.pulchi.data.repository.GoalsRepository
@@ -92,7 +93,11 @@ data class AnalyticsUiState(
     /** Spend totals Monday..Sunday within the period. */
     val weekdaySpendMinor: List<Long> = List(7) { 0L },
     /** Start of the selected period (for labelling pace-chart points). */
-    val periodStartMs: Long = 0L
+    val periodStartMs: Long = 0L,
+    /** Exclusive end of the selected period. */
+    val periodEndMs: Long = 0L,
+    /** Budget-cycle start day (1 = cycles equal calendar months). */
+    val monthStartDay: Int = 1
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -106,22 +111,24 @@ class AnalyticsViewModel @Inject constructor(
     private val prefs: UserPreferences,
     private val forecastSpending: ForecastSpendingUseCase,
     private val calculateNetWorth: CalculateNetWorthUseCase,
-    private val generateInsights: GenerateInsightsUseCase
+    private val generateInsights: GenerateInsightsUseCase,
+    private val baseConverter: BaseCurrencyConverter
 ) : ViewModel() {
 
     private val initYear = currentYearMonth().first
     private val initMonth = currentYearMonth().second
-    private val _selectedYear = MutableStateFlow(initYear)
-    private val _selectedMonth = MutableStateFlow(initMonth)
-    private val _period = MutableStateFlow(AnalyticsPeriod.CYCLE)
+    // One flow for the whole selection so a step (e.g. Dec 2026 → Jan 2027) is a single emission.
+    private val _selection = MutableStateFlow(
+        PeriodSelection(AnalyticsPeriod.CYCLE, initYear, initMonth, startOfWeek(System.currentTimeMillis()))
+    )
 
     val uiState: StateFlow<AnalyticsUiState> = combine(
         combine(prefs.currencySymbol, prefs.privacyModeEnabled, prefs.monthStartDay) { c, p, d -> Triple(c, p, d) },
-        combine(_selectedYear, _selectedMonth, _period) { y, m, per -> Triple(y, m, per) }
-    ) { (currency, privacy, startDay), (year, month, period) ->
-        AnalyticsParams(currency, privacy, startDay, year, month, period)
+        _selection
+    ) { (currency, privacy, startDay), sel ->
+        AnalyticsParams(currency, privacy, startDay, sel.year, sel.month, sel.period, sel.weekStart)
     }.flatMapLatest { p ->
-        val (periodStart, periodEnd) = computePeriodRange(p.year, p.month, p.startDay, p.period)
+        val (periodStart, periodEnd) = computePeriodRange(p.year, p.month, p.startDay, p.period, p.weekStart)
         val (prevStart, prevEnd, prevLabel) = computePrevRange(p.year, p.month, p.startDay, p.period, periodStart)
 
         val coreStreams = combine(
@@ -132,6 +139,19 @@ class AnalyticsViewModel @Inject constructor(
             budgetRepository.getAllLimits()
         ) { currTx, prevTx, allTx, cats, limits ->
             CoreAnalyticsData(currTx, prevTx, allTx, cats, limits)
+        }.let { raw ->
+            // Every chart/total below works in the base currency: convert each transaction
+            // from its wallet's currency once here. Raw amounts are kept for net worth,
+            // which does its own per-wallet balance math.
+            combine(raw, baseConverter.snapshot) { core, fx ->
+                core.copy(
+                    currTx = fx.toBase(core.currTx),
+                    prevTx = fx.toBase(core.prevTx),
+                    allTx = fx.toBase(core.allTx),
+                    rawAllTx = core.allTx,
+                    fx = fx
+                )
+            }
         }
 
         combine(
@@ -181,7 +201,7 @@ class AnalyticsViewModel @Inject constructor(
 
             val calendarSpend = dailyMap.mapValues { it.value / 100.0 }
 
-            val netWorth = calculateNetWorth(wallets, core.allTx, goals, debts)
+            val netWorth = calculateNetWorth(wallets, core.rawAllTx, goals, debts, core.fx)
             val nwTrend = dualLineData.takeLast(6).runningFold(netWorth.netWorthBaseMinor) { acc, pt ->
                 acc + ((pt.income - pt.expense) * 100.0).toLong()
             }.drop(1).ifEmpty { listOf(netWorth.netWorthBaseMinor, netWorth.netWorthBaseMinor) }
@@ -236,7 +256,9 @@ class AnalyticsViewModel @Inject constructor(
                 paceCumulativeMinor = pace.first,
                 paceTotalBuckets = pace.second,
                 weekdaySpendMinor = weekday.toList(),
-                periodStartMs = periodStart
+                periodStartMs = periodStart,
+                periodEndMs = periodEnd,
+                monthStartDay = p.startDay
             )
         }
     }.stateIn(
@@ -245,27 +267,45 @@ class AnalyticsViewModel @Inject constructor(
         AnalyticsUiState(selectedYear = initYear, selectedMonth = initMonth)
     )
 
-    fun setPeriod(period: AnalyticsPeriod) { _period.value = period }
+    // ── Period navigation ────────────────────────────────────────────────────
 
-    fun prevMonth() {
-        val m = _selectedMonth.value; val y = _selectedYear.value
-        if (m == 1) { _selectedMonth.value = 12; _selectedYear.value = y - 1 }
-        else _selectedMonth.value = m - 1
+    fun setPeriod(period: AnalyticsPeriod) { _selection.value = _selection.value.withPeriod(period) }
+
+    /** Moves [delta] periods (weeks / cycles / months / years); never past the current period. */
+    fun stepPeriod(delta: Int) {
+        val next = _selection.value.stepped(delta)
+        if (delta > 0) {
+            val (start, _) = computePeriodRange(next.year, next.month, uiState.value.monthStartDay, next.period, next.weekStart)
+            if (start > System.currentTimeMillis()) return
+        }
+        _selection.value = next
     }
 
-    fun nextMonth() {
-        val m = _selectedMonth.value; val y = _selectedYear.value
-        if (m == 12) { _selectedMonth.value = 1; _selectedYear.value = y + 1 }
-        else _selectedMonth.value = m + 1
+    fun prevMonth() = stepPeriod(-1)
+
+    fun nextMonth() = stepPeriod(1)
+
+    /** Jumps to [year]/[month] (1-based) keeping the period kind (Month / Cycle). */
+    fun jumpToMonth(year: Int, month: Int) { _selection.value = _selection.value.copy(year = year, month = month) }
+
+    /** Jumps to [year] in Year view. */
+    fun jumpToYear(year: Int) { _selection.value = _selection.value.copy(year = year, month = 12).stepped(0) }
+
+    /** Jumps to the week containing [dateMs]. */
+    fun jumpToWeekOf(dateMs: Long) {
+        val ws = startOfWeek(dateMs)
+        val (y, m) = weekYearMonth(ws)
+        _selection.value = _selection.value.copy(year = y, month = m, weekStart = ws)
     }
 
-    private fun computePeriodRange(year: Int, month: Int, startDay: Int, period: AnalyticsPeriod): Pair<Long, Long> {
+    /** Back to this week / cycle / month / year. */
+    fun goToCurrent() { _selection.value = _selection.value.current(uiState.value.monthStartDay) }
+
+    private fun computePeriodRange(
+        year: Int, month: Int, startDay: Int, period: AnalyticsPeriod, weekStart: Long = 0L
+    ): Pair<Long, Long> {
         return when (period) {
-            AnalyticsPeriod.WEEK -> {
-                val end = System.currentTimeMillis() + 86_400_000L
-                val start = end - 7L * 86_400_000L
-                start to end
-            }
+            AnalyticsPeriod.WEEK -> weekStart to addWeeks(weekStart, 1)
             AnalyticsPeriod.CYCLE -> getMonthRange(year, month, startDay)
             AnalyticsPeriod.MONTH -> getMonthRange(year, month, 1)
             AnalyticsPeriod.YEAR -> {
@@ -280,7 +320,7 @@ class AnalyticsViewModel @Inject constructor(
     private fun computePrevRange(
         year: Int, month: Int, startDay: Int, period: AnalyticsPeriod, periodStart: Long
     ): Triple<Long, Long, String> = when (period) {
-        AnalyticsPeriod.WEEK -> Triple(periodStart - 7L * 86_400_000L, periodStart, "last week")
+        AnalyticsPeriod.WEEK -> Triple(addWeeks(periodStart, -1), periodStart, "last week")
         AnalyticsPeriod.YEAR -> {
             val cal = Calendar.getInstance().apply { set(year - 1, Calendar.JANUARY, 1, 0, 0, 0); set(Calendar.MILLISECOND, 0) }
             Triple(cal.timeInMillis, periodStart, (year - 1).toString())
@@ -365,7 +405,8 @@ private data class AnalyticsParams(
     val startDay: Int,
     val year: Int,
     val month: Int,
-    val period: AnalyticsPeriod
+    val period: AnalyticsPeriod,
+    val weekStart: Long = 0L
 )
 
 private data class CoreAnalyticsData(
@@ -373,5 +414,8 @@ private data class CoreAnalyticsData(
     val prevTx: List<Transaction>,
     val allTx: List<Transaction>,
     val cats: List<Category>,
-    val limits: List<BudgetLimit>
+    val limits: List<BudgetLimit>,
+    /** Unconverted (wallet-currency) transactions, for per-wallet balance math. */
+    val rawAllTx: List<Transaction> = allTx,
+    val fx: uz.angrykitten.pulchi.data.fx.CurrencySnapshot? = null
 )

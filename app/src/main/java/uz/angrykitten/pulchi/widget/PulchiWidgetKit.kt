@@ -110,7 +110,9 @@ internal suspend fun loadWidgetSnapshot(context: Context, recentCount: Int = 4):
     val year = cal.get(Calendar.YEAR)
     val month = cal.get(Calendar.MONTH) + 1
     val (cycleStart, cycleEnd) = getMonthRange(year, month, startDay)
-    val cycleTxs = ep.transactionRepository().getByMonth(cycleStart, cycleEnd).first()
+    // Totals are in the base currency: convert each tx from its wallet's currency.
+    val fx = ep.baseCurrencyConverter().current()
+    val cycleTxs = fx.toBase(ep.transactionRepository().getByMonth(cycleStart, cycleEnd).first())
     val limits = ep.budgetRepository().getAllLimits().first()
     val totalBudgetMinor = limits.sumOf { it.monthlyLimitMinor }
     val incomeMinor = cycleTxs.filter { it.type == TransactionType.INCOME }.sumOf { it.amountMinor }
@@ -146,7 +148,8 @@ internal suspend fun loadWidgetSnapshot(context: Context, recentCount: Int = 4):
         WidgetTx(
             title = tx.note.ifBlank { tx.payee }.ifBlank { catName },
             subtitle = "$catName · ${formatTransactionDate(tx.date, todayLabel, yesterdayLabel)}",
-            amountMinor = tx.amountMinor,
+            // Widgets label every amount with the base symbol, so show the base equivalent.
+            amountMinor = fx.baseMinor(tx),
             type = tx.type,
             color = color
         )

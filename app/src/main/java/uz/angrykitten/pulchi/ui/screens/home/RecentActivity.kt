@@ -1,6 +1,8 @@
 package uz.angrykitten.pulchi.ui.screens.home
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -17,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -90,20 +93,30 @@ internal fun RecentActivity(
     }
 
     val groups = transactions.groupBy { dayStart(it.date) }.toList()
+    val fx = remember(wallets, currencySymbol) { uz.angrykitten.pulchi.data.fx.CurrencySnapshot(currencySymbol, wallets) }
     val todayLabel = stringResource(R.string.main_today)
     val yesterdayLabel = stringResource(R.string.main_yesterday)
 
-    PulchiSurfaceCard(contentPadding = PaddingValues(top = 2.dp, bottom = 4.dp)) {
+    // Card height eases when a row is deleted / added instead of jumping.
+    PulchiSurfaceCard(
+        modifier = Modifier.animateContentSize(
+            animationSpec = if (reduced) snap() else spring(dampingRatio = 0.9f, stiffness = 420f)
+        ),
+        contentPadding = PaddingValues(top = 2.dp, bottom = 4.dp)
+    ) {
         var rowIndex = 0
         groups.forEachIndexed { gi, (day, txs) ->
             DayHeader(
                 label = dayLabel(day, todayLabel, yesterdayLabel),
-                spentMinor = txs.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amountMinor },
+                // Day total in the base currency (each tx converted from its wallet's currency).
+                spentMinor = txs.filter { it.type == TransactionType.EXPENSE }.sumOf { fx.baseMinor(it) },
                 currencySymbol = currencySymbol,
                 privacyMasked = privacyMasked,
                 topPadding = if (gi == 0) 10.dp else 14.dp
             )
             txs.forEachIndexed { i, tx ->
+              // Keyed so per-row animation state follows the transaction, not its slot.
+              key(tx.id) {
                 val index = rowIndex++
                 val isNew = remember(tx.id) { wasSeeded && tx.id !in seen }
                 AnimatedRow(
@@ -129,6 +142,7 @@ internal fun RecentActivity(
                             privacyMasked = privacyMasked,
                             subtitleOverride = rowSubtitle(tx, cat, wallet),
                             iconGlow = true,
+                            heroTransition = true,
                             onClick = { onOpen(tx.id) }
                         )
                     }
@@ -139,6 +153,7 @@ internal fun RecentActivity(
                         color = colors.contentPrimary.copy(alpha = 0.07f)
                     )
                 }
+              }
             }
         }
     }

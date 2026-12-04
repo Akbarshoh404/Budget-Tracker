@@ -140,3 +140,14 @@ fun utcMidnightToLocalNoon(utcMs: Long): Long {
         set(Calendar.MILLISECOND, 0)
     }.timeInMillis
 }
+
+/**
+ * (year, 1-based month) of the budget cycle that contains [now]. With a start day of 25,
+ * 5 Dec belongs to the cycle that began on 25 Nov, so this returns November.
+ */
+fun currentCycleYearMonth(monthStartDay: Int, now: Calendar = Calendar.getInstance()): Pair<Int, Int> {
+    val cal = now.clone() as Calendar
+    val start = monthStartDay.coerceAtMost(cal.getActualMaximum(Calendar.DAY_OF_MONTH))
+    if (cal.get(Calendar.DAY_OF_MONTH) < start) cal.add(Calendar.MONTH, -1)
+    return cal.get(Calendar.YEAR) to cal.get(Calendar.MONTH) + 1
+}

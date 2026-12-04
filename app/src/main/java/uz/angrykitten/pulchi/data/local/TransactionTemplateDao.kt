@@ -14,4 +14,12 @@ interface TransactionTemplateDao {
 
     @Delete
     suspend fun delete(t: TransactionTemplate)
+
+    // ── Wallet deletion helpers ──
+
+    @Query("SELECT COUNT(*) FROM transaction_templates WHERE walletId = :walletId")
+    suspend fun countForWallet(walletId: Long): Int
+
+    @Query("UPDATE transaction_templates SET walletId = :toWalletId WHERE walletId = :fromWalletId")
+    suspend fun moveWallet(fromWalletId: Long, toWalletId: Long?)
 }

@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import uz.angrykitten.pulchi.data.datastore.UserPreferences
+import uz.angrykitten.pulchi.data.fx.BaseCurrencyConverter
 import uz.angrykitten.pulchi.data.fx.ExchangeRateRepository
 import uz.angrykitten.pulchi.data.fx.RateTable
 import uz.angrykitten.pulchi.data.repository.CategoryTagRepository
@@ -72,8 +73,13 @@ data class TransactionsUiState(
     val tags: List<Tag> = emptyList(),
     val monthlyIncomeMinor: Long = 0L,
     val monthlyExpensesMinor: Long = 0L,
-    val selectedIds: Set<Long> = emptySet()
-)
+    val selectedIds: Set<Long> = emptySet(),
+    /** Each listed transaction's amount in the base currency — use for day/group totals. */
+    val baseAmountById: Map<Long, Long> = emptyMap()
+) {
+    /** Base-currency amount of [tx] (falls back to the raw wallet amount). */
+    fun baseMinor(tx: Transaction): Long = baseAmountById[tx.id] ?: tx.amountMinor
+}
 
 private data class FilterParams(
     val currency: String,
@@ -95,7 +101,8 @@ class TransactionsViewModel @Inject constructor(
     private val prefs: UserPreferences,
     private val loanRepository: LoanRepository,
     private val goalsRepository: GoalsRepository,
-    private val exchangeRates: ExchangeRateRepository
+    private val exchangeRates: ExchangeRateRepository,
+    private val baseConverter: BaseCurrencyConverter
 ) : ViewModel() {
 
     /** Current exchange-rate table (bundled → cached → live); recomposes previews when it updates. */
@@ -175,8 +182,8 @@ class TransactionsViewModel @Inject constructor(
             categoryTagRepository.getAllCategories(),
             walletRepository.getActiveWallets(),
             categoryTagRepository.getAllTags(),
-            _selectedIds
-        ) { txList, cats, wallets, tags, selectedIds ->
+            combine(_selectedIds, baseConverter.snapshot) { ids, fx -> ids to fx }
+        ) { txList, cats, wallets, tags, (selectedIds, fx) ->
             val walletFiltered = if (params.walletId != null) {
                 txList.filter { it.walletId == params.walletId || it.transferTargetWalletId == params.walletId }
             } else txList
@@ -190,11 +197,12 @@ class TransactionsViewModel @Inject constructor(
             val sorted = when (params.sortOrder) {
                 SortOrder.NEWEST -> filtered.sortedByDescending { it.date }
                 SortOrder.OLDEST -> filtered.sortedBy { it.date }
-                SortOrder.HIGHEST -> filtered.sortedByDescending { it.amountMinor }
-                SortOrder.LOWEST -> filtered.sortedBy { it.amountMinor }
+                SortOrder.HIGHEST -> filtered.sortedByDescending { fx.baseMinor(it) }
+                SortOrder.LOWEST -> filtered.sortedBy { fx.baseMinor(it) }
             }
-            val income = walletFiltered.filter { it.type == TransactionType.INCOME }.sumOf { it.amountMinor }
-            val expenses = walletFiltered.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amountMinor }
+            // Month summary is in the base currency; rows keep their wallet-currency amounts.
+            val income = walletFiltered.filter { it.type == TransactionType.INCOME }.sumOf { fx.baseMinor(it) }
+            val expenses = walletFiltered.filter { it.type == TransactionType.EXPENSE }.sumOf { fx.baseMinor(it) }
             TransactionsUiState(
                 currencySymbol = params.currency,
                 privacyMasked = params.privacyMasked,
@@ -210,7 +218,8 @@ class TransactionsViewModel @Inject constructor(
                 tags = tags,
                 monthlyIncomeMinor = income,
                 monthlyExpensesMinor = expenses,
-                selectedIds = selectedIds
+                selectedIds = selectedIds,
+                baseAmountById = sorted.associate { it.id to fx.baseMinor(it) }
             )
         }
     }.stateIn(

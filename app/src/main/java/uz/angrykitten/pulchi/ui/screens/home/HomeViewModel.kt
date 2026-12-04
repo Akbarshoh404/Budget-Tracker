@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import uz.angrykitten.pulchi.data.datastore.UserPreferences
+import uz.angrykitten.pulchi.data.fx.BaseCurrencyConverter
 import uz.angrykitten.pulchi.data.repository.BudgetRepository
 import uz.angrykitten.pulchi.data.repository.CategoryTagRepository
 import uz.angrykitten.pulchi.data.repository.GoalsRepository
@@ -32,6 +33,7 @@ import uz.angrykitten.pulchi.domain.usecase.SafeToSpendResult
 import uz.angrykitten.pulchi.ui.util.currentYearMonth
 import uz.angrykitten.pulchi.ui.util.daysRemainingInCycle
 import uz.angrykitten.pulchi.ui.util.getMonthRange
+import uz.angrykitten.pulchi.ui.util.currentCycleYearMonth
 import java.util.Calendar
 import javax.inject.Inject
 
@@ -74,7 +76,8 @@ class HomeViewModel @Inject constructor(
     private val goalsRepository: GoalsRepository,
     private val prefs: UserPreferences,
     private val calculateSafeToSpend: CalculateSafeToSpendUseCase,
-    private val generateInsights: GenerateInsightsUseCase
+    private val generateInsights: GenerateInsightsUseCase,
+    private val baseConverter: BaseCurrencyConverter
 ) : ViewModel() {
 
     private val year = currentYearMonth().first
@@ -95,6 +98,8 @@ class HomeViewModel @Inject constructor(
     }
 
     val uiState: StateFlow<HomeUiState> = prefFlow.flatMapLatest { (currency, startDay, heroMode, privacy) ->
+        // The cycle containing today (start day 25 on 5 Dec → the cycle from 25 Nov).
+        val (year, month) = currentCycleYearMonth(startDay)
         val (start, end) = getMonthRange(year, month, startDay)
         val prevCal = Calendar.getInstance().apply {
             set(year, month - 1, 1)
@@ -120,11 +125,14 @@ class HomeViewModel @Inject constructor(
             coreData,
             walletRepository.getActiveWallets(),
             goalsRepository.getAllRecurring(),
-            _selectedWalletId
-        ) { core, wallets, recurring, selectedWalletId ->
+            _selectedWalletId,
+            baseConverter.snapshot
+        ) { core, wallets, recurring, selectedWalletId, fx ->
+            // Totals are in the base currency; rows (filteredRecent) stay in wallet currency.
+            val baseMonthTx = fx.toBase(core.monthTx)
             val filteredMonthTx = if (selectedWalletId != null) {
-                core.monthTx.filter { it.walletId == selectedWalletId }
-            } else core.monthTx
+                baseMonthTx.filter { it.walletId == selectedWalletId }
+            } else baseMonthTx
 
             val filteredRecent = if (selectedWalletId != null) {
                 core.allTx.filter { it.walletId == selectedWalletId }.take(6)
@@ -147,24 +155,13 @@ class HomeViewModel @Inject constructor(
             )
 
             val walletSummaries = wallets.map { wallet ->
-                var bal = wallet.startingBalanceMinor
-                core.allTx.forEach { tx ->
-                    when (tx.type) {
-                        TransactionType.INCOME -> if (tx.walletId == wallet.id) bal += tx.amountMinor
-                        TransactionType.EXPENSE -> if (tx.walletId == wallet.id) bal -= tx.amountMinor
-                        TransactionType.TRANSFER -> {
-                            if (tx.walletId == wallet.id) bal -= (tx.amountMinor + tx.transferFeeMinor)
-                            if (tx.transferTargetWalletId == wallet.id) bal += tx.amountMinor
-                        }
-                    }
-                }
-                WalletCardSummary(wallet = wallet, currentBalanceMinor = bal)
+                WalletCardSummary(wallet = wallet, currentBalanceMinor = fx.walletBalanceMinor(wallet, core.allTx))
             }
 
             val activeRecurring = recurring.filter { !it.isPaused }
             val insights = generateInsights(
-                currentCycleTx = core.monthTx,
-                previousCycleTx = core.prevTx,
+                currentCycleTx = baseMonthTx,
+                previousCycleTx = fx.toBase(core.prevTx),
                 categories = core.categories,
                 activeRecurringCount = activeRecurring.size
             )

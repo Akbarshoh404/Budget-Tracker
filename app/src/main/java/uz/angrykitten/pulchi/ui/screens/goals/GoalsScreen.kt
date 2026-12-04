@@ -1,5 +1,9 @@
 package uz.angrykitten.pulchi.ui.screens.goals
 
+import uz.angrykitten.pulchi.ui.motion.pulchiAnimateItem
+import uz.angrykitten.pulchi.ui.motion.pulchiStaggerIn
+import uz.angrykitten.pulchi.ui.motion.rememberPulchiIntro
+
 import uz.angrykitten.pulchi.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
@@ -114,6 +118,7 @@ fun GoalsScreen(
     viewModel: GoalsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val playIntro = rememberPulchiIntro()
     val colors = PulchiTheme.colors
     val haptics = LocalPulchiHaptics.current
 
@@ -194,44 +199,48 @@ fun GoalsScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 item(key = "goals_header") {
-                    PulchiScreenHeader(
-                        title = stringResource(R.string.nav_goals),
-                        actions = {
-                            when (selectedTab) {
-                                GoalsTab.SAVINGS -> PulchiAddButton(
-                                    contentDescription = stringResource(R.string.set_goal_add_cd),
-                                    onClick = {
-                                        editingGoal = null
-                                        showAddGoal = true
-                                    }
-                                )
-                                GoalsTab.DEBTS -> PulchiAddButton(
-                                    contentDescription = stringResource(R.string.loan_new),
-                                    onClick = {
-                                        editingDebt = null
-                                        prefillName = ""
-                                        prefillDirection = null
-                                        showAddDebt = true
-                                    }
-                                )
-                                GoalsTab.RECURRING -> GlassIconButton(
-                                    icon = Icons.Rounded.Tune,
-                                    contentDescription = stringResource(R.string.goals_manage_recurring),
-                                    onClick = onNavigateRecurring
-                                )
+                    Box(pulchiAnimateItem().pulchiStaggerIn(0, playIntro)) {
+                        PulchiScreenHeader(
+                            title = stringResource(R.string.nav_goals),
+                            actions = {
+                                when (selectedTab) {
+                                    GoalsTab.SAVINGS -> PulchiAddButton(
+                                        contentDescription = stringResource(R.string.set_goal_add_cd),
+                                        onClick = {
+                                            editingGoal = null
+                                            showAddGoal = true
+                                        }
+                                    )
+                                    GoalsTab.DEBTS -> PulchiAddButton(
+                                        contentDescription = stringResource(R.string.loan_new),
+                                        onClick = {
+                                            editingDebt = null
+                                            prefillName = ""
+                                            prefillDirection = null
+                                            showAddDebt = true
+                                        }
+                                    )
+                                    GoalsTab.RECURRING -> GlassIconButton(
+                                        icon = Icons.Rounded.Tune,
+                                        contentDescription = stringResource(R.string.goals_manage_recurring),
+                                        onClick = onNavigateRecurring
+                                    )
+                                }
                             }
-                        }
-                    )
+                        )
+                    }
                 }
 
                 item(key = "goals_tabs") {
-                    val tabLabels = GoalsTab.entries.associateWith { stringResource(it.labelRes) }
-                    PulchiSegmentedControl(
-                        options = GoalsTab.entries,
-                        selectedOption = selectedTab,
-                        onOptionSelected = { selectedTab = it },
-                        labelFor = { tabLabels.getValue(it) }
-                    )
+                    Box(pulchiAnimateItem().pulchiStaggerIn(1, playIntro)) {
+                        val tabLabels = GoalsTab.entries.associateWith { stringResource(it.labelRes) }
+                        PulchiSegmentedControl(
+                            options = GoalsTab.entries,
+                            selectedOption = selectedTab,
+                            onOptionSelected = { selectedTab = it },
+                            labelFor = { tabLabels.getValue(it) }
+                        )
+                    }
                 }
 
                 when (selectedTab) {
@@ -244,39 +253,45 @@ fun GoalsScreen(
 
                         if (uiState.savingsGoals.isEmpty()) {
                             item(key = "goals_empty") {
-                                PulchiEmptyState(
-                                    icon = Icons.Rounded.Savings,
-                                    title = stringResource(R.string.set_goal_empty_title),
-                                    subtitle = stringResource(R.string.set_goal_empty_sub),
-                                    actionLabel = stringResource(R.string.set_goal_new),
-                                    onAction = {
-                                        editingGoal = null
-                                        showAddGoal = true
-                                    }
-                                )
+                                Box(pulchiAnimateItem().pulchiStaggerIn(2, playIntro)) {
+                                    PulchiEmptyState(
+                                        icon = Icons.Rounded.Savings,
+                                        title = stringResource(R.string.set_goal_empty_title),
+                                        subtitle = stringResource(R.string.set_goal_empty_sub),
+                                        actionLabel = stringResource(R.string.set_goal_new),
+                                        onAction = {
+                                            editingGoal = null
+                                            showAddGoal = true
+                                        }
+                                    )
+                                }
                             }
                         } else {
                             item(key = "goals_summary") {
-                                SavingsSummaryCard(
-                                    totalSavedMinor = totalSaved,
-                                    totalTargetMinor = totalTarget,
-                                    goalCount = uiState.savingsGoals.size,
-                                    progress = overallProgress,
-                                    currencySymbol = uiState.currencySymbol
-                                )
+                                Box(pulchiAnimateItem().pulchiStaggerIn(3, playIntro)) {
+                                    SavingsSummaryCard(
+                                        totalSavedMinor = totalSaved,
+                                        totalTargetMinor = totalTarget,
+                                        goalCount = uiState.savingsGoals.size,
+                                        progress = overallProgress,
+                                        currencySymbol = uiState.currencySymbol
+                                    )
+                                }
                             }
                             items(uiState.savingsGoals, key = { "goal_${it.id}" }) { goal ->
-                                SavingsGoalCard(
-                                    goal = goal,
-                                    currencySymbol = uiState.currencySymbol,
-                                    privacyMasked = uiState.privacyMasked,
-                                    onDeposit = { depositTarget = goal },
-                                    onEdit = {
-                                        editingGoal = goal
-                                        showAddGoal = true
-                                    },
-                                    onDelete = { deleteGoalWithUndo(goal) }
-                                )
+                                Box(pulchiAnimateItem().pulchiStaggerIn(4 + uiState.savingsGoals.indexOf(goal), playIntro)) {
+                                    SavingsGoalCard(
+                                        goal = goal,
+                                        currencySymbol = uiState.currencySymbol,
+                                        privacyMasked = uiState.privacyMasked,
+                                        onDeposit = { depositTarget = goal },
+                                        onEdit = {
+                                            editingGoal = goal
+                                            showAddGoal = true
+                                        },
+                                        onDelete = { deleteGoalWithUndo(goal) }
+                                    )
+                                }
                             }
                         }
                     }
@@ -298,49 +313,53 @@ fun GoalsScreen(
 
                     GoalsTab.RECURRING -> {
                         val activeCount = uiState.recurring.count { !it.isPaused }
-                        val scheduledOut = uiState.recurring
-                            .filter { !it.isPaused && it.type == TransactionType.EXPENSE }
-                            .sumOf { it.amountMinor }
+                        val scheduledOut = uiState.recurringOutflowBaseMinor
 
                         if (uiState.recurring.isEmpty()) {
                             item(key = "rec_empty") {
-                                PulchiEmptyState(
-                                    icon = Icons.Rounded.Repeat,
-                                    title = stringResource(R.string.set_recurring_empty_title),
-                                    subtitle = stringResource(R.string.set_recurring_empty_sub),
-                                    actionLabel = stringResource(R.string.set_recurring_new),
-                                    onAction = onNavigateRecurring
-                                )
-                            }
-                        } else {
-                            item(key = "rec_summary") {
-                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    StatTile(
-                                        label = stringResource(R.string.goals_active),
-                                        value = activeCount.toString(),
-                                        valueColor = colors.contentPrimary,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    StatTile(
-                                        label = stringResource(R.string.goals_outflow),
-                                        value = MoneyFormatter.format(Money(scheduledOut), uiState.currencySymbol),
-                                        valueColor = colors.negative,
-                                        modifier = Modifier.weight(1f)
+                                Box(pulchiAnimateItem().pulchiStaggerIn(2, playIntro)) {
+                                    PulchiEmptyState(
+                                        icon = Icons.Rounded.Repeat,
+                                        title = stringResource(R.string.set_recurring_empty_title),
+                                        subtitle = stringResource(R.string.set_recurring_empty_sub),
+                                        actionLabel = stringResource(R.string.set_recurring_new),
+                                        onAction = onNavigateRecurring
                                     )
                                 }
                             }
+                        } else {
+                            item(key = "rec_summary") {
+                                Box(pulchiAnimateItem().pulchiStaggerIn(3, playIntro)) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        StatTile(
+                                            label = stringResource(R.string.goals_active),
+                                            value = activeCount.toString(),
+                                            valueColor = colors.contentPrimary,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        StatTile(
+                                            label = stringResource(R.string.goals_outflow),
+                                            value = MoneyFormatter.format(Money(scheduledOut), uiState.currencySymbol),
+                                            valueColor = colors.negative,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                }
+                            }
                             items(uiState.recurring, key = { "rec_${it.id}" }) { r ->
-                                val cat = uiState.categories.find { it.id == r.categoryId }
-                                RecurringItemCard(
-                                    item = r,
-                                    category = cat,
-                                    currencySymbol = uiState.currencySymbol,
-                                    privacyMasked = uiState.privacyMasked,
-                                    onPauseToggle = { viewModel.togglePauseRecurring(r) },
-                                    onSkipNext = { viewModel.skipNextOccurrence(r) },
-                                    onEdit = { editingRecurring = r },
-                                    onDelete = { deleteRecurringWithUndo(r) }
-                                )
+                                Box(pulchiAnimateItem().pulchiStaggerIn(4 + uiState.recurring.indexOf(r), playIntro)) {
+                                    val cat = uiState.categories.find { it.id == r.categoryId }
+                                    RecurringItemCard(
+                                        item = r,
+                                        category = cat,
+                                        currencySymbol = uiState.currencySymbol,
+                                        privacyMasked = uiState.privacyMasked,
+                                        onPauseToggle = { viewModel.togglePauseRecurring(r) },
+                                        onSkipNext = { viewModel.skipNextOccurrence(r) },
+                                        onEdit = { editingRecurring = r },
+                                        onDelete = { deleteRecurringWithUndo(r) }
+                                    )
+                                }
                             }
                         }
                     }

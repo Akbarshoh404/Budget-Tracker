@@ -39,6 +39,8 @@ import uz.angrykitten.pulchi.ui.components.PulchiFilterOption
 import uz.angrykitten.pulchi.ui.glass.GlassShapes
 import uz.angrykitten.pulchi.ui.glass.glass
 import uz.angrykitten.pulchi.ui.motion.LocalPulchiHaptics
+import uz.angrykitten.pulchi.ui.motion.animatePulchiSelection
+import uz.angrykitten.pulchi.ui.motion.pulchiSelectionFill
 import uz.angrykitten.pulchi.ui.theme.PulchiTheme
 import uz.angrykitten.pulchi.ui.theme.pulchiPressScale
 
@@ -128,14 +130,13 @@ fun PulchiFilterChip(
     var m = modifier
         .height(PulchiFilterChipHeight)
         .pulchiPressScale(interaction, 0.94f)
-    m = if (selected) {
-        m.clip(shape)
-            .background(Brush.verticalGradient(listOf(colors.accentPrimary, colors.accentButtonFill)))
-            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.20f), Color.Transparent)))
-            .border(0.75.dp, Color.White.copy(alpha = 0.35f), shape)
-    } else {
-        m.glass(shape = shape, elevation = 0.dp)
+    // Accent fill crossfades over the glass base so switching filters glides instead of snapping.
+    val selection by animatePulchiSelection(selected, label = "filterChipSelection")
+    val fill = remember(colors.accentPrimary, colors.accentButtonFill) {
+        Brush.verticalGradient(listOf(colors.accentPrimary, colors.accentButtonFill))
     }
+    m = m.glass(shape = shape, elevation = 0.dp)
+        .pulchiSelectionFill(fraction = { selection }, fill = fill, shape = shape)
     Row(
         modifier = m
             .clip(shape)

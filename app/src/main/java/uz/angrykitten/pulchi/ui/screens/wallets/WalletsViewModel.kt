@@ -7,16 +7,19 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import uz.angrykitten.pulchi.data.datastore.UserPreferences
+import uz.angrykitten.pulchi.data.fx.BaseCurrencyConverter
+import uz.angrykitten.pulchi.data.fx.CurrencySnapshot
 import uz.angrykitten.pulchi.data.fx.ExchangeRateRepository
 import uz.angrykitten.pulchi.data.fx.FxRefreshResult
 import uz.angrykitten.pulchi.data.fx.FxStatus
 import uz.angrykitten.pulchi.data.fx.RateTable
 import uz.angrykitten.pulchi.data.repository.TransactionRepository
 import uz.angrykitten.pulchi.data.repository.WalletRepository
-import uz.angrykitten.pulchi.domain.model.TransactionType
+import uz.angrykitten.pulchi.data.repository.WalletUsage
 import uz.angrykitten.pulchi.domain.model.Wallet
 import javax.inject.Inject
 import kotlin.math.roundToLong
@@ -38,14 +41,21 @@ data class WalletsUiState(
     val activeWallets: List<WalletItemUi> = emptyList(),
     val archivedWallets: List<WalletItemUi> = emptyList(),
     val manualRateWalletIds: Set<Long> = emptySet()
-)
+) {
+    /** Active + archived; the last remaining wallet can't be deleted. */
+    val walletCount: Int get() = activeWallets.size + archivedWallets.size
+    val canDeleteWallets: Boolean get() = walletCount > 1
+    fun itemFor(walletId: Long): WalletItemUi? =
+        activeWallets.firstOrNull { it.wallet.id == walletId } ?: archivedWallets.firstOrNull { it.wallet.id == walletId }
+}
 
 @HiltViewModel
 class WalletsViewModel @Inject constructor(
     private val walletRepository: WalletRepository,
     private val transactionRepository: TransactionRepository,
     private val prefs: UserPreferences,
-    private val exchangeRates: ExchangeRateRepository
+    private val exchangeRates: ExchangeRateRepository,
+    private val currencyConverter: BaseCurrencyConverter
 ) : ViewModel() {
 
     val fxStatus: StateFlow<FxStatus> = exchangeRates.status
@@ -55,26 +65,19 @@ class WalletsViewModel @Inject constructor(
     val uiState: StateFlow<WalletsUiState> = combine(
         walletRepository.getAllWallets(),
         transactionRepository.getAll(),
-        prefs.currencySymbol,
+        currencyConverter.snapshot,
         prefs.privacyModeEnabled,
         prefs.fxManualWalletIds
-    ) { wallets, txs, baseCurrency, privacy, manualIds ->
+    ) { wallets, txs, snapshot, privacy, manualIds ->
+        val baseCurrency = snapshot.baseCurrency
         val items = wallets.map { w ->
-            var bal = w.startingBalanceMinor
-            txs.forEach { tx ->
-                when (tx.type) {
-                    TransactionType.INCOME -> if (tx.walletId == w.id) bal += tx.amountMinor
-                    TransactionType.EXPENSE -> if (tx.walletId == w.id) bal -= tx.amountMinor
-                    TransactionType.TRANSFER -> {
-                        if (tx.walletId == w.id) bal -= (tx.amountMinor + tx.transferFeeMinor)
-                        if (tx.transferTargetWalletId == w.id) bal += tx.amountMinor
-                    }
-                }
-            }
+            // Shared balance math: cross-currency transfer credits are converted to w's currency.
+            val bal = CurrencySnapshot.walletBalanceMinor(w, txs, snapshot)
+            val rate = snapshot.rateToBase(w)
             WalletItemUi(
                 wallet = w,
                 balanceMinor = bal,
-                baseEquivalentMinor = (bal * w.exchangeRateToBase).roundToLong(),
+                baseEquivalentMinor = if (rate == 1.0) bal else (bal * rate).roundToLong(),
                 autoRate = w.id !in manualIds
             )
         }
@@ -108,6 +111,38 @@ class WalletsViewModel @Inject constructor(
                 walletRepository.updateWallet(toSave); toSave.id
             }
             prefs.setWalletManualRate(id, manual = !autoRate && wallet.currency != baseCurrency)
+        }
+    }
+
+    /**
+     * Sets the wallet's CURRENT balance to [targetMinor] by shifting its starting balance by the
+     * difference — no adjustment transaction is created, so stats stay untouched.
+     */
+    fun setCurrentBalance(walletId: Long, targetMinor: Long) {
+        viewModelScope.launch {
+            val fresh = walletRepository.getWalletById(walletId) ?: return@launch
+            // Same math as the displayed balance (incl. converted cross-currency transfer credits).
+            val current = CurrencySnapshot.walletBalanceMinor(
+                fresh, transactionRepository.getAll().first(), currencyConverter.current()
+            )
+            val delta = targetMinor - current
+            if (delta == 0L) return@launch
+            walletRepository.updateWallet(fresh.copy(startingBalanceMinor = fresh.startingBalanceMinor + delta))
+        }
+    }
+
+    /** Counts of transactions / recurring rules / templates that use the wallet. */
+    suspend fun walletUsage(walletId: Long): WalletUsage = walletRepository.walletUsage(walletId)
+
+    /**
+     * Deletes the wallet in one Room transaction. [moveToWalletId] re-points its data there;
+     * null deletes its transactions and recurring rules too (templates are kept, wallet-less).
+     */
+    fun deleteWallet(walletId: Long, moveToWalletId: Long?, onDone: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            val ok = walletRepository.deleteWalletWithData(walletId, moveToWalletId)
+            if (ok) prefs.setWalletManualRate(walletId, manual = false)
+            onDone(ok)
         }
     }
 

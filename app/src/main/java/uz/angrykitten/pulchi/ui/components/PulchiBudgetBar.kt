@@ -29,6 +29,7 @@ import uz.angrykitten.pulchi.R
 import uz.angrykitten.pulchi.domain.model.Money
 import uz.angrykitten.pulchi.domain.model.MoneyFormatter
 import uz.angrykitten.pulchi.ui.motion.LocalPulchiReducedMotion
+import uz.angrykitten.pulchi.ui.motion.animatePulchiProgress
 import uz.angrykitten.pulchi.ui.motion.PulchiMotionSpecs
 import uz.angrykitten.pulchi.ui.theme.PulchiTheme
 import kotlin.math.roundToInt
@@ -54,12 +55,8 @@ fun PulchiBudgetTrack(
     height: Dp = 8.dp
 ) {
     val colors = PulchiTheme.colors
-    val reducedMotion = LocalPulchiReducedMotion.current
-    val animated by animateFloatAsState(
-        targetValue = progress.coerceIn(0f, 1f),
-        animationSpec = if (reducedMotion) PulchiMotionSpecs.enterTween(0) else PulchiMotionSpecs.gentle(),
-        label = "pulchiBudgetTrack"
-    )
+    // Fills from empty on first appearance, then springs between values.
+    val animated = animatePulchiProgress(progress.coerceIn(0f, 1f), label = "pulchiBudgetTrack")
     val shape = RoundedCornerShape(50)
     Box(
         modifier = modifier

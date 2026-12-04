@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import uz.angrykitten.pulchi.ui.motion.LocalPulchiReducedMotion
+import uz.angrykitten.pulchi.ui.motion.animatePulchiProgress
 import uz.angrykitten.pulchi.ui.motion.PulchiMotionSpecs
 import uz.angrykitten.pulchi.ui.theme.PulchiTheme
 
@@ -29,12 +30,8 @@ fun PulchiProgressRing(
     trackColor: Color = PulchiTheme.colors.surface3,
     centerContent: @Composable () -> Unit = {}
 ) {
-    val reducedMotion = LocalPulchiReducedMotion.current
-    val animated by animateFloatAsState(
-        targetValue = progress.coerceIn(0f, 1f),
-        animationSpec = if (reducedMotion) PulchiMotionSpecs.enterTween(0) else PulchiMotionSpecs.gentle(),
-        label = "progressRing"
-    )
+    // Fills from empty on first appearance, then springs between values.
+    val animated = animatePulchiProgress(progress.coerceIn(0f, 1f), label = "progressRing")
 
     Box(
         modifier = modifier.size(size),

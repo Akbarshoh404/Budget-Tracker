@@ -53,7 +53,8 @@ class BackupRestoreViewModel @Inject constructor(
     private val transactionRepository: TransactionRepository,
     private val categoryTagRepository: CategoryTagRepository,
     private val prefs: UserPreferences,
-    private val workScheduler: WorkScheduler
+    private val workScheduler: WorkScheduler,
+    private val baseConverter: uz.angrykitten.pulchi.data.fx.BaseCurrencyConverter
 ) : ViewModel() {
 
     private val pendingBytes = MutableStateFlow<ByteArray?>(null)
@@ -185,7 +186,8 @@ class BackupRestoreViewModel @Inject constructor(
                     title = "${monthName(month)} $year",
                     currencySymbol = currency,
                     transactions = txs,
-                    categoriesById = cats
+                    categoriesById = cats,
+                    fx = baseConverter.current()
                 )
             }
         }.onSuccess { uri ->

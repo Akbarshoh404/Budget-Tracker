@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="st2_this_week">Shu hafta</string>
+    <string name="st2_this_cycle">Shu sikl</string>
+    <string name="st2_this_month">Shu oy</string>
+    <string name="st2_this_year">Shu yil</string>
+    <string name="st2_prev_period">Oldingi davr</string>
+    <string name="st2_next_period">Keyingi davr</string>
+    <string name="st2_prev_year">Oldingi yillar</string>
+    <string name="st2_next_year">Keyingi yillar</string>
+    <string name="st2_choose_period">Davrni tanlash</string>
+    <string name="st2_choose_month">Oyni tanlang</string>
+    <string name="st2_choose_year">Yilni tanlang</string>
+    <string name="st2_choose_week">Haftaning istalgan kunini tanlang</string>
+    <string name="st2_showing">Ko‘rsatilmoqda: %1$s</string>
+    <string name="st2_day_of">%2$d kundan %1$d-kun</string>
+    <string name="st2_starts_soon">hali boshlanmagan</string>
+    <plurals name="st2_days">
+        <item quantity="one">%d kun</item>
+        <item quantity="other">%d kun</item>
+    </plurals>
+    <string name="st2_spent_in">Xarajatlar · %1$s</string>
+    <string name="st2_spent_range">Xarajatlar · %1$s</string>
+    <string name="st2_last_months">%1$s – %2$s</string>
+</resources>

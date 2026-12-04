@@ -56,7 +56,9 @@ data class GoalsUiState(
     /** Lend & Borrow history, newest first (date DESC, id DESC). */
     val loanEvents: List<LoanEvent> = emptyList(),
     val wallets: List<Wallet> = emptyList(),
-    val privacyMasked: Boolean = false
+    val privacyMasked: Boolean = false,
+    /** Active recurring expenses converted to the base currency (each may be in its wallet's currency). */
+    val recurringOutflowBaseMinor: Long = 0L
 )
 
 private data class LoanData(
@@ -73,7 +75,8 @@ class GoalsViewModel @Inject constructor(
     private val categoryTagRepository: CategoryTagRepository,
     private val prefs: UserPreferences,
     private val simulateDebtPayoff: SimulateDebtPayoffUseCase,
-    private val walletRepository: WalletRepository
+    private val walletRepository: WalletRepository,
+    private val baseConverter: uz.angrykitten.pulchi.data.fx.BaseCurrencyConverter
 ) : ViewModel() {
 
     private val customBudgetMinor = MutableStateFlow<Long?>(null)
@@ -94,7 +97,8 @@ class GoalsViewModel @Inject constructor(
         categoryTagRepository.getAllCategories(),
         prefs.currencySymbol,
         customBudgetMinor,
-        loanData
+        loanData,
+        baseConverter.snapshot
     ) { values ->
         @Suppress("UNCHECKED_CAST")
         val goals = values[0] as List<SavingsGoal>
@@ -107,6 +111,10 @@ class GoalsViewModel @Inject constructor(
         val currency = values[4] as String
         val customBudget = values[5] as Long?
         val loans = values[6] as LoanData
+        val fx = values[7] as uz.angrykitten.pulchi.data.fx.CurrencySnapshot
+        val recurringOut = recurring
+            .filter { !it.isPaused && it.type == uz.angrykitten.pulchi.domain.model.TransactionType.EXPENSE }
+            .sumOf { fx.toBaseMinor(it.amountMinor, it.walletId) }
 
         val iOweTotal = debts.filter { it.direction == DebtDirection.I_OWE && it.remainingAmountMinor > 0L }
             .sumOf { it.remainingAmountMinor }
@@ -122,6 +130,7 @@ class GoalsViewModel @Inject constructor(
             savingsGoals = goals,
             debts = debts,
             recurring = recurring,
+            recurringOutflowBaseMinor = recurringOut,
             categories = categories,
             currencySymbol = currency,
             monthlyPayoffBudgetMinor = effectiveBudget,

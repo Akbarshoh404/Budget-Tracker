@@ -7,6 +7,14 @@ import uz.angrykitten.pulchi.domain.model.WalletType
 
 object DefaultData {
 
+    /** The seeded "Cash" wallet in [currency] (the user's base currency). */
+    fun defaultWallet(currency: String): Wallet = defaultWallet.copy(currency = currency, exchangeRateToBase = 1.0)
+
+    /**
+     * Seeded on DB creation, before onboarding has chosen a base currency. While it is still
+     * empty, [uz.angrykitten.pulchi.data.fx.WalletCurrencyAligner] moves it to the base currency
+     * (on app start and whenever the base currency changes), so entries don't land in "$".
+     */
     val defaultWallet: Wallet = Wallet(
         name = "Cash",
         icon = "💵",

@@ -156,7 +156,7 @@ fun PulchiGlassDialog(
             onDispose { }
         }
         val appear = remember { Animatable(if (reduced) 1f else 0f) }
-        LaunchedEffect(Unit) { appear.animateTo(1f, spring(dampingRatio = 0.74f, stiffness = 420f)) }
+        LaunchedEffect(Unit) { appear.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = 460f)) }
         val shape = RoundedCornerShape(32.dp)
         Column(
             modifier = Modifier
@@ -165,7 +165,7 @@ fun PulchiGlassDialog(
                 .fillMaxWidth()
                 .graphicsLayer {
                     alpha = appear.value.coerceIn(0f, 1f)
-                    val s = 0.88f + 0.12f * appear.value
+                    val s = 0.94f + 0.06f * appear.value
                     scaleX = s; scaleY = s
                 }
                 .glassPanel(shape)

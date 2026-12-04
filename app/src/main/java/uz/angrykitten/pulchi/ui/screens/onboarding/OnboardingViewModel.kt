@@ -22,7 +22,8 @@ class OnboardingViewModel @Inject constructor(
     private val prefs: UserPreferences,
     private val walletRepository: WalletRepository,
     private val categoryTagRepository: CategoryTagRepository,
-    private val budgetRepository: BudgetRepository
+    private val budgetRepository: BudgetRepository,
+    private val walletAligner: uz.angrykitten.pulchi.data.fx.WalletCurrencyAligner
 ) : ViewModel() {
 
     val currencySymbol: StateFlow<String> = prefs.currencySymbol.stateIn(
@@ -39,13 +40,12 @@ class OnboardingViewModel @Inject constructor(
 
     fun setCurrency(symbol: String) {
         viewModelScope.launch {
+            val previous = prefs.currencySymbol.first()
             prefs.setCurrencySymbol(symbol)
-            val wallets = walletRepository.getAllWallets().first()
-            wallets.firstOrNull()?.let { firstWallet ->
-                if (firstWallet.name == "Cash") {
-                    walletRepository.updateWallet(firstWallet.copy(currency = symbol))
-                }
-            }
+            // Empty wallets (the seeded "Cash" one) follow the chosen base currency; wallets
+            // that already hold transactions are never re-currencied. ExchangeRateRepository
+            // also reacts to the pref change — this direct call just makes it immediate.
+            walletAligner.onBaseCurrencyChanged(previous, symbol)
         }
     }
 

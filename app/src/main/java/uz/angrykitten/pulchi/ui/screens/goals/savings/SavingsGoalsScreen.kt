@@ -1,4 +1,9 @@
 package uz.angrykitten.pulchi.ui.screens.goals.savings
+import androidx.compose.foundation.layout.Box
+
+import uz.angrykitten.pulchi.ui.motion.pulchiAnimateItem
+import uz.angrykitten.pulchi.ui.motion.pulchiStaggerIn
+import uz.angrykitten.pulchi.ui.motion.rememberPulchiIntro
 
 import uz.angrykitten.pulchi.ui.components.PulchiSwipeActions
 import uz.angrykitten.pulchi.ui.components.PulchiToastHost
@@ -71,6 +76,7 @@ fun SavingsGoalsScreen(
     viewModel: SavingsGoalsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val playIntro = rememberPulchiIntro()
     val colors = PulchiTheme.colors
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -106,39 +112,45 @@ fun SavingsGoalsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item(key = "header") {
-                PulchiScreenHeader(
-                    title = stringResource(R.string.set_savings_title),
-                    onBack = onBack,
-                    actions = {
-                        PulchiAddButton(
-                            contentDescription = stringResource(R.string.set_goal_add_cd),
-                            onClick = { showAddSheet = true }
-                        )
-                    }
-                )
+                Box(pulchiAnimateItem().pulchiStaggerIn(0, playIntro)) {
+                    PulchiScreenHeader(
+                        title = stringResource(R.string.set_savings_title),
+                        onBack = onBack,
+                        actions = {
+                            PulchiAddButton(
+                                contentDescription = stringResource(R.string.set_goal_add_cd),
+                                onClick = { showAddSheet = true }
+                            )
+                        }
+                    )
+                }
             }
 
             if (uiState.goals.isEmpty()) {
                 item(key = "empty") {
-                    PulchiEmptyState(
-                        icon = Icons.Rounded.Savings,
-                        title = stringResource(R.string.set_goal_empty_title),
-                        subtitle = stringResource(R.string.set_goal_empty_sub),
-                        modifier = Modifier.padding(top = 48.dp)
-                    )
+                    Box(pulchiAnimateItem().pulchiStaggerIn(1, playIntro)) {
+                        PulchiEmptyState(
+                            icon = Icons.Rounded.Savings,
+                            title = stringResource(R.string.set_goal_empty_title),
+                            subtitle = stringResource(R.string.set_goal_empty_sub),
+                            modifier = Modifier.padding(top = 48.dp)
+                        )
+                    }
                 }
             } else {
                 items(uiState.goals, key = { it.id }) { goal ->
-                    SavingsGoalCard(
-                        goal = goal,
-                        currencySymbol = uiState.currencySymbol,
-                        onDeposit = {
-                            depositGoal = goal
-                            depositText = ""
-                        },
-                        onEdit = { editingGoal = goal },
-                        onDelete = { deleteWithUndo(goal) }
-                    )
+                    Box(pulchiAnimateItem().pulchiStaggerIn(2 + uiState.goals.indexOf(goal), playIntro)) {
+                        SavingsGoalCard(
+                            goal = goal,
+                            currencySymbol = uiState.currencySymbol,
+                            onDeposit = {
+                                depositGoal = goal
+                                depositText = ""
+                            },
+                            onEdit = { editingGoal = goal },
+                            onDelete = { deleteWithUndo(goal) }
+                        )
+                    }
                 }
             }
         }

@@ -30,6 +30,8 @@ import androidx.compose.ui.unit.dp
 import uz.angrykitten.pulchi.ui.glass.GlassShapes
 import uz.angrykitten.pulchi.ui.glass.glass
 import uz.angrykitten.pulchi.ui.motion.LocalPulchiHaptics
+import uz.angrykitten.pulchi.ui.motion.animatePulchiSelection
+import uz.angrykitten.pulchi.ui.motion.pulchiSelectionFill
 import uz.angrykitten.pulchi.ui.theme.PulchiTheme
 import uz.angrykitten.pulchi.ui.theme.pulchiPressScale
 
@@ -69,14 +71,13 @@ fun PulchiChip(
     var m = modifier
         .defaultMinSize(minWidth = 48.dp, minHeight = 46.dp)
         .pulchiPressScale(interaction, 0.94f)
-    m = if (selected) {
-        m.clip(shape)
-            .background(Brush.verticalGradient(listOf(accentColor, accentColor.copy(red = accentColor.red * 0.85f, green = accentColor.green * 0.85f))))
-            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.Transparent)))
-            .border(0.75.dp, Color.White.copy(alpha = 0.40f), shape)
-    } else {
-        m.glass(shape = shape, elevation = 0.dp)
+    // Glass base always; the accent fill crossfades over it so selection never hard-swaps.
+    val selection by animatePulchiSelection(selected, label = "chipSelection")
+    val fill = remember(accentColor) {
+        Brush.verticalGradient(listOf(accentColor, accentColor.copy(red = accentColor.red * 0.85f, green = accentColor.green * 0.85f)))
     }
+    m = m.glass(shape = shape, elevation = 0.dp)
+        .pulchiSelectionFill(fraction = { selection }, fill = fill, shape = shape)
 
     Row(
         modifier = m

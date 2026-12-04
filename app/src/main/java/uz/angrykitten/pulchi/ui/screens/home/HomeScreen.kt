@@ -382,7 +382,8 @@ private fun FlowStat(
                 color = colors.contentPrimary,
                 style = MaterialTheme.typography.titleMedium,
                 privacyMasked = masked,
-                animateOdometer = false
+                // Month in/out totals roll like the hero balance when a transaction lands.
+                animateOdometer = true
             )
         }
     }

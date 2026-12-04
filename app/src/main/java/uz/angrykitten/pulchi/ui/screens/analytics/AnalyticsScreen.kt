@@ -1,10 +1,19 @@
 package uz.angrykitten.pulchi.ui.screens.analytics
 
+import android.text.format.DateUtils
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -18,10 +27,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -29,35 +40,54 @@ import androidx.compose.material.icons.automirrored.rounded.TrendingDown
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material.icons.rounded.Weekend
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import uz.angrykitten.pulchi.R
 import uz.angrykitten.pulchi.domain.model.Money
 import uz.angrykitten.pulchi.domain.model.MoneyFormatter
@@ -67,8 +97,10 @@ import uz.angrykitten.pulchi.ui.components.BarChart
 import uz.angrykitten.pulchi.ui.components.CalendarHeatmap
 import uz.angrykitten.pulchi.ui.components.DonutChart
 import uz.angrykitten.pulchi.ui.components.DualLineChart
-import uz.angrykitten.pulchi.ui.components.GlassIconButton
 import uz.angrykitten.pulchi.ui.components.NetWorthLineChart
+import uz.angrykitten.pulchi.ui.components.PulchiBottomSheet
+import uz.angrykitten.pulchi.ui.components.PulchiChip
+import uz.angrykitten.pulchi.ui.components.PulchiDatePickerDialog
 import uz.angrykitten.pulchi.ui.components.PulchiEmptyState
 import uz.angrykitten.pulchi.ui.components.PulchiIconBadge
 import uz.angrykitten.pulchi.ui.components.PulchiIconMapper
@@ -78,10 +110,17 @@ import uz.angrykitten.pulchi.ui.components.PulchiSegmentedControl
 import uz.angrykitten.pulchi.ui.components.PulchiSurfaceCard
 import uz.angrykitten.pulchi.ui.components.StaggerIn
 import uz.angrykitten.pulchi.ui.components.privacyRedact
+import uz.angrykitten.pulchi.ui.glass.glass
 import uz.angrykitten.pulchi.ui.motion.LocalPulchiHaptics
+import uz.angrykitten.pulchi.ui.motion.LocalPulchiReducedMotion
+import uz.angrykitten.pulchi.ui.motion.PulchiMotionSpecs
 import uz.angrykitten.pulchi.ui.theme.PulchiTheme
+import uz.angrykitten.pulchi.ui.theme.pulchiPressScale
 import uz.angrykitten.pulchi.ui.util.displayCategoryName
 import uz.angrykitten.pulchi.ui.util.displayName
+import uz.angrykitten.pulchi.ui.util.formatMonthYear
+import uz.angrykitten.pulchi.ui.util.getMonthRange
+import uz.angrykitten.pulchi.ui.util.monthName
 import uz.angrykitten.pulchi.ui.util.shortMonthName
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -89,98 +128,629 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.sign
 
 private enum class TrendView(val labelRes: Int) { SPENDING(R.string.st_spending), CASH_FLOW(R.string.st_cash_flow) }
 
 private const val MIN_PROJECTION_BUCKETS = 5
 private const val DAY_MS = 86_400_000L
+private const val RANGE_FLAGS = DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH
+
+/** True once the selected period has loaded (the placeholder state has no range). */
+private val AnalyticsUiState.loaded: Boolean get() = periodEndMs > 0L
+
+private fun AnalyticsUiState.isCurrent(now: Long = System.currentTimeMillis()) = loaded && now in periodStartMs until periodEndMs
+
+/** The next period has already started, so › may step forward. */
+private fun AnalyticsUiState.canGoNext(now: Long = System.currentTimeMillis()) = loaded && periodEndMs <= now
 
 @Composable
 fun AnalyticsScreen(viewModel: AnalyticsViewModel = hiltViewModel()) {
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
-    var animateIn by rememberSaveable { mutableStateOf(true) }
-    val stagger = animateIn
-    LaunchedEffect(Unit) { animateIn = false }
-    val canStep = ui.period != AnalyticsPeriod.WEEK
+    val haptics = LocalPulchiHaptics.current
+    val reduced = LocalPulchiReducedMotion.current
+    val scope = rememberCoroutineScope()
+
+    // First real paint staggers the cards in; later period changes use the directional swap instead.
+    var firstPaint by rememberSaveable { mutableStateOf(true) }
+    LaunchedEffect(ui.loaded) { if (ui.loaded) firstPaint = false }
+    // The default cycle is keyed to the calendar month; when the budget month starts later than
+    // today (e.g. on the 25th), that cycle hasn't begun yet — open on the running one instead.
+    var settledCycle by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(ui.loaded) {
+        if (ui.loaded && !settledCycle) {
+            settledCycle = true
+            if (ui.period == AnalyticsPeriod.CYCLE && ui.periodStartMs > System.currentTimeMillis()) viewModel.goToCurrent()
+        }
+    }
+
+    var showPicker by rememberSaveable { mutableStateOf(false) }
+    // Live finger offset for the navigator title (rubber-banded), shared by header and content swipes.
+    val dragX = remember { Animatable(0f) }
+    val canNext = ui.canGoNext()
+
+    val step: (Int) -> Unit = { delta ->
+        if (delta < 0 || canNext) {
+            haptics.tick()
+            viewModel.stepPeriod(delta)
+        }
+    }
+    val swipe = rememberPeriodSwipe(
+        canNext = canNext,
+        onDrag = { x -> scope.launch { dragX.snapTo(x) } },
+        onRelease = { scope.launch { dragX.animateTo(0f, PulchiMotionSpecs.snappy()) } },
+        onSwipe = step
+    )
+
+    // Cycle only differs from Month when the budget month doesn't start on the 1st.
+    val hasCycle = ui.monthStartDay != 1
+    val periodOptions = remember(hasCycle) {
+        if (hasCycle) AnalyticsPeriod.entries.toList()
+        else listOf(AnalyticsPeriod.WEEK, AnalyticsPeriod.MONTH, AnalyticsPeriod.YEAR)
+    }
+    val shownPeriod = if (!hasCycle && ui.period == AnalyticsPeriod.CYCLE) AnalyticsPeriod.MONTH else ui.period
 
     Scaffold(containerColor = Color.Transparent) { padding ->
-        LazyColumn(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 112.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(padding)
         ) {
-            item(key = "header") {
-                // Actions always occupy the same space so the header never shifts between periods.
-                PulchiScreenHeader(
-                    title = stringResource(R.string.st_title),
-                    subtitle = periodLabel(ui)
-                ) {
-                    GlassIconButton(
-                        Icons.Rounded.ChevronLeft, stringResource(R.string.st_prev),
-                        onClick = { if (canStep) viewModel.prevMonth() },
-                        modifier = Modifier.alpha(if (canStep) 1f else 0.35f)
-                    )
-                    GlassIconButton(
-                        Icons.Rounded.ChevronRight, stringResource(R.string.st_next),
-                        onClick = { if (canStep) viewModel.nextMonth() },
-                        modifier = Modifier.alpha(if (canStep) 1f else 0.35f)
-                    )
+            // ── Pinned header ────────────────────────────────────────────────
+            Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp)) {
+                PulchiScreenHeader(title = stringResource(R.string.st_title)) {
+                    Box(Modifier.height(48.dp), contentAlignment = Alignment.CenterEnd) {
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = ui.loaded && !ui.isCurrent(),
+                            enter = if (reduced) fadeIn(tween(120)) else fadeIn(PulchiMotionSpecs.enterTween()) + scaleIn(PulchiMotionSpecs.smooth(), initialScale = 0.85f),
+                            exit = if (reduced) fadeOut(tween(100)) else fadeOut(PulchiMotionSpecs.exitTween()) + scaleOut(PulchiMotionSpecs.exitTween(), targetScale = 0.85f)
+                        ) {
+                            PulchiChip(
+                                label = stringResource(backToCurrentLabel(ui.period)),
+                                selected = false,
+                                leadingIcon = Icons.Rounded.Today,
+                                onClick = { viewModel.goToCurrent() }
+                            )
+                        }
+                    }
                 }
-            }
-
-            item(key = "period") {
-                val periodLabels = AnalyticsPeriod.entries.associateWith { stringResource(it.labelRes) }
-                PulchiSegmentedControl(
-                    options = AnalyticsPeriod.entries,
-                    selectedOption = ui.period,
-                    onOptionSelected = viewModel::setPeriod,
-                    labelFor = { periodLabels.getValue(it) }
+                Spacer(Modifier.height(12.dp))
+                PeriodHeader(
+                    ui = ui,
+                    options = periodOptions,
+                    selected = shownPeriod,
+                    onPeriod = viewModel::setPeriod,
+                    canNext = canNext,
+                    onStep = step,
+                    onTitleClick = { haptics.tick(); showPicker = true },
+                    dragX = dragX.value,
+                    modifier = swipe
                 )
             }
 
-            item(key = "hero") {
-                StaggerIn(index = 0, enabled = stagger) {
-                    SpendHeroCard(
-                        ui = ui,
-                        onSwipePrev = { if (canStep) viewModel.prevMonth() },
-                        onSwipeNext = { if (canStep) viewModel.nextMonth() }
-                    )
+            // ── Period content: slides in the direction of travel ────────────
+            val listPos = remember { IntArray(2) }
+            AnimatedContent(
+                targetState = ui,
+                contentKey = { it.period to it.periodStartMs },
+                transitionSpec = { periodTransition(initialState, targetState, reduced) },
+                label = "stats_period",
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(swipe)
+            ) { s ->
+                if (!s.loaded) {
+                    Box(Modifier.fillMaxSize())
+                    return@AnimatedContent
+                }
+                val stagger = remember { firstPaint }
+                val listState = rememberLazyListState(listPos[0], listPos[1])
+                LaunchedEffect(listState) {
+                    snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
+                        .collect { (i, o) -> listPos[0] = i; listPos[1] = o }
+                }
+                StatsContent(s, stagger, listState)
+            }
+        }
+    }
+
+    if (showPicker) {
+        if (ui.period == AnalyticsPeriod.WEEK) {
+            PulchiDatePickerDialog(
+                initialMillis = ui.periodStartMs + DAY_MS / 2,
+                title = stringResource(R.string.st2_choose_week),
+                onDismiss = { showPicker = false },
+                onConfirm = { ms ->
+                    showPicker = false
+                    viewModel.jumpToWeekOf(minOf(ms, System.currentTimeMillis()))
+                }
+            )
+        } else {
+            PeriodPickerSheet(
+                ui = ui,
+                onDismiss = { showPicker = false },
+                onPickMonth = { y, m -> showPicker = false; viewModel.jumpToMonth(y, m) },
+                onPickYear = { y -> showPicker = false; viewModel.jumpToYear(y) }
+            )
+        }
+    }
+}
+
+/** Same kind → slide in the direction of travel; kind change → soft cross-fade. */
+private fun periodTransition(from: AnalyticsUiState, to: AnalyticsUiState, reduced: Boolean): ContentTransform {
+    if (reduced) return fadeIn(tween(150)) togetherWith fadeOut(tween(100))
+    val dir = if (from.period != to.period || !from.loaded) 0 else (to.periodStartMs - from.periodStartMs).sign
+    return if (dir == 0) {
+        (fadeIn(PulchiMotionSpecs.enterTween(260)) + scaleIn(PulchiMotionSpecs.enterTween(260), initialScale = 0.98f)) togetherWith
+            fadeOut(PulchiMotionSpecs.exitTween(140))
+    } else {
+        (slideInHorizontally(PulchiMotionSpecs.smooth()) { w -> dir * w / 4 } + fadeIn(PulchiMotionSpecs.enterTween(220))) togetherWith
+            (slideOutHorizontally(PulchiMotionSpecs.exitTween(180)) { w -> -dir * w / 4 } + fadeOut(PulchiMotionSpecs.exitTween(140)))
+    }
+}
+
+/**
+ * Horizontal swipe → previous / next period. Reports a rubber-banded finger offset while dragging
+ * (heavier resistance when there is no next period). Children that consume drags (charts) win.
+ */
+@Composable
+private fun rememberPeriodSwipe(
+    canNext: Boolean,
+    onDrag: (Float) -> Unit,
+    onRelease: () -> Unit,
+    onSwipe: (Int) -> Unit
+): Modifier {
+    val next by rememberUpdatedState(canNext)
+    val drag by rememberUpdatedState(onDrag)
+    val release by rememberUpdatedState(onRelease)
+    val swipe by rememberUpdatedState(onSwipe)
+    val threshold = with(LocalDensity.current) { 64.dp.toPx() }
+    return Modifier.pointerInput(Unit) {
+        var total = 0f
+        detectHorizontalDragGestures(
+            onDragStart = { total = 0f },
+            onDragEnd = {
+                val t = total
+                release()
+                if (t > threshold) swipe(-1) else if (t < -threshold && next) swipe(1)
+            },
+            onDragCancel = { release() }
+        ) { change, dx ->
+            change.consume()
+            total += dx
+            drag(total * if (total < 0f && !next) 0.12f else 0.35f)
+        }
+    }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Period header: Week / Month / Year + ‹ title › navigator
+// ─────────────────────────────────────────────────────────────────────────────
+
+@Immutable
+private data class HeaderText(val title: String, val subtitle: String, val period: AnalyticsPeriod, val startMs: Long)
+
+@Composable
+private fun PeriodHeader(
+    ui: AnalyticsUiState,
+    options: List<AnalyticsPeriod>,
+    selected: AnalyticsPeriod,
+    onPeriod: (AnalyticsPeriod) -> Unit,
+    canNext: Boolean,
+    onStep: (Int) -> Unit,
+    onTitleClick: () -> Unit,
+    dragX: Float,
+    modifier: Modifier = Modifier
+) {
+    val colors = PulchiTheme.colors
+    val reduced = LocalPulchiReducedMotion.current
+    val labels = options.associateWith { stringResource(it.labelRes) }
+    val header = HeaderText(periodTitle(ui), periodSubtitle(ui), ui.period, ui.periodStartMs)
+    val showing = stringResource(R.string.st2_showing, "${header.title}, ${header.subtitle}")
+    val chooseLabel = stringResource(R.string.st2_choose_period)
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .glass(shape = RoundedCornerShape(28.dp), strong = true, elevation = 8.dp)
+            .padding(8.dp)
+    ) {
+        PulchiSegmentedControl(
+            options = options,
+            selectedOption = selected,
+            onOptionSelected = onPeriod,
+            labelFor = { labels.getValue(it) }
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            NavButton(Icons.Rounded.ChevronLeft, stringResource(R.string.st2_prev_period), enabled = ui.loaded) { onStep(-1) }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 60.dp)
+                    .padding(horizontal = 8.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .clickable(role = Role.Button, onClickLabel = chooseLabel, onClick = onTitleClick)
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = showing
+                        liveRegion = LiveRegionMode.Polite
+                    }
+                    .graphicsLayer { translationX = dragX },
+                contentAlignment = Alignment.Center
+            ) {
+                AnimatedContent(
+                    targetState = header,
+                    contentKey = { it.period to it.startMs },
+                    transitionSpec = {
+                        val dir = if (initialState.period != targetState.period) 0 else (targetState.startMs - initialState.startMs).sign
+                        if (reduced || dir == 0) {
+                            fadeIn(tween(160)) togetherWith fadeOut(tween(100))
+                        } else {
+                            (slideInHorizontally(PulchiMotionSpecs.smooth()) { w -> dir * w / 2 } + fadeIn(PulchiMotionSpecs.enterTween(200))) togetherWith
+                                (slideOutHorizontally(PulchiMotionSpecs.exitTween(160)) { w -> -dir * w / 2 } + fadeOut(PulchiMotionSpecs.exitTween(120)))
+                        }
+                    },
+                    label = "period_title"
+                ) { h ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(vertical = 6.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                h.title,
+                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                                color = colors.contentPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Icon(Icons.Rounded.ExpandMore, contentDescription = null, tint = colors.contentSecondary, modifier = Modifier.size(20.dp))
+                        }
+                        Text(
+                            h.subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.contentSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
+            NavButton(Icons.Rounded.ChevronRight, stringResource(R.string.st2_next_period), enabled = canNext) { onStep(1) }
+        }
+    }
+}
 
-            if (ui.insights.isNotEmpty()) {
-                item(key = "insights") {
-                    StaggerIn(index = 1, enabled = stagger) { InsightsCard(ui.insights) }
-                }
+/** Round glass step button; dims and stops reacting when [enabled] is false. */
+@Composable
+private fun NavButton(icon: ImageVector, description: String, enabled: Boolean, onClick: () -> Unit) {
+    val colors = PulchiTheme.colors
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .alpha(if (enabled) 1f else 0.38f)
+            .pulchiPressScale(interaction, 0.88f)
+            .glass(shape = CircleShape, elevation = 0.dp)
+            .clip(CircleShape)
+            .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, contentDescription = null, tint = colors.contentPrimary, modifier = Modifier.size(24.dp))
+    }
+}
+
+private fun backToCurrentLabel(period: AnalyticsPeriod): Int = when (period) {
+    AnalyticsPeriod.WEEK -> R.string.st2_this_week
+    AnalyticsPeriod.CYCLE -> R.string.st2_this_cycle
+    AnalyticsPeriod.MONTH -> R.string.st2_this_month
+    AnalyticsPeriod.YEAR -> R.string.st2_this_year
+}
+
+private fun currentYear(): Int = Calendar.getInstance().get(Calendar.YEAR)
+
+private fun yearOf(ms: Long): Int = Calendar.getInstance().apply { timeInMillis = ms }.get(Calendar.YEAR)
+
+/** Big navigator title: "December 2026", "1 – 7 Dec 2026", "2026". */
+@Composable
+private fun periodTitle(ui: AnalyticsUiState): String {
+    val context = LocalContext.current
+    return when (ui.period) {
+        AnalyticsPeriod.WEEK ->
+            if (!ui.loaded) stringResource(R.string.st_period_week)
+            else DateUtils.formatDateRange(context, ui.periodStartMs, ui.periodEndMs - 1, RANGE_FLAGS or DateUtils.FORMAT_SHOW_YEAR)
+        AnalyticsPeriod.YEAR -> ui.selectedYear.toString()
+        else -> formatMonthYear(ui.selectedYear, ui.selectedMonth)
+    }
+}
+
+/** Exact range + length: "1 Dec – 31 Dec · day 5 of 31", "25 Oct – 24 Nov · 31 days". */
+@Composable
+private fun periodSubtitle(ui: AnalyticsUiState): String {
+    if (!ui.loaded) return " "
+    val context = LocalContext.current
+    val now = System.currentTimeMillis()
+    val days = ((ui.periodEndMs - ui.periodStartMs + DAY_MS / 2) / DAY_MS).toInt().coerceAtLeast(1)
+    val length = when {
+        ui.periodStartMs > now -> stringResource(R.string.st2_starts_soon)
+        now < ui.periodEndMs -> stringResource(R.string.st2_day_of, (((now - ui.periodStartMs) / DAY_MS).toInt() + 1).coerceIn(1, days), days)
+        else -> pluralStringResource(R.plurals.st2_days, days, days)
+    }
+    if (ui.period == AnalyticsPeriod.WEEK) return length
+    val yearFlag = if (yearOf(ui.periodStartMs) != currentYear() || yearOf(ui.periodEndMs - 1) != currentYear()) DateUtils.FORMAT_SHOW_YEAR else DateUtils.FORMAT_NO_YEAR
+    val range = DateUtils.formatDateRange(context, ui.periodStartMs, ui.periodEndMs - 1, RANGE_FLAGS or yearFlag)
+    return "$range · $length"
+}
+
+/** Short period name for card tags: "December", "Dec 2025", "1 – 7 Dec", "2026". */
+@Composable
+private fun periodShortName(ui: AnalyticsUiState): String {
+    val context = LocalContext.current
+    return when (ui.period) {
+        AnalyticsPeriod.WEEK -> DateUtils.formatDateRange(context, ui.periodStartMs, ui.periodEndMs - 1, RANGE_FLAGS or DateUtils.FORMAT_NO_YEAR)
+        AnalyticsPeriod.YEAR -> ui.selectedYear.toString()
+        else -> if (ui.selectedYear == currentYear()) monthName(ui.selectedMonth) else formatMonthYear(ui.selectedYear, ui.selectedMonth)
+    }
+}
+
+/** Hero title: "Spent in December", "Spent 1 – 7 Dec", "Spent in 2026". */
+@Composable
+private fun spentTitle(ui: AnalyticsUiState): String {
+    val name = periodShortName(ui)
+    return if (ui.period == AnalyticsPeriod.WEEK) {
+        stringResource(R.string.st2_spent_range, name)
+    } else {
+        // Russian month names are lower-case mid-sentence ("Расходы за декабрь").
+        val inSentence = if (Locale.getDefault().language == "ru" && ui.period != AnalyticsPeriod.YEAR) name.lowercase(Locale.getDefault()) else name
+        stringResource(R.string.st2_spent_in, inSentence)
+    }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Jump sheet: month grid per year (Month / Cycle) or year grid (Year)
+// ─────────────────────────────────────────────────────────────────────────────
+
+private const val YEARS_PER_PAGE = 12
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun PeriodPickerSheet(
+    ui: AnalyticsUiState,
+    onDismiss: () -> Unit,
+    onPickMonth: (Int, Int) -> Unit,
+    onPickYear: (Int) -> Unit
+) {
+    val colors = PulchiTheme.colors
+    val haptics = LocalPulchiHaptics.current
+    val reduced = LocalPulchiReducedMotion.current
+    val now = remember { System.currentTimeMillis() }
+    val nowCal = remember { Calendar.getInstance() }
+    val cy = nowCal.get(Calendar.YEAR)
+    val cm = nowCal.get(Calendar.MONTH) + 1
+    val yearMode = ui.period == AnalyticsPeriod.YEAR
+
+    // Month mode pages by year; Year mode pages by blocks of 12 years ending at [page].
+    var page by remember { mutableIntStateOf(if (yearMode) cy else ui.selectedYear) }
+    var direction by remember { mutableIntStateOf(0) }
+    val step = if (yearMode) YEARS_PER_PAGE else 1
+    val canForward = page < cy
+
+    PulchiBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            Modifier
+                .padding(start = 20.dp, end = 20.dp, bottom = 24.dp)
+                .navigationBarsPadding()
+        ) {
+            Text(
+                stringResource(if (yearMode) R.string.st2_choose_year else R.string.st2_choose_month),
+                style = MaterialTheme.typography.titleLarge,
+                color = colors.contentPrimary,
+                modifier = Modifier.semantics { heading() }
+            )
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                NavButton(
+                    Icons.Rounded.ChevronLeft,
+                    stringResource(R.string.st2_prev_year),
+                    enabled = true
+                ) { haptics.tick(); direction = -1; page -= step }
+                Text(
+                    if (yearMode) "${page - YEARS_PER_PAGE + 1} – $page" else page.toString(),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = colors.contentPrimary,
+                    modifier = Modifier
+                        .weight(1f)
+                        .semantics { liveRegion = LiveRegionMode.Polite },
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+                NavButton(
+                    Icons.Rounded.ChevronRight,
+                    stringResource(R.string.st2_next_year),
+                    enabled = canForward
+                ) { haptics.tick(); direction = 1; page = minOf(page + step, cy) }
             }
-
-            item(key = "categories") {
-                StaggerIn(index = 2, enabled = stagger) { CategoriesCard(ui) }
-            }
-
-            item(key = "trend") {
-                StaggerIn(index = 3, enabled = stagger) { TrendCard(ui) }
-            }
-
-            if (ui.totalSpentMinor > 0L) {
-                item(key = "rhythm") {
-                    StaggerIn(index = 4, enabled = stagger) { RhythmCard(ui) }
-                }
-            }
-
-            item(key = "networth") {
-                StaggerIn(index = 5, enabled = stagger) { NetWorthCard(ui) }
-            }
-
-            if (ui.topPayees.isNotEmpty()) {
-                item(key = "payees") {
-                    StaggerIn(index = 6, enabled = stagger) { PayeesCard(ui) }
+            Spacer(Modifier.height(16.dp))
+            AnimatedContent(
+                targetState = page,
+                transitionSpec = {
+                    if (reduced) fadeIn(tween(120)) togetherWith fadeOut(tween(80))
+                    else (slideInHorizontally(PulchiMotionSpecs.smooth()) { w -> direction * w / 3 } + fadeIn(PulchiMotionSpecs.enterTween(200))) togetherWith
+                        (slideOutHorizontally(PulchiMotionSpecs.exitTween(160)) { w -> -direction * w / 3 } + fadeOut(PulchiMotionSpecs.exitTween(120)))
+                },
+                label = "picker_page"
+            ) { p ->
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (row in 0 until 4) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            for (col in 0 until 3) {
+                                val i = row * 3 + col
+                                if (yearMode) {
+                                    val y = p - YEARS_PER_PAGE + 1 + i
+                                    PickerCell(
+                                        label = y.toString(),
+                                        selected = y == ui.selectedYear,
+                                        current = y == cy,
+                                        enabled = y <= cy,
+                                        modifier = Modifier.weight(1f)
+                                    ) { haptics.tick(); onPickYear(y) }
+                                } else {
+                                    val m = i + 1
+                                    val startsInFuture = if (ui.period == AnalyticsPeriod.CYCLE) {
+                                        getMonthRange(p, m, ui.monthStartDay).first > now
+                                    } else p * 12 + m > cy * 12 + cm
+                                    PickerCell(
+                                        label = shortMonthName(m),
+                                        selected = p == ui.selectedYear && m == ui.selectedMonth,
+                                        current = p == cy && m == cm,
+                                        enabled = !startsInFuture,
+                                        contentDescription = formatMonthYear(p, m),
+                                        modifier = Modifier.weight(1f)
+                                    ) { haptics.tick(); onPickMonth(p, m) }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun PickerCell(
+    label: String,
+    selected: Boolean,
+    current: Boolean,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    contentDescription: String = label,
+    onClick: () -> Unit
+) {
+    val colors = PulchiTheme.colors
+    val interaction = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(18.dp)
+    var m = modifier
+        .height(52.dp)
+        .pulchiPressScale(interaction, 0.92f)
+    m = when {
+        selected -> m.clip(shape)
+            .background(Brush.verticalGradient(listOf(colors.accentPrimary, colors.accentButtonFill)))
+            .border(0.75.dp, Color.White.copy(alpha = 0.4f), shape)
+        current -> m.glass(shape = shape, elevation = 0.dp).border(1.5.dp, colors.accentPrimary.copy(alpha = 0.7f), shape)
+        else -> m.glass(shape = shape, elevation = 0.dp)
+    }
+    Box(
+        modifier = m
+            .clip(shape)
+            .semantics {
+                this.selected = selected
+                this.contentDescription = contentDescription
+            }
+            .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = if (selected || current) FontWeight.SemiBold else FontWeight.Medium),
+            color = when {
+                selected -> Color.White
+                !enabled -> colors.contentDisabled
+                current -> colors.accentPrimary
+                else -> colors.contentPrimary
+            },
+            maxLines = 1
+        )
+    }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Content
+// ─────────────────────────────────────────────────────────────────────────────
+
+@Composable
+private fun StatsContent(
+    ui: AnalyticsUiState,
+    stagger: Boolean,
+    listState: androidx.compose.foundation.lazy.LazyListState
+) {
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 112.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item(key = "hero") {
+            StaggerIn(index = 0, enabled = stagger) { SpendHeroCard(ui) }
+        }
+
+        if (ui.insights.isNotEmpty()) {
+            item(key = "insights") {
+                StaggerIn(index = 1, enabled = stagger) { InsightsCard(ui.insights) }
+            }
+        }
+
+        item(key = "categories") {
+            StaggerIn(index = 2, enabled = stagger) { CategoriesCard(ui) }
+        }
+
+        item(key = "trend") {
+            StaggerIn(index = 3, enabled = stagger) { TrendCard(ui) }
+        }
+
+        if (ui.totalSpentMinor > 0L) {
+            item(key = "rhythm") {
+                StaggerIn(index = 4, enabled = stagger) { RhythmCard(ui) }
+            }
+        }
+
+        item(key = "networth") {
+            StaggerIn(index = 5, enabled = stagger) { NetWorthCard(ui) }
+        }
+
+        if (ui.topPayees.isNotEmpty()) {
+            item(key = "payees") {
+                StaggerIn(index = 6, enabled = stagger) { PayeesCard(ui) }
+            }
+        }
+    }
+}
+
+/** Card heading with a small tag naming the period its numbers belong to. */
+@Composable
+private fun CardTitle(title: String, tag: String?) {
+    val colors = PulchiTheme.colors
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleLarge,
+            color = colors.contentPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .weight(1f)
+                .semantics { heading() }
+        )
+        if (!tag.isNullOrBlank()) {
+            Spacer(Modifier.width(8.dp))
+            PeriodTag(tag)
+        }
+    }
+}
+
+@Composable
+private fun PeriodTag(text: String) {
+    val colors = PulchiTheme.colors
+    Text(
+        text,
+        style = MaterialTheme.typography.labelMedium,
+        color = colors.accentPrimary,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(colors.accentPrimary.copy(alpha = 0.12f))
+            .padding(horizontal = 10.dp, vertical = 4.dp)
+    )
 }
 
 /** Formats money for display; hiding keeps the text's size via [privacyRedact]. */
@@ -202,13 +772,6 @@ private fun Amount(
         overflow = TextOverflow.Ellipsis,
         modifier = modifier.privacyRedact(ui.privacyMasked, color.copy(alpha = 0.16f))
     )
-}
-
-@Composable
-private fun periodLabel(ui: AnalyticsUiState): String = when (ui.period) {
-    AnalyticsPeriod.WEEK -> stringResource(R.string.st_last_7_days)
-    AnalyticsPeriod.YEAR -> ui.selectedYear.toString()
-    else -> "${shortMonthName(ui.selectedMonth)} ${ui.selectedYear}"
 }
 
 @Composable
@@ -234,7 +797,8 @@ private fun bucketLabel(ui: AnalyticsUiState, index: Int): String {
         SimpleDateFormat("LLLL", locale).format(cal.time).replaceFirstChar { it.titlecase(locale) }
     } else {
         val pattern = android.text.format.DateFormat.getBestDateTimePattern(locale, "EEEMMMd")
-        SimpleDateFormat(pattern, locale).format(Date(ui.periodStartMs + index * DAY_MS + DAY_MS / 2)).replaceFirstChar { it.titlecase(locale) }
+        val day = Calendar.getInstance().apply { timeInMillis = ui.periodStartMs; add(Calendar.DAY_OF_YEAR, index); set(Calendar.HOUR_OF_DAY, 12) }
+        SimpleDateFormat(pattern, locale).format(day.time).replaceFirstChar { it.titlecase(locale) }
     }
 }
 
@@ -243,40 +807,34 @@ private fun bucketLabel(ui: AnalyticsUiState, index: Int): String {
 // ─────────────────────────────────────────────────────────────────────────────
 
 @Composable
-private fun SpendHeroCard(ui: AnalyticsUiState, onSwipePrev: () -> Unit, onSwipeNext: () -> Unit) {
+private fun SpendHeroCard(ui: AnalyticsUiState) {
     val colors = PulchiTheme.colors
     val projected = projectedSpend(ui)
     val inProgress = ui.paceCumulativeMinor.size in MIN_PROJECTION_BUCKETS until ui.paceTotalBuckets
     var scrub by remember(ui.paceCumulativeMinor, ui.period) { mutableStateOf<Int?>(null) }
     val scrubbed = scrub?.takeIf { it in ui.paceCumulativeMinor.indices }
+    val current = ui.isCurrent()
 
     PulchiSurfaceCard(
         containerColor = colors.accentSubtle,
         strong = true,
         shape = RoundedCornerShape(32.dp),
-        contentPadding = PaddingValues(20.dp),
-        modifier = Modifier.pointerInput(Unit) {
-            // Horizontal swipe on the card's header area steps months (the chart consumes its own drags).
-            var total = 0f
-            detectHorizontalDragGestures(
-                onDragStart = { total = 0f },
-                onDragEnd = {
-                    if (total > 120f) onSwipePrev() else if (total < -120f) onSwipeNext()
-                }
-            ) { _, dx -> total += dx }
-        }
+        contentPadding = PaddingValues(20.dp)
     ) {
-        // Fixed-height header row: label ↔ scrubbed date swap in place.
+        // Fixed-height header row: "Spent in December" ↔ scrubbed date swap in place.
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 30.dp)) {
             Text(
-                if (scrubbed != null) bucketLabel(ui, scrubbed) else stringResource(R.string.st_spent),
+                if (scrubbed != null) bucketLabel(ui, scrubbed) else spentTitle(ui),
                 style = MaterialTheme.typography.titleMedium,
                 color = colors.contentPrimary.copy(alpha = 0.78f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { heading() }
             )
             if (scrubbed == null && ui.prevSpentMinor > 0L && ui.totalSpentMinor > 0L) {
+                Spacer(Modifier.width(8.dp))
                 DeltaPill(current = ui.totalSpentMinor, previous = ui.prevSpentMinor, label = comparisonLabel(ui))
             }
         }
@@ -287,7 +845,7 @@ private fun SpendHeroCard(ui: AnalyticsUiState, onSwipePrev: () -> Unit, onSwipe
             colors.contentPrimary
         )
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(12.dp))
         if (ui.paceCumulativeMinor.isNotEmpty() && ui.totalSpentMinor > 0L) {
             PaceChart(
                 cumulative = ui.paceCumulativeMinor,
@@ -297,18 +855,24 @@ private fun SpendHeroCard(ui: AnalyticsUiState, onSwipePrev: () -> Unit, onSwipe
                 scrubIndex = scrubbed,
                 onScrub = { scrub = it }
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(20.dp)) {
                 LegendDot(colors.accentPrimary)
-                Text(" " + stringResource(R.string.st_now), style = MaterialTheme.typography.labelMedium, color = colors.contentSecondary)
+                Text(
+                    " " + if (current) stringResource(R.string.st_now) else periodShortName(ui),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.contentSecondary,
+                    maxLines = 1
+                )
                 if (ui.prevSpentMinor > 0L) {
-                    Spacer(Modifier.width(14.dp))
+                    Spacer(Modifier.width(12.dp))
                     LegendDot(colors.contentSecondary.copy(alpha = 0.6f))
                     Text(
                         " " + (if (ui.period == AnalyticsPeriod.WEEK) stringResource(R.string.st_last_week_legend)
                             else ui.prevLabel.replaceFirstChar { it.titlecase(Locale.getDefault()) }),
                         style = MaterialTheme.typography.labelMedium,
-                        color = colors.contentSecondary
+                        color = colors.contentSecondary,
+                        maxLines = 1
                     )
                 }
                 Spacer(Modifier.weight(1f))
@@ -327,7 +891,7 @@ private fun SpendHeroCard(ui: AnalyticsUiState, onSwipePrev: () -> Unit, onSwipe
                 .height(1.dp)
                 .background(colors.contentTertiary.copy(alpha = 0.22f))
         )
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             HeroMetric(stringResource(R.string.st_income), Modifier.weight(1f)) {
                 Amount(ui, ui.totalIncomeMinor, MaterialTheme.typography.titleMedium, colors.positive)
@@ -459,7 +1023,7 @@ private fun CategoriesCard(ui: AnalyticsUiState) {
     val segments = ui.donutSegments.map { it.copy(label = displayCategoryName(it.label)) }
 
     PulchiSurfaceCard {
-        Text(stringResource(R.string.st_categories), style = MaterialTheme.typography.titleLarge, color = colors.contentPrimary)
+        CardTitle(stringResource(R.string.st_categories), periodShortName(ui))
         if (spent.isEmpty()) {
             PulchiEmptyState(
                 title = stringResource(R.string.st_nothing_spent),
@@ -468,7 +1032,7 @@ private fun CategoriesCard(ui: AnalyticsUiState) {
             )
             return@PulchiSurfaceCard
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
 
         val selectedIdx = ui.donutSegments.indexOfFirst { it.label == selectedName }
         DonutChart(
@@ -483,7 +1047,7 @@ private fun CategoriesCard(ui: AnalyticsUiState) {
             onSelect = { i -> selectedName = ui.donutSegments.getOrNull(i)?.label },
             modifier = Modifier.fillMaxWidth()
         )
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(16.dp))
 
         val visible = if (showAll) spent else spent.take(5)
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -572,7 +1136,11 @@ private fun TrendCard(ui: AnalyticsUiState) {
     var view by rememberSaveable { mutableStateOf(TrendView.SPENDING) }
     val labels = TrendView.entries.associateWith { stringResource(it.labelRes) }
     PulchiSurfaceCard {
-        Text(stringResource(R.string.st_trend), style = MaterialTheme.typography.titleLarge, color = colors.contentPrimary)
+        val span = if (view == TrendView.SPENDING) ui.barData.map { it.label } else ui.dualLineData.map { it.label }
+        CardTitle(
+            stringResource(R.string.st_trend),
+            if (span.size >= 2) stringResource(R.string.st2_last_months, span.first(), span.last()) else null
+        )
         Spacer(Modifier.height(12.dp))
         PulchiSegmentedControl(
             options = TrendView.entries,
@@ -580,7 +1148,7 @@ private fun TrendCard(ui: AnalyticsUiState) {
             onOptionSelected = { view = it },
             labelFor = { labels.getValue(it) }
         )
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(16.dp))
         Box(Modifier.fillMaxWidth().height(232.dp)) {
             AnimatedContent(
                 targetState = view,
@@ -631,7 +1199,7 @@ private fun RhythmCard(ui: AnalyticsUiState) {
     }
 
     PulchiSurfaceCard {
-        Text(stringResource(R.string.st_rhythm), style = MaterialTheme.typography.titleLarge, color = colors.contentPrimary)
+        CardTitle(stringResource(R.string.st_rhythm), periodShortName(ui))
         // Fixed one-line caption: tapping bars / days swaps text in place.
         Text(
             caption.orEmpty(),
@@ -652,7 +1220,7 @@ private fun RhythmCard(ui: AnalyticsUiState) {
             }
         )
         if (showCalendar) {
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(16.dp))
             CalendarHeatmap(
                 year = ui.selectedYear,
                 month = ui.selectedMonth,
@@ -675,21 +1243,32 @@ private fun NetWorthCard(ui: AnalyticsUiState) {
     val colors = PulchiTheme.colors
     val nw = ui.netWorth
     PulchiSurfaceCard {
-        Text(stringResource(R.string.st_net_worth), style = MaterialTheme.typography.titleMedium, color = colors.contentSecondary)
+        // Net worth is a balance, not a period total — tag it "Today" so it isn't read as December's.
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Text(
+                stringResource(R.string.st_net_worth),
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.contentSecondary,
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { heading() }
+            )
+            PeriodTag(stringResource(R.string.main_today))
+        }
         Amount(ui, nw.netWorthBaseMinor, MaterialTheme.typography.headlineLarge, colors.contentPrimary)
         if (ui.netWorthHistoryMinor.size >= 2) {
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             NetWorthLineChart(pointsMinor = ui.netWorthHistoryMinor)
         }
         if (nw.totalAssetsMinor > 0L || nw.totalLiabilitiesMinor > 0L) {
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
             ShareStrip(
                 shares = listOf(
                     nw.totalAssetsMinor.coerceAtLeast(0L).toFloat() to colors.accentPrimary,
                     nw.totalLiabilitiesMinor.coerceAtLeast(0L).toFloat() to colors.negative
                 )
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             Row {
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                     LegendDot(colors.accentPrimary)
@@ -717,9 +1296,9 @@ private fun PayeesCard(ui: AnalyticsUiState) {
     val colors = PulchiTheme.colors
     val top = ui.topPayees.maxOfOrNull { it.totalMinor }?.coerceAtLeast(1L) ?: 1L
     PulchiSurfaceCard {
-        Text(stringResource(R.string.st_top_places), style = MaterialTheme.typography.titleLarge, color = colors.contentPrimary)
+        CardTitle(stringResource(R.string.st_top_places), periodShortName(ui))
         Spacer(Modifier.height(12.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             ui.topPayees.forEachIndexed { i, p ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(

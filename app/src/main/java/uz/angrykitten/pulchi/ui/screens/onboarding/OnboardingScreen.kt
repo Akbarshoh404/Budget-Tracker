@@ -41,6 +41,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -59,6 +60,8 @@ import uz.angrykitten.pulchi.ui.components.PulchiPrimaryButton
 import uz.angrykitten.pulchi.ui.components.PulchiSecondaryButton
 import uz.angrykitten.pulchi.ui.components.PulchiSurfaceCard
 import uz.angrykitten.pulchi.ui.glass.glass
+import uz.angrykitten.pulchi.ui.motion.LocalPulchiReducedMotion
+import uz.angrykitten.pulchi.ui.motion.pulchiPopIn
 import uz.angrykitten.pulchi.ui.theme.PulchiTheme
 import uz.angrykitten.pulchi.ui.theme.pulchiAmbientGlow
 
@@ -101,15 +104,19 @@ fun OnboardingScreen(
                 .weight(1f)
                 .fillMaxWidth()
         ) { page ->
+            // Signed distance of this page from the settled position: drives the parallax.
+            val pageOffset = { (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction }
             when (page) {
                 0 -> OnboardingPage(
                     icon = Icons.Rounded.Shield,
                     showLogo = true,
+                    pageOffset = pageOffset,
                     headline = stringResource(R.string.set_onb_private_title),
                     line = stringResource(R.string.set_onb_private_line)
                 )
                 1 -> OnboardingPage(
                     icon = Icons.Rounded.CurrencyExchange,
+                    pageOffset = pageOffset,
                     headline = stringResource(R.string.set_onb_currency_title),
                     line = stringResource(R.string.set_onb_currency_line)
                 ) {
@@ -122,6 +129,7 @@ fun OnboardingScreen(
                 }
                 else -> OnboardingPage(
                     icon = Icons.Rounded.Savings,
+                    pageOffset = pageOffset,
                     headline = stringResource(R.string.set_onb_budget_title),
                     line = stringResource(R.string.set_onb_budget_line)
                 ) {
@@ -180,9 +188,11 @@ private fun OnboardingPage(
     headline: String,
     line: String,
     showLogo: Boolean = false,
+    pageOffset: () -> Float = { 0f },
     content: @Composable ColumnScope.() -> Unit = {}
 ) {
     val colors = PulchiTheme.colors
+    val reduced = LocalPulchiReducedMotion.current
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -193,6 +203,18 @@ private fun OnboardingPage(
         Box(
             modifier = Modifier
                 .size(168.dp)
+                // Hero lags behind the swipe and shrinks a touch — depth without extra chrome.
+                .graphicsLayer {
+                    if (!reduced) {
+                        val o = pageOffset()
+                        translationX = o * size.width * 0.45f
+                        val sc = 1f - 0.14f * kotlin.math.abs(o).coerceAtMost(1f)
+                        scaleX = sc
+                        scaleY = sc
+                        alpha = 1f - 0.5f * kotlin.math.abs(o).coerceAtMost(1f)
+                    }
+                }
+                .pulchiPopIn()
                 .pulchiAmbientGlow(colors.accentPrimary, peakAlpha = 0.14f),
             contentAlignment = Alignment.Center
         ) {

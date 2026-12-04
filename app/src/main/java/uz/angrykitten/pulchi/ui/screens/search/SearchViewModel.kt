@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import uz.angrykitten.pulchi.R
 import uz.angrykitten.pulchi.data.datastore.UserPreferences
+import uz.angrykitten.pulchi.data.fx.BaseCurrencyConverter
+import uz.angrykitten.pulchi.data.fx.CurrencySnapshot
 import uz.angrykitten.pulchi.data.repository.CategoryTagRepository
 import uz.angrykitten.pulchi.data.repository.TransactionRepository
 import uz.angrykitten.pulchi.data.repository.WalletRepository
@@ -43,15 +45,21 @@ data class SearchUiState(
     val selectedWalletId: Long? = null,
     val selectedDateRange: SearchDateRange = SearchDateRange.ALL,
     val currencySymbol: String = "$",
-    val privacyMasked: Boolean = false
-)
+    val privacyMasked: Boolean = false,
+    /** Each result's amount in the base currency — use for summary/day totals. */
+    val baseAmountById: Map<Long, Long> = emptyMap()
+) {
+    /** Base-currency amount of [tx] (falls back to the raw wallet amount). */
+    fun baseMinor(tx: Transaction): Long = baseAmountById[tx.id] ?: tx.amountMinor
+}
 
 @HiltViewModel
 class SearchViewModel @Inject constructor(
     private val transactionRepository: TransactionRepository,
     private val categoryTagRepository: CategoryTagRepository,
     private val walletRepository: WalletRepository,
-    private val prefs: UserPreferences
+    private val prefs: UserPreferences,
+    private val baseConverter: BaseCurrencyConverter
 ) : ViewModel() {
 
     private val _query = MutableStateFlow("")
@@ -78,7 +86,8 @@ class SearchViewModel @Inject constructor(
         categoryTagRepository.getAllTags(),
         transactionRepository.getSavedSearches(),
         prefs.currencySymbol,
-        prefs.privacyModeEnabled
+        prefs.privacyModeEnabled,
+        baseConverter.snapshot
     ) { values ->
         val params = values[0] as FilterParams
         @Suppress("UNCHECKED_CAST")
@@ -93,6 +102,7 @@ class SearchViewModel @Inject constructor(
         val saved = values[5] as List<SavedSearch>
         val currency = values[6] as String
         val privacy = values[7] as Boolean
+        val fx = values[8] as CurrencySnapshot
 
         val catMap = cats.associateBy { it.id }
         val walletMap = wallets.associateBy { it.id }
@@ -110,7 +120,8 @@ class SearchViewModel @Inject constructor(
             selectedWalletId = params.walletId,
             selectedDateRange = params.dateRange,
             currencySymbol = currency,
-            privacyMasked = privacy
+            privacyMasked = privacy,
+            baseAmountById = filtered.associate { it.id to fx.baseMinor(it) }
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SearchUiState())
 

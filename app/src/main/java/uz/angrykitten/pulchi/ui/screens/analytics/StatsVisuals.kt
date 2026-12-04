@@ -323,11 +323,14 @@ fun ThinBar(
     height: Dp = 6.dp
 ) {
     val colors = PulchiTheme.colors
-    val animated by animateFloatAsState(
-        targetValue = fraction.coerceIn(0f, 1f),
-        animationSpec = PulchiMotionSpecs.smooth(),
-        label = "thin_bar"
-    )
+    val reduced = LocalPulchiReducedMotion.current
+    val target = fraction.coerceIn(0f, 1f)
+    // Grows from empty when first shown (e.g. after switching period), then follows changes.
+    val anim = remember { Animatable(if (reduced) target else 0f) }
+    LaunchedEffect(target, reduced) {
+        if (reduced) anim.snapTo(target) else anim.animateTo(target, PulchiMotionSpecs.smooth())
+    }
+    val animated = anim.value
     Box(
         modifier = modifier
             .fillMaxWidth()

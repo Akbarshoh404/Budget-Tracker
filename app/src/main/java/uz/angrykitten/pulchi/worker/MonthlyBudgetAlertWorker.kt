@@ -11,6 +11,7 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.flow.first
 import uz.angrykitten.pulchi.R
+import uz.angrykitten.pulchi.data.fx.BaseCurrencyConverter
 import uz.angrykitten.pulchi.data.repository.BudgetRepository
 import uz.angrykitten.pulchi.domain.model.TransactionType
 import java.util.Calendar
@@ -36,7 +37,8 @@ object BudgetAlertEvaluator {
 class MonthlyBudgetAlertWorker @AssistedInject constructor(
     @Assisted context: Context,
     @Assisted params: WorkerParameters,
-    private val repository: BudgetRepository
+    private val repository: BudgetRepository,
+    private val baseConverter: BaseCurrencyConverter
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
@@ -58,7 +60,9 @@ class MonthlyBudgetAlertWorker @AssistedInject constructor(
             set(Calendar.MILLISECOND, 0)
         }.timeInMillis
 
-        val transactions = repository.getTransactionsByMonth(monthStart, monthEnd).first()
+        // Limits are in the base currency; convert each tx from its wallet's currency.
+        val fx = baseConverter.current()
+        val transactions = fx.toBase(repository.getTransactionsByMonth(monthStart, monthEnd).first())
         val totalExpenses = transactions
             .filter { it.type == TransactionType.EXPENSE }
             .sumOf { it.amountMinor } / 100.0

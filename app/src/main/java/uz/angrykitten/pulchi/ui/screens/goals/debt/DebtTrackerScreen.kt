@@ -1,4 +1,7 @@
 package uz.angrykitten.pulchi.ui.screens.goals.debt
+import androidx.compose.foundation.layout.Box
+
+import uz.angrykitten.pulchi.ui.motion.pulchiAnimateItem
 
 import uz.angrykitten.pulchi.ui.components.PulchiToastHost
 import uz.angrykitten.pulchi.ui.components.cleanAmountInput
@@ -89,16 +92,18 @@ fun DebtTrackerScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item(key = "header") {
-                PulchiScreenHeader(
-                    title = stringResource(R.string.goals_tab_loans),
-                    onBack = onBack,
-                    actions = {
-                        PulchiAddButton(
-                            contentDescription = stringResource(R.string.loan_new),
-                            onClick = { showAddSheet = true }
-                        )
-                    }
-                )
+                Box(pulchiAnimateItem()) {
+                    PulchiScreenHeader(
+                        title = stringResource(R.string.goals_tab_loans),
+                        onBack = onBack,
+                        actions = {
+                            PulchiAddButton(
+                                contentDescription = stringResource(R.string.loan_new),
+                                onClick = { showAddSheet = true }
+                            )
+                        }
+                    )
+                }
             }
 
             lendBorrowItems(

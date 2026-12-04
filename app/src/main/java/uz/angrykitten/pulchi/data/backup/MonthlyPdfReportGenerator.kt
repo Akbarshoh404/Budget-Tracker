@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import androidx.core.content.FileProvider
+import uz.angrykitten.pulchi.data.fx.CurrencySnapshot
 import uz.angrykitten.pulchi.domain.model.Category
 import uz.angrykitten.pulchi.domain.model.Money
 import uz.angrykitten.pulchi.domain.model.MoneyFormatter
@@ -23,8 +24,13 @@ object MonthlyPdfReportGenerator {
         title: String,
         currencySymbol: String,
         transactions: List<Transaction>,
-        categoriesById: Map<Long, Category>
+        categoriesById: Map<Long, Category>,
+        /** Converts wallet-currency amounts to [currencySymbol]; null = amounts already in base. */
+        fx: CurrencySnapshot? = null
     ): Uri {
+        // Every figure in the report is labelled with the base symbol, so convert first.
+        @Suppress("NAME_SHADOWING")
+        val transactions = fx?.toBase(transactions) ?: transactions
         val doc = PdfDocument()
         val pageInfo = PdfDocument.PageInfo.Builder(595, 842, 1).create()
         val page = doc.startPage(pageInfo)

@@ -1,6 +1,8 @@
 package uz.angrykitten.pulchi.ui.screens.transactions
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -24,6 +26,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,6 +56,11 @@ import uz.angrykitten.pulchi.ui.components.PulchiScreenHeader
 import uz.angrykitten.pulchi.ui.components.PulchiSecondaryButton
 import uz.angrykitten.pulchi.ui.components.PulchiSettingsRow
 import uz.angrykitten.pulchi.ui.components.PulchiSurfaceCard
+import uz.angrykitten.pulchi.ui.components.txHeroBadgeKey
+import uz.angrykitten.pulchi.ui.motion.PulchiHero
+import uz.angrykitten.pulchi.ui.motion.pulchiSharedElement
+import uz.angrykitten.pulchi.ui.motion.pulchiStaggerIn
+import uz.angrykitten.pulchi.ui.motion.rememberPulchiIntro
 import uz.angrykitten.pulchi.ui.theme.PulchiTheme
 import uz.angrykitten.pulchi.ui.util.displayName
 import uz.angrykitten.pulchi.ui.util.formatShortDate
@@ -71,10 +79,18 @@ fun TransactionDetailScreen(
     var tags by remember { mutableStateOf<List<Tag>>(emptyList()) }
     var showEditSheet by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
+    // Don't flash "not found" during the first lookup.
+    var loaded by remember { mutableStateOf(false) }
 
     LaunchedEffect(transactionId, showEditSheet) {
         transaction = viewModel.getTransactionById(transactionId)
+        loaded = true
         tags = viewModel.getTagsForTransaction(transactionId).first()
+    }
+    val playIntro = rememberPulchiIntro()
+    // Release the hero once this screen (and its pop transition) is gone.
+    DisposableEffect(transactionId) {
+        onDispose { if (PulchiHero.activeTxId == transactionId) PulchiHero.activeTxId = null }
     }
 
     val tx = transaction
@@ -109,7 +125,9 @@ fun TransactionDetailScreen(
                 }
             )
 
-            if (tx == null) {
+            if (tx == null && !loaded) {
+                Spacer(Modifier.weight(1f))
+            } else if (tx == null) {
                 PulchiEmptyState(
                     icon = Icons.Rounded.SearchOff,
                     title = stringResource(R.string.main_not_found),
@@ -145,6 +163,7 @@ fun TransactionDetailScreen(
                 ) {
                     // ── Hero amount ──
                     PulchiSurfaceCard(
+                        modifier = Modifier.pulchiStaggerIn(0, playIntro),
                         containerColor = colors.accentSubtle,
                         strong = true,
                         shape = RoundedCornerShape(32.dp),
@@ -168,13 +187,17 @@ fun TransactionDetailScreen(
                                 icon = if (isTransfer) Icons.Rounded.SwapHoriz else PulchiIconMapper.categoryIcon(category),
                                 tint = heroTint,
                                 size = 52.dp,
-                                iconSize = 26.dp
+                                iconSize = 26.dp,
+                                modifier = Modifier.pulchiSharedElement(txHeroBadgeKey(tx.id))
                             )
                         }
                     }
 
                     // ── Details ──
-                    PulchiSurfaceCard(contentPadding = PaddingValues(vertical = 6.dp)) {
+                    PulchiSurfaceCard(
+                        modifier = Modifier.pulchiStaggerIn(1, playIntro).animateContentSize(),
+                        contentPadding = PaddingValues(vertical = 6.dp)
+                    ) {
                         val divider = colors.contentPrimary.copy(alpha = 0.08f)
                         if (!isTransfer) {
                             PulchiSettingsRow(
@@ -239,7 +262,7 @@ fun TransactionDetailScreen(
                 }
 
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().pulchiStaggerIn(2, playIntro),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {

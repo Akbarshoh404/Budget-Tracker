@@ -128,6 +128,12 @@ import uz.angrykitten.pulchi.ui.screens.transactions.TransactionsScreen
 import uz.angrykitten.pulchi.ui.screens.wallets.WalletsScreen
 import uz.angrykitten.pulchi.ui.motion.LocalPulchiHaptics
 import uz.angrykitten.pulchi.ui.motion.LocalPulchiReducedMotion
+import uz.angrykitten.pulchi.ui.motion.LocalPulchiNavAnimatedScope
+import uz.angrykitten.pulchi.ui.motion.LocalPulchiSharedTransitionScope
+import uz.angrykitten.pulchi.ui.motion.pulchiPopIn
+import uz.angrykitten.pulchi.ui.motion.PulchiHero
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material.icons.rounded.CheckCircle
 import uz.angrykitten.pulchi.ui.motion.PulchiMotionSpecs
 import uz.angrykitten.pulchi.ui.theme.PulchiTheme
 import uz.angrykitten.pulchi.ui.theme.pulchiPressScale
@@ -192,7 +198,7 @@ fun PulchiApp(
                 modifier = Modifier.align(Alignment.BottomCenter),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                SnackbarHost(snackbarHostState)
+                SnackbarHost(snackbarHostState) { data -> PulchiSavedToast(data.visuals.message) }
                 AnimatedVisibility(
                     visible = showBottomBar,
                     enter = slideInVertically(spring(dampingRatio = 0.8f, stiffness = 380f)) { it } + fadeIn(),
@@ -207,15 +213,17 @@ fun PulchiApp(
         }
     ) {
         val innerPadding = PaddingValues(0.dp)
+        val reducedMotion = LocalPulchiReducedMotion.current
         SharedTransitionLayout {
+          CompositionLocalProvider(LocalPulchiSharedTransitionScope provides this) {
             NavHost(
                 navController = navController,
                 startDestination = if (showOnboarding) Screen.Onboarding.route else Screen.Home.route,
                 modifier = Modifier.padding(innerPadding),
-                enterTransition = { pulchiEnter(initialState.destination.route, targetState.destination.route, push = true) },
-                exitTransition = { pulchiExit(initialState.destination.route, targetState.destination.route, push = true) },
-                popEnterTransition = { pulchiEnter(initialState.destination.route, targetState.destination.route, push = false) },
-                popExitTransition = { pulchiExit(initialState.destination.route, targetState.destination.route, push = false) }
+                enterTransition = { pulchiEnter(initialState.destination.route, targetState.destination.route, push = true, reduced = reducedMotion) },
+                exitTransition = { pulchiExit(initialState.destination.route, targetState.destination.route, push = true, reduced = reducedMotion) },
+                popEnterTransition = { pulchiEnter(initialState.destination.route, targetState.destination.route, push = false, reduced = reducedMotion) },
+                popExitTransition = { pulchiExit(initialState.destination.route, targetState.destination.route, push = false, reduced = reducedMotion) }
             ) {
                 composable(Screen.Onboarding.route) {
                     OnboardingScreen(
@@ -227,14 +235,19 @@ fun PulchiApp(
                     )
                 }
                 composable(Screen.Home.route) {
+                  CompositionLocalProvider(LocalPulchiNavAnimatedScope provides this) {
                     HomeScreen(
                         onSeeAll = { navController.navigate(Screen.Transactions.route) },
                         onNavigateSearch = { navController.navigate(Screen.Search.route) },
                         onNavigateBudgets = { navController.navigate(Screen.Budgets.route) },
                         onNavigateWallets = { navController.navigate(Screen.Wallets.route) },
-                        onOpenTransaction = { id -> navController.navigate(Screen.TransactionDetail.createRoute(id)) },
+                        onOpenTransaction = { id ->
+                            PulchiHero.activeTxId = id
+                            navController.navigate(Screen.TransactionDetail.createRoute(id))
+                        },
                         onQuickAdd = { showAddSheet = true }
                     )
+                  }
                 }
                 composable(Screen.Analytics.route) { AnalyticsScreen() }
                 composable(Screen.Goals.route) {
@@ -250,21 +263,28 @@ fun PulchiApp(
                     RecurringTransactionsScreen(onBack = { navController.popBackStack() })
                 }
                 composable(Screen.Transactions.route) {
+                  CompositionLocalProvider(LocalPulchiNavAnimatedScope provides this) {
                     TransactionsScreen(
                         onBack = { navController.popBackStack() },
                         onNavigateSearch = { navController.navigate(Screen.Search.route) },
-                        onOpenTransaction = { id -> navController.navigate(Screen.TransactionDetail.createRoute(id)) }
+                        onOpenTransaction = { id ->
+                            PulchiHero.activeTxId = id
+                            navController.navigate(Screen.TransactionDetail.createRoute(id))
+                        }
                     )
+                  }
                 }
                 composable(
                     route = Screen.TransactionDetail.route,
                     arguments = listOf(navArgument("txId") { type = NavType.LongType })
                 ) { backStackEntry ->
                     val txId = backStackEntry.arguments?.getLong("txId") ?: return@composable
-                    TransactionDetailScreen(
-                        transactionId = txId,
-                        onBack = { navController.popBackStack() }
-                    )
+                    CompositionLocalProvider(LocalPulchiNavAnimatedScope provides this) {
+                        TransactionDetailScreen(
+                            transactionId = txId,
+                            onBack = { navController.popBackStack() }
+                        )
+                    }
                 }
                 composable(Screen.Budgets.route) {
                     BudgetsScreen(onBack = { navController.popBackStack() })
@@ -276,10 +296,15 @@ fun PulchiApp(
                     )
                 }
                 composable(Screen.Search.route) {
+                  CompositionLocalProvider(LocalPulchiNavAnimatedScope provides this) {
                     SearchScreen(
                         onBack = { navController.popBackStack() },
-                        onTransactionClick = { id -> navController.navigate(Screen.TransactionDetail.createRoute(id)) }
+                        onTransactionClick = { id ->
+                            PulchiHero.activeTxId = id
+                            navController.navigate(Screen.TransactionDetail.createRoute(id))
+                        }
                     )
+                  }
                 }
                 composable(Screen.Settings.route) {
                     SettingsScreen(
@@ -309,6 +334,7 @@ fun PulchiApp(
                     PrivacyPromiseScreen(onBack = { navController.popBackStack() })
                 }
             }
+          }
         }
     }
 
@@ -334,7 +360,8 @@ private const val PushMs = 420
 
 private fun isTab(route: String?) = route in bottomNavRoutes
 
-private fun pulchiEnter(from: String?, to: String?, push: Boolean): EnterTransition {
+private fun pulchiEnter(from: String?, to: String?, push: Boolean, reduced: Boolean = false): EnterTransition {
+    if (reduced) return fadeIn(tween(150))
     if (isTab(from) && isTab(to)) {
         return fadeIn(tween(260, delayMillis = 70, easing = IosEase)) +
             scaleIn(tween(320, easing = IosEase), initialScale = 0.965f)
@@ -349,7 +376,8 @@ private fun pulchiEnter(from: String?, to: String?, push: Boolean): EnterTransit
     }
 }
 
-private fun pulchiExit(from: String?, to: String?, push: Boolean): ExitTransition {
+private fun pulchiExit(from: String?, to: String?, push: Boolean, reduced: Boolean = false): ExitTransition {
+    if (reduced) return fadeOut(tween(120))
     if (isTab(from) && isTab(to)) {
         return fadeOut(tween(140)) + scaleOut(tween(200), targetScale = 1.02f)
     }
@@ -536,6 +564,16 @@ private fun BloomNavTab(
         animationSpec = tween(200),
         label = "tabTint_${tab.route}"
     )
+    // Icon gives a small springy hop when its tab becomes selected (not on first show).
+    val iconScale = remember { Animatable(1f) }
+    var seenSelection by remember { mutableStateOf(isSelected) }
+    LaunchedEffect(isSelected) {
+        if (isSelected && !seenSelection && !reducedMotion) {
+            iconScale.animateTo(1.18f, tween(90, easing = PulchiMotionSpecs.EnterEasing))
+            iconScale.animateTo(1f, spring(dampingRatio = 0.42f, stiffness = 520f))
+        }
+        seenSelection = isSelected
+    }
     Box(
         modifier = Modifier
             .width(width)
@@ -556,7 +594,12 @@ private fun BloomNavTab(
                 imageVector = if (isSelected) tab.activeIcon else tab.inactiveIcon,
                 contentDescription = tab.label,
                 tint = tint,
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier
+                    .size(24.dp)
+                    .graphicsLayer {
+                        scaleX = iconScale.value
+                        scaleY = iconScale.value
+                    }
             )
             if (isSelected) {
                 Spacer(Modifier.width(6.dp))
@@ -566,9 +609,57 @@ private fun BloomNavTab(
                     fontWeight = FontWeight.SemiBold,
                     color = tint,
                     maxLines = 1,
-                    softWrap = false
+                    softWrap = false,
+                    // Fades with the lens while the capsule springs open, instead of popping in.
+                    modifier = Modifier.graphicsLayer { alpha = lensAlpha }
                 )
             }
         }
+    }
+}
+
+// ───────────────────────── Save confirmation toast ─────────────────────────
+
+/** Glass capsule that springs up from 0.92 with a check that pops in a beat later. */
+@Composable
+private fun PulchiSavedToast(message: String) {
+    val colors = PulchiTheme.colors
+    val reduced = LocalPulchiReducedMotion.current
+    val appear = remember { Animatable(if (reduced) 1f else 0f) }
+    LaunchedEffect(Unit) {
+        if (!reduced) appear.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 460f))
+    }
+    Row(
+        modifier = Modifier
+            .padding(horizontal = 24.dp, vertical = 10.dp)
+            .graphicsLayer {
+                val p = appear.value
+                alpha = p.coerceIn(0f, 1f)
+                val s = 0.92f + 0.08f * p
+                scaleX = s
+                scaleY = s
+                translationY = (1f - p) * 12.dp.toPx()
+            }
+            .glass(shape = GlassShapes.capsule, blur = true, elevation = 16.dp)
+            .padding(start = 12.dp, end = 18.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.CheckCircle,
+            contentDescription = null,
+            tint = colors.positive,
+            modifier = Modifier
+                .size(22.dp)
+                .pulchiPopIn(delayMs = 90L)
+        )
+        Text(
+            text = message,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = colors.contentPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }

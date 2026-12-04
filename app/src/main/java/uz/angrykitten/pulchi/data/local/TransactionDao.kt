@@ -42,4 +42,30 @@ interface TransactionDao {
 
     @Query("DELETE FROM transactions WHERE id IN (:ids)")
     suspend fun deleteByIds(ids: List<Long>)
+
+    // ── Wallet deletion helpers (WalletRepository.deleteWallet runs these in one Room transaction) ──
+
+    /** Transactions that use [walletId] as source or transfer target. */
+    @Query("SELECT COUNT(*) FROM transactions WHERE walletId = :walletId OR transferTargetWalletId = :walletId")
+    suspend fun countForWallet(walletId: Long): Int
+
+    @Query("UPDATE transactions SET walletId = :toWalletId WHERE walletId = :fromWalletId")
+    suspend fun moveSourceWallet(fromWalletId: Long, toWalletId: Long)
+
+    @Query("UPDATE transactions SET transferTargetWalletId = :toWalletId WHERE transferTargetWalletId = :fromWalletId")
+    suspend fun moveTransferTargetWallet(fromWalletId: Long, toWalletId: Long)
+
+    /** Tag links of every transaction that would be removed by [deleteSelfTransfers] for [walletId]. */
+    @Query("DELETE FROM transaction_tags WHERE transactionId IN (SELECT id FROM transactions WHERE type = 'TRANSFER' AND walletId = :walletId AND transferTargetWalletId = :walletId)")
+    suspend fun deleteSelfTransferTags(walletId: Long)
+
+    /** Transfers from a wallet to itself (left behind when moving a wallet's history onto its transfer partner). */
+    @Query("DELETE FROM transactions WHERE type = 'TRANSFER' AND walletId = :walletId AND transferTargetWalletId = :walletId")
+    suspend fun deleteSelfTransfers(walletId: Long)
+
+    @Query("DELETE FROM transaction_tags WHERE transactionId IN (SELECT id FROM transactions WHERE walletId = :walletId OR transferTargetWalletId = :walletId)")
+    suspend fun deleteTagsForWallet(walletId: Long)
+
+    @Query("DELETE FROM transactions WHERE walletId = :walletId OR transferTargetWalletId = :walletId")
+    suspend fun deleteForWallet(walletId: Long)
 }

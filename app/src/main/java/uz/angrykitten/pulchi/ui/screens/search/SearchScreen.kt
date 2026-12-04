@@ -35,7 +35,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import uz.angrykitten.pulchi.ui.motion.LocalPulchiReducedMotion
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -253,14 +257,27 @@ fun SearchScreen(
                     .weight(1f)
                     .fillMaxWidth()
             ) {
+                // Crossfade only between the three states (start / no matches / results) —
+                // the results themselves update instantly while typing.
+                val searchState = when {
+                    !hasActiveCriteria -> 0
+                    uiState.results.isEmpty() -> 1
+                    else -> 2
+                }
+                val reducedMotion = LocalPulchiReducedMotion.current
+                Crossfade(
+                    targetState = searchState,
+                    animationSpec = tween(if (reducedMotion) 0 else 180),
+                    label = "searchState"
+                ) { state ->
                 when {
-                    !hasActiveCriteria -> StartState(
+                    state == 0 -> StartState(
                         saved = uiState.savedSearches,
                         onPick = { viewModel.setQuery(it.query) },
                         onRemove = { viewModel.deleteSavedSearch(it) }
                     )
 
-                    uiState.results.isEmpty() -> Box(
+                    state == 1 -> Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(horizontal = ScreenGutter),
@@ -281,7 +298,7 @@ fun SearchScreen(
                         contentPadding = PaddingValues(bottom = 32.dp)
                     ) {
                         item(key = "summary") {
-                            val net = uiState.results.sumOf { netOf(it) }
+                            val net = uiState.results.sumOf { netOf(it, uiState.baseMinor(it)) }
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -307,7 +324,7 @@ fun SearchScreen(
                             stickyHeader(key = "hdr_$dateLabel") {
                                 DayHeader(
                                     label = dateLabel,
-                                    netMinor = txs.sumOf { netOf(it) },
+                                    netMinor = txs.sumOf { netOf(it, uiState.baseMinor(it)) },
                                     currencySymbol = uiState.currencySymbol,
                                     privacyMasked = uiState.privacyMasked
                                 )
@@ -319,6 +336,7 @@ fun SearchScreen(
                                 ) {
                                     Column(Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp))) {
                                         txs.forEachIndexed { idx, tx ->
+                                          key(tx.id) {
                                             val category = categoryMap[tx.categoryId]
                                             val wallet = tx.walletId?.let { walletMap[it] }
                                             PulchiSwipeActions(
@@ -335,6 +353,7 @@ fun SearchScreen(
                                                         currencySymbol = wallet?.currency ?: uiState.currencySymbol,
                                                         walletName = if (wallet != null) displayName(wallet) else null,
                                                         privacyMasked = uiState.privacyMasked,
+                                                        heroTransition = true,
                                                         onClick = { onTransactionClick(tx.id) }
                                                     )
                                                     if (uiState.query.isNotBlank() && tx.note.isNotBlank()) {
@@ -362,12 +381,14 @@ fun SearchScreen(
                                                     color = colors.contentPrimary.copy(alpha = 0.08f)
                                                 )
                                             }
+                                          }
                                         }
                                     }
                                 }
                             }
                         }
                     }
+                }
                 }
             }
         }
@@ -386,9 +407,10 @@ fun SearchScreen(
     }
 }
 
-private fun netOf(tx: Transaction): Long = when (tx.type) {
-    TransactionType.INCOME -> tx.amountMinor
-    TransactionType.EXPENSE -> -tx.amountMinor
+/** [baseMinor] = the tx amount converted to the base currency. */
+private fun netOf(tx: Transaction, baseMinor: Long): Long = when (tx.type) {
+    TransactionType.INCOME -> baseMinor
+    TransactionType.EXPENSE -> -baseMinor
     TransactionType.TRANSFER -> 0L
 }
 

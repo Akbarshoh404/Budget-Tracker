@@ -12,7 +12,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -54,7 +53,8 @@ class ExchangeRateRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val prefs: UserPreferences,
     private val walletDao: WalletDao,
-    @ApplicationScope private val scope: CoroutineScope
+    @ApplicationScope private val scope: CoroutineScope,
+    private val walletAligner: WalletCurrencyAligner
 ) {
     private val _table = MutableStateFlow(RateTable.Bundled)
     val table: StateFlow<RateTable> = _table.asStateFlow()
@@ -80,8 +80,23 @@ class ExchangeRateRepository @Inject constructor(
             loaded.complete(Unit)
             watchConnectivity()
             syncWalletRates()
-            // Base currency changed → every auto wallet's rate to base changes too.
-            prefs.currencySymbol.distinctUntilChanged().drop(1).collect { syncWalletRates() }
+            // Empty wallets created in the wrong currency (e.g. the seeded "$" Cash wallet for a
+            // UZS user) are moved to the base currency once; waits for the wallet to exist.
+            scope.launch {
+                walletAligner.runStartupFixOnce()
+                syncWalletRates()
+            }
+            // Base currency changed → empty wallets follow it, and every auto wallet's rate
+            // to base changes too.
+            var previousBase: String? = null
+            prefs.currencySymbol.distinctUntilChanged().collect { base ->
+                val prev = previousBase
+                previousBase = base
+                if (prev != null) {
+                    walletAligner.onBaseCurrencyChanged(prev, base)
+                    syncWalletRates()
+                }
+            }
         }
     }
 
