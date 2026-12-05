@@ -17,6 +17,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import uz.angrykitten.pulchi.data.datastore.UserPreferences
+import uz.angrykitten.pulchi.data.fx.FxRateSource
 import uz.angrykitten.pulchi.testing.IsolatedPreferences
 import uz.angrykitten.pulchi.data.local.AppDatabase
 import uz.angrykitten.pulchi.data.repository.BackupRepository
@@ -201,6 +202,127 @@ class BackupRoundTripTest {
             PulchiBackupManager.extractJson(zip(big), maxBytes = 1_000)
         }
         assertEquals(10_000, PulchiBackupManager.extractJson(zip(big), maxBytes = 100_000).getString("pad").length)
+    }
+
+    /** 1 $ = 12,500 UZS; anything else is unknown. */
+    private val rates = FxRateSource { from, to ->
+        when {
+            from == to -> 1.0
+            from == "UZS" && to == "$" -> 1.0 / 12_500
+            from == "$" && to == "UZS" -> 12_500.0
+            else -> null
+        }
+    }
+
+    private fun manager(db: AppDatabase) = PulchiBackupManager(BackupRepository.from(db), prefs, fxRates = rates)
+
+    @Test
+    fun `new backups carry the overall budget and replace restores it`(): Unit = runBlocking {
+        prefs.setCurrencySymbol("UZS")
+        prefs.setOverallBudgetMinor(5_000_000_00)
+        val (bytes, _) = manager(source).exportToBytes()
+        val settings = PulchiBackupManager.extractJson(bytes, 1_000_000).getJSONObject("settings")
+        assertEquals(5_000_000_00L, settings.getLong("overallBudgetMinor"))
+        assertEquals("UZS", settings.getString("overallBudgetCurrency"))
+
+        // Device moved to $ with its own budget; replace takes over the backup's base + budget.
+        prefs.setCurrencySymbol("$")
+        prefs.setOverallBudgetMinor(300_00)
+        manager(target).restoreFromBytes(bytes, replaceExisting = true)
+
+        assertEquals("UZS", prefs.currencySymbol.first())
+        assertEquals(5_000_000_00L, prefs.overallBudgetMinor.first())
+    }
+
+    @Test
+    fun `replace restore of a backup without a budget clears the device budget`(): Unit = runBlocking {
+        prefs.setCurrencySymbol("UZS")
+        val (bytes, _) = manager(source).exportToBytes()
+        prefs.setOverallBudgetMinor(1_000_00)
+        manager(target).restoreFromBytes(bytes, replaceExisting = true)
+        assertEquals(0L, prefs.overallBudgetMinor.first())
+    }
+
+    @Test
+    fun `backup budget in another currency is converted to the resulting base`(): Unit = runBlocking {
+        val root = JSONObject().apply {
+            put("schemaVersion", 6)
+            put("settings", JSONObject().put("currencySymbol", "$")
+                .put("overallBudgetMinor", 5_000_000_00L).put("overallBudgetCurrency", "UZS"))
+        }
+        prefs.setCurrencySymbol("UZS")
+        manager(target).restoreFromBytes(zip(root.toString()), replaceExisting = true)
+        assertEquals("$", prefs.currencySymbol.first())
+        assertEquals(400_00L, prefs.overallBudgetMinor.first())
+    }
+
+    @Test
+    fun `old backup without a budget converts the device budget when the base changes`(): Unit = runBlocking {
+        val root = JSONObject().apply {
+            put("schemaVersion", 5)
+            put("settings", JSONObject().put("currencySymbol", "$").put("monthStartDay", 1))
+        }
+        prefs.setCurrencySymbol("UZS")
+        prefs.setOverallBudgetMinor(5_000_000_00)
+        manager(target).restoreFromBytes(zip(root.toString()), replaceExisting = true)
+        assertEquals("$", prefs.currencySymbol.first())
+        assertEquals(400_00L, prefs.overallBudgetMinor.first()) // not 5,000,000 $
+    }
+
+    @Test
+    fun `old backup with an unknown rate keeps the budget amount`(): Unit = runBlocking {
+        val root = JSONObject().apply {
+            put("schemaVersion", 5)
+            put("settings", JSONObject().put("currencySymbol", "XYZ"))
+        }
+        prefs.setCurrencySymbol("UZS")
+        prefs.setOverallBudgetMinor(5_000_000_00)
+        manager(target).restoreFromBytes(zip(root.toString()), replaceExisting = true)
+        assertEquals("XYZ", prefs.currencySymbol.first())
+        assertEquals(5_000_000_00L, prefs.overallBudgetMinor.first())
+    }
+
+    @Test
+    fun `old backup with the same base keeps the device budget`(): Unit = runBlocking {
+        val root = JSONObject().apply {
+            put("schemaVersion", 4)
+            put("settings", JSONObject().put("currencySymbol", "UZS"))
+        }
+        prefs.setCurrencySymbol("UZS")
+        prefs.setOverallBudgetMinor(5_000_000_00)
+        manager(target).restoreFromBytes(zip(root.toString()), replaceExisting = true)
+        assertEquals(5_000_000_00L, prefs.overallBudgetMinor.first())
+    }
+
+    @Test
+    fun `merge fills only an unset budget, converted to the device base`(): Unit = runBlocking {
+        prefs.setCurrencySymbol("UZS")
+        prefs.setOverallBudgetMinor(5_000_000_00)
+        val (bytes, _) = manager(source).exportToBytes()
+
+        prefs.setCurrencySymbol("$")
+        prefs.setOverallBudgetMinor(250_00)
+        manager(target).restoreFromBytes(bytes, replaceExisting = false)
+        assertEquals(250_00L, prefs.overallBudgetMinor.first()) // set budget untouched
+        assertEquals("$", prefs.currencySymbol.first())
+
+        prefs.setOverallBudgetMinor(0)
+        manager(target).restoreFromBytes(bytes, replaceExisting = false)
+        assertEquals(400_00L, prefs.overallBudgetMinor.first())
+    }
+
+    @Test
+    fun `merging the same backup twice keeps split groups apart`(): Unit = runBlocking {
+        seed(source)
+        prefs.setCurrencySymbol("UZS")
+        val (bytes, _) = manager(source).exportToBytes()
+        manager(target).restoreFromBytes(bytes, replaceExisting = false)
+        manager(target).restoreFromBytes(bytes, replaceExisting = false)
+
+        val groups = target.transactionDao().getAllOnce().mapNotNull { it.splitGroupId }.groupBy { it }
+        assertEquals(2, groups.size)
+        assertTrue(groups.values.all { it.size == 2 }) // each restore's two split rows stay together
+        assertTrue("g1" !in groups.keys)
     }
 
     private fun zip(json: String): ByteArray {

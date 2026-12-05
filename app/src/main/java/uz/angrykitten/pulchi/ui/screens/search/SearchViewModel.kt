@@ -1,11 +1,13 @@
 package uz.angrykitten.pulchi.ui.screens.search
 
 import uz.angrykitten.pulchi.data.repository.DeletedTransactions
+import android.content.Context
 import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -38,6 +40,7 @@ import uz.angrykitten.pulchi.domain.model.Transaction
 import uz.angrykitten.pulchi.domain.model.TransactionSearchKey
 import uz.angrykitten.pulchi.domain.model.TransactionType
 import uz.angrykitten.pulchi.domain.model.Wallet
+import uz.angrykitten.pulchi.ui.util.defaultNameRes
 import javax.inject.Inject
 
 enum class SearchDateRange(@StringRes val labelRes: Int, val days: Int?) {
@@ -101,6 +104,7 @@ class SearchViewModel @Inject constructor(
     private val prefs: UserPreferences,
     private val baseConverter: BaseCurrencyConverter,
     private val aggregates: TransactionAggregateRepository,
+    @ApplicationContext private val appContext: Context,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -137,7 +141,12 @@ class SearchViewModel @Inject constructor(
     private val pageFlow: Flow<SearchPage> = combine(criteriaFlow, _limit, categoriesFlow, walletsFlow) { c, limit, cats, wallets ->
         PageRequest(c, limit, cats, wallets)
     }.flatMapLatest { req ->
-        val sql = SearchSql.build(req.criteria, req.categories, req.wallets)
+        // Labels are resolved at query time, so they follow the current app language.
+        val sql = SearchSql.build(
+            req.criteria, req.categories, req.wallets,
+            categoryLabel = ::localizedCategoryName,
+            walletLabel = ::localizedWalletName
+        )
         if (sql == null) {
             flowOf(SearchPage(req.criteria, emptyList(), emptyMap(), 0, 0L, false))
         } else {
@@ -268,6 +277,15 @@ class SearchViewModel @Inject constructor(
     fun restoreDeleted(deleted: DeletedTransactions) = viewModelScope.launch {
         transactionRepository.restore(deleted)
     }
+
+    /** The translated name a built-in category is shown with (see `displayName`), else null. */
+    private fun localizedCategoryName(c: Category): String? =
+        (if (c.isDefault) defaultNameRes(c.name) else null)?.let { runCatching { appContext.getString(it) }.getOrNull() }
+
+    /** The translated name of the seeded "Cash" wallet (see `displayName`), else null. */
+    private fun localizedWalletName(w: Wallet): String? =
+        (if (w.name.equals("Cash", ignoreCase = true)) defaultNameRes(w.name) else null)
+            ?.let { runCatching { appContext.getString(it) }.getOrNull() }
 
     private data class PageRequest(
         val criteria: SearchCriteria,

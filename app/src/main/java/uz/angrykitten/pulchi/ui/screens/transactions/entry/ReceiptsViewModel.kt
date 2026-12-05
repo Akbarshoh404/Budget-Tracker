@@ -3,6 +3,7 @@ package uz.angrykitten.pulchi.ui.screens.transactions.entry
 import android.content.Context
 import android.net.Uri
 import androidx.core.content.FileProvider
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -36,12 +37,20 @@ sealed interface ReceiptTarget {
 class ReceiptsViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val store: ReceiptStore,
-    private val transactions: TransactionRepository
+    private val transactions: TransactionRepository,
+    private val savedState: SavedStateHandle
 ) : ViewModel() {
 
     private val io = Dispatchers.IO.limitedParallelism(1)
     @Volatile private var target: ReceiptTarget? = null
-    @Volatile private var captureFile: File? = null
+    /**
+     * The file the camera app is writing into. Mirrored in [savedState]: opening the camera often
+     * gets Pulchi killed in the background, and the photo must not be lost when it comes back.
+     */
+    @Volatile private var captureFile: File? = savedState.get<String>(KEY_CAPTURE)?.let(::File)
+        set(value) { field = value; savedState[KEY_CAPTURE] = value?.absolutePath }
+    /** A successful capture that came back before the (recreated) sheet re-bound its target. */
+    @Volatile private var orphanCapture: File? = null
 
     private val _photos = MutableStateFlow<List<File>>(emptyList())
     val photos: StateFlow<List<File>> = _photos.asStateFlow()
@@ -56,6 +65,11 @@ class ReceiptsViewModel @Inject constructor(
     fun bind(next: ReceiptTarget) {
         if (next == target) return
         target = next
+        orphanCapture?.let { file ->
+            orphanCapture = null
+            storeCapture(next, file)
+            return
+        }
         reload()
     }
 
@@ -83,10 +97,16 @@ class ReceiptsViewModel @Inject constructor(
         val file = captureFile ?: return
         captureFile = null
         val t = target
-        if (!success || t == null) {
+        if (!success) {
             viewModelScope.launch(io) { file.delete() }
             return
         }
+        // After process death the result can arrive before the sheet binds again: keep it.
+        if (t == null) { orphanCapture = file; return }
+        storeCapture(t, file)
+    }
+
+    private fun storeCapture(t: ReceiptTarget, file: File) {
         _busy.value = true
         viewModelScope.launch(io) {
             save(t) { out -> ReceiptImageCodec.compress({ file.takeIf { it.exists() }?.inputStream() }, out) }
@@ -143,5 +163,6 @@ class ReceiptsViewModel @Inject constructor(
 
     private companion object {
         const val CAPTURE_DIR = "receipt_capture"
+        const val KEY_CAPTURE = "receipt_capture_path"
     }
 }

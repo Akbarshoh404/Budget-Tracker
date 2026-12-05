@@ -95,7 +95,6 @@ import uz.angrykitten.pulchi.domain.model.MoneyFormatter
 import uz.angrykitten.pulchi.domain.usecase.FinancialInsight
 import uz.angrykitten.pulchi.domain.usecase.InsightKind
 import uz.angrykitten.pulchi.ui.components.BarChart
-import uz.angrykitten.pulchi.ui.components.CalendarHeatmap
 import uz.angrykitten.pulchi.ui.components.DonutChart
 import uz.angrykitten.pulchi.ui.components.DualLineChart
 import uz.angrykitten.pulchi.ui.components.NetWorthLineChart
@@ -1231,12 +1230,17 @@ private fun RhythmCard(ui: AnalyticsUiState) {
 
     val busiest = ui.weekdaySpendMinor.indices.maxByOrNull { ui.weekdaySpendMinor[it] }
     var selectedWeekday by remember(ui.weekdaySpendMinor) { mutableStateOf<Int?>(null) }
-    var selectedDay by remember(ui.selectedYear, ui.selectedMonth, ui.period) { mutableStateOf<Int?>(null) }
+    // Day offset from periodStartMs (cells span the real period range, which may cross months).
+    var selectedDay by remember(ui.periodStartMs, ui.periodEndMs, ui.period) { mutableStateOf<Int?>(null) }
     val showCalendar = ui.period == AnalyticsPeriod.CYCLE || ui.period == AnalyticsPeriod.MONTH
 
     val caption: String? = when {
         selectedDay != null -> {
-            val cal = Calendar.getInstance().apply { set(ui.selectedYear, ui.selectedMonth - 1, selectedDay!!) }
+            val cal = Calendar.getInstance().apply {
+                timeInMillis = ui.periodStartMs
+                add(Calendar.DAY_OF_YEAR, selectedDay!!)
+                set(Calendar.HOUR_OF_DAY, 12)
+            }
             val date = SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(locale, "EEEMMMd"), locale).format(cal.time).replaceFirstChar { it.titlecase(locale) }
             val minor = ((ui.calendarSpend[selectedDay!!] ?: 0.0) * 100).roundToInt().toLong()
             "$date · ${if (ui.privacyMasked) "•••" else fmt(ui, minor)}"
@@ -1272,10 +1276,11 @@ private fun RhythmCard(ui: AnalyticsUiState) {
         )
         if (showCalendar) {
             Spacer(Modifier.height(16.dp))
-            CalendarHeatmap(
-                year = ui.selectedYear,
-                month = ui.selectedMonth,
+            PeriodHeatmap(
+                periodStartMs = ui.periodStartMs,
+                periodEndMs = ui.periodEndMs,
                 spendByDay = ui.calendarSpend,
+                selectedOffset = selectedDay,
                 onDayClick = { d ->
                     selectedWeekday = null
                     selectedDay = if (selectedDay == d) null else d

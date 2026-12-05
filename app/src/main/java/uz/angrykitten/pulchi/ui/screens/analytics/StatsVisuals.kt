@@ -52,6 +52,11 @@ import kotlin.math.roundToInt
 import uz.angrykitten.pulchi.ui.motion.LocalPulchiReducedMotion
 import uz.angrykitten.pulchi.ui.motion.PulchiMotionSpecs
 import uz.angrykitten.pulchi.ui.theme.PulchiTheme
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 
 /** Plays a 0→1 reveal once per [key]; instant under reduced motion. */
 @Composable
@@ -357,4 +362,102 @@ fun MetricDivider(modifier: Modifier = Modifier) {
             .height(34.dp)
             .background(PulchiTheme.colors.contentTertiary.copy(alpha = 0.25f))
     )
+}
+
+/**
+ * Daily spending heatmap for the real period range [periodStartMs, periodEndMs), Monday-first.
+ * [spendByDay] and [selectedOffset] are keyed by day offset from the period start. A calendar
+ * month renders exactly like a month grid; a cycle crossing months marks its first day and each
+ * month change with the short month name ("25 Nov", "1 Dec").
+ */
+@Composable
+fun PeriodHeatmap(
+    periodStartMs: Long,
+    periodEndMs: Long,
+    spendByDay: Map<Int, Double>,
+    selectedOffset: Int?,
+    onDayClick: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = PulchiTheme.colors
+    val haptics = LocalPulchiHaptics.current
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    val layout = remember(periodStartMs, periodEndMs) { heatmapLayout(periodStartMs, periodEndMs) }
+    val headers = remember(locale) {
+        val names = java.text.DateFormatSymbols.getInstance(locale).shortWeekdays
+        listOf(2, 3, 4, 5, 6, 7, 1).map { names[it].trimEnd('.').take(2).replaceFirstChar { c -> c.titlecase(locale) } }
+    }
+    val monthDayFormat = remember(locale) {
+        java.text.SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(locale, "dMMM"), locale)
+    }
+    val maxSpend = spendByDay.values.maxOrNull() ?: 0.0
+    val cellShape = RoundedCornerShape(8.dp)
+
+    Column(modifier = modifier) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            headers.forEach { day ->
+                Text(
+                    text = day,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.contentTertiary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            for (row in 0 until layout.rows) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    for (col in 0 until 7) {
+                        val day = layout.days.getOrNull(row * 7 + col - layout.leadingBlanks)
+                        if (day == null) {
+                            Box(modifier = Modifier.weight(1f).aspectRatio(1.3f))
+                            continue
+                        }
+                        val spend = spendByDay[day.offset] ?: 0.0
+                        val fraction = if (maxSpend > 0.0) (spend / maxSpend).toFloat().coerceIn(0f, 1f) else 0f
+                        val cellColor = when {
+                            fraction <= 0f -> colors.contentTertiary.copy(alpha = 0.10f)
+                            else -> colors.accentPrimary.copy(alpha = 0.18f + 0.82f * fraction)
+                        }
+                        val label = if (day.showsMonth) {
+                            val cal = java.util.Calendar.getInstance().apply { clear(); set(day.year, day.month - 1, day.dayOfMonth, 12, 0) }
+                            monthDayFormat.format(cal.time)
+                        } else day.dayOfMonth.toString()
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .aspectRatio(1.3f)
+                                .clip(cellShape)
+                                .background(cellColor)
+                                .then(
+                                    if (selectedOffset == day.offset) Modifier.border(2.dp, colors.contentPrimary, cellShape)
+                                    else Modifier
+                                )
+                                .semantics { contentDescription = label }
+                                .clickable {
+                                    haptics.tick()
+                                    onDayClick(day.offset)
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = if (day.showsMonth) 9.sp else 10.sp,
+                                    fontWeight = if (day.showsMonth) FontWeight.SemiBold else null
+                                ),
+                                color = if (fraction > 0.5f) Color.White else colors.contentSecondary,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Clip
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

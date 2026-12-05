@@ -1,6 +1,10 @@
 package uz.angrykitten.pulchi.ui.screens.analytics
 
 import androidx.compose.runtime.Immutable
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import java.util.Calendar
 
 /** What the Stats page is looking at: the period kind plus its anchor. */
@@ -100,4 +104,50 @@ fun PeriodSelection.current(startDay: Int, nowMs: Long = System.currentTimeMilli
         AnalyticsPeriod.CYCLE -> cycleYearMonth(nowMs, startDay).let { (y, m) -> copy(year = y, month = m) }
         else -> copy(year = cy, month = cm)
     }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Spending heatmap: cells for the real period range (a 25 Nov – 24 Dec cycle spans two months)
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** One heatmap cell: the local date [offset] days after the period's first day. */
+@Immutable
+data class HeatmapDay(
+    val offset: Int,
+    val year: Int,
+    /** 1-based month. */
+    val month: Int,
+    val dayOfMonth: Int,
+    /** True for the first cell when it is not the 1st, and for every month change after it. */
+    val showsMonth: Boolean
+)
+
+/** Monday-first grid for a period: [leadingBlanks] empty cells, then one cell per day. */
+@Immutable
+data class HeatmapLayout(val leadingBlanks: Int, val days: List<HeatmapDay>) {
+    val rows: Int get() = (leadingBlanks + days.size + 6) / 7
+}
+
+private fun localDate(ms: Long): LocalDate = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).toLocalDate()
+
+/** Local-calendar days from the first day of the period starting at [periodStartMs] to the day of [ms] (DST-safe). */
+fun heatmapDayOffset(periodStartMs: Long, ms: Long): Int =
+    ChronoUnit.DAYS.between(localDate(periodStartMs), localDate(ms)).toInt()
+
+/** Cells covering every local day in [periodStartMs, periodEndMs), laid out from the start's weekday. */
+fun heatmapLayout(periodStartMs: Long, periodEndMs: Long): HeatmapLayout {
+    if (periodEndMs <= periodStartMs) return HeatmapLayout(0, emptyList())
+    val first = localDate(periodStartMs)
+    val count = heatmapDayOffset(periodStartMs, periodEndMs - 1) + 1
+    val days = (0 until count).map { i ->
+        val d = first.plusDays(i.toLong())
+        HeatmapDay(
+            offset = i,
+            year = d.year,
+            month = d.monthValue,
+            dayOfMonth = d.dayOfMonth,
+            showsMonth = if (i == 0) d.dayOfMonth != 1 else d.dayOfMonth == 1
+        )
+    }
+    return HeatmapLayout(leadingBlanks = first.dayOfWeek.value - 1, days = days)
 }

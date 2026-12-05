@@ -3,6 +3,7 @@ package uz.angrykitten.pulchi.viewmodel
 import uz.angrykitten.pulchi.testing.runVmTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -20,6 +21,8 @@ import uz.angrykitten.pulchi.testing.major
 import uz.angrykitten.pulchi.ui.screens.analytics.AnalyticsPeriod
 import uz.angrykitten.pulchi.ui.screens.analytics.AnalyticsUiState
 import uz.angrykitten.pulchi.ui.screens.analytics.addWeeks
+import uz.angrykitten.pulchi.ui.screens.analytics.heatmapDayOffset
+import uz.angrykitten.pulchi.ui.screens.analytics.heatmapLayout
 import uz.angrykitten.pulchi.ui.screens.analytics.startOfWeek
 import uz.angrykitten.pulchi.ui.util.getMonthRange
 import java.util.Calendar
@@ -91,6 +94,30 @@ class AnalyticsViewModelTest {
         assertEquals(c.month, s.selectedMonth)
         assertTotals(s, p.start, p.end)
         assertEquals(12, s.dualLineData.size)
+    }
+
+    @Test
+    fun `cycle heatmap is keyed by day offset from the cycle start, not day of month`() = runVmTest {
+        seed()
+        val vm = env.analyticsViewModel()
+        vm.uiState.await { it.monthStartDay == 25 && it.periodStartMs == Cycle.current(25).start }
+        vm.stepPeriod(-1) // a full past cycle: 25th of one month to the 24th of the next
+        val p = Cycle.previous(25)
+        val s = vm.uiState.await("previous cycle") { it.periodStartMs == p.start }
+
+        val expected = rows
+            .filter { it.type == TransactionType.EXPENSE && it.date >= s.periodStartMs && it.date < s.periodEndMs }
+            .groupBy { heatmapDayOffset(s.periodStartMs, it.date) }
+            .mapValues { (_, txs) -> txs.sumOf(::baseOf) }
+        assertEquals(expected.keys, s.calendarSpend.keys)
+        expected.forEach { (day, minor) -> assertEquals("day $day", minor / 100.0, s.calendarSpend.getValue(day), 0.01) }
+
+        val layout = heatmapLayout(s.periodStartMs, s.periodEndMs)
+        // Every spend day has a cell, and the cycle spans more than one month's day numbers.
+        assertTrue(s.calendarSpend.keys.all { it in layout.days.indices })
+        assertTrue(layout.days.any { it.dayOfMonth == 1 && it.offset > 0 })
+        assertEquals(25, layout.days.first().dayOfMonth)
+        assertEquals(24, layout.days.last().dayOfMonth)
     }
 
     @Test

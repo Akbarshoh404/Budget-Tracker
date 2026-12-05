@@ -203,6 +203,28 @@ class SearchViewModelTest {
     }
 
     @Test
+    @Config(qualifiers = "ru")
+    fun `built-in category and Cash wallet match their localized names`() = runVmTest {
+        env = PulchiTestEnv.create(baseCurrency = "UZS")
+        env.seed {
+            val cash = wallet("Cash", "UZS")
+            val card = wallet("Card", "UZS")
+            val food = category("Food", isDefault = true)
+            val renamed = category("Food", isDefault = false) // user-made: shown as typed, not translated
+            expense(card, food, major(1), date = t0, note = "x")
+            expense(card, renamed, major(2), date = t0, note = "y")
+            expense(cash, renamed, major(3), date = t0, note = "z")
+        }
+        val vm = env.searchViewModel()
+        vm.setQuery("еда")      // ru default_name_food = "Еда"
+        assertEquals(listOf(major(1)), vm.results.await { it.query == "еда" }.results.map { it.amountMinor })
+        vm.setQuery("НАЛИЧ")    // ru default_name_cash = "Наличные"
+        assertEquals(listOf(major(3)), vm.results.await { it.query == "НАЛИЧ" }.results.map { it.amountMinor })
+        vm.setQuery("food")     // the stored name still matches
+        assertEquals(listOf(major(1), major(2), major(3)), vm.results.await { it.query == "food" }.results.map { it.amountMinor }.sorted())
+    }
+
+    @Test
     fun `deleting a result keeps its tags for undo`() = runVmTest {
         setUp()
         val tagged = env.seed {

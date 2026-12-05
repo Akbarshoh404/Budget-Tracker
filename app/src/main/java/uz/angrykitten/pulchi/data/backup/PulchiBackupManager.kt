@@ -5,6 +5,8 @@ import kotlinx.coroutines.flow.first
 import org.json.JSONArray
 import org.json.JSONObject
 import uz.angrykitten.pulchi.data.datastore.UserPreferences
+import uz.angrykitten.pulchi.data.fx.FxRateSource
+import uz.angrykitten.pulchi.data.fx.RateTable
 import uz.angrykitten.pulchi.data.local.LegacyCurrencyFiller
 import uz.angrykitten.pulchi.data.local.LoanBackfill
 import uz.angrykitten.pulchi.data.repository.BackupRepository
@@ -41,6 +43,7 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.math.roundToLong
 
 data class BackupPreview(
     val schemaVersion: Int,
@@ -62,15 +65,22 @@ class BackupTooLargeException(limit: Long) : IOException("backup.json exceeds $l
  *  - v5 added `transactionTags`, `categoryGroups`, `savedSearches`, `settings`, transaction
  *    `createdAt` / `splitGroupId` / `transferTargetAmountMinor`, category `iconKey`, and the DB v6
  *    `currency` / `linkedWalletId` / loan `walletId` columns. Every older field stays readable.
+ *  - v6 added `settings.overallBudgetMinor` + `settings.overallBudgetCurrency` (the overall
+ *    monthly budget and the base currency it is denominated in; absent in older backups).
  */
-const val BACKUP_SCHEMA_VERSION = 5
+const val BACKUP_SCHEMA_VERSION = 6
 
 @Singleton
 class PulchiBackupManager @Inject constructor(
     private val repo: BackupRepository,
     private val prefs: UserPreferences,
     /** Receipt photos travel in the archive as `receipts/<transactionId>/<file>.jpg` (null = none). */
-    private val receipts: ReceiptStore? = null
+    private val receipts: ReceiptStore? = null,
+    /**
+     * Rates used to keep the overall monthly budget's value when a restore changes the base
+     * currency (production: the live table via di/AppModule; null = the bundled table).
+     */
+    private val fxRates: FxRateSource? = null
 ) {
     /** Size of the receipt photos a backup will carry (the backup screen warns above [RECEIPTS_WARN_BYTES]). */
     suspend fun receiptsBytes(): Long =
@@ -102,6 +112,7 @@ class PulchiBackupManager @Inject constructor(
         val baseCurrency = prefs.currencySymbol.first()
         val monthStartDay = prefs.monthStartDay.first()
         val manualIds = prefs.fxManualWalletIds.first()
+        val overallBudget = prefs.overallBudgetMinor.first()
 
         val now = System.currentTimeMillis()
         val root = JSONObject().apply {
@@ -111,6 +122,9 @@ class PulchiBackupManager @Inject constructor(
                 put("currencySymbol", baseCurrency)
                 put("monthStartDay", monthStartDay)
                 put("fxManualWalletIds", JSONArray().apply { manualIds.sorted().forEach { put(it) } })
+                // 0 = no overall budget; always written so a restore can tell "none" from "old backup".
+                put("overallBudgetMinor", overallBudget)
+                put("overallBudgetCurrency", baseCurrency)
             })
             put("wallets", JSONArray().apply {
                 data.wallets.forEach { w ->
@@ -392,7 +406,8 @@ class PulchiBackupManager @Inject constructor(
         val settings = root.optJSONObject("settings")
         val restoredBase = settings?.optStringOrNull("currencySymbol")?.takeIf { it.isNotBlank() }
         // Legacy rows (no currency) are in the backup's base when known, else in today's base.
-        val legacyBase = (if (replaceExisting) restoredBase else null) ?: prefs.currencySymbol.first()
+        val deviceBase = prefs.currencySymbol.first()
+        val legacyBase = (if (replaceExisting) restoredBase else null) ?: deviceBase
 
         val walletIdMap = HashMap<Long, Long>()
         val txIdMap = HashMap<Long, Long>()
@@ -401,6 +416,12 @@ class PulchiBackupManager @Inject constructor(
                 repo.database.clearAllTables()
             }
             fun keepId(o: JSONObject): Long = if (replaceExisting) o.optLong("id", 0L) else 0L
+            // Merging gives every split group a fresh id (consistent within this restore), so
+            // restoring the same backup twice doesn't fuse its splits with the first copy's.
+            val splitGroupIdMap = HashMap<String, String>()
+            fun splitGroup(old: String?): String? =
+                if (old == null || replaceExisting) old
+                else splitGroupIdMap.getOrPut(old) { java.util.UUID.randomUUID().toString() }
 
             val wallets = root.optJSONArray("wallets") ?: JSONArray()
             for (i in 0 until wallets.length()) {
@@ -494,7 +515,7 @@ class PulchiBackupManager @Inject constructor(
                         transferTargetWalletId = wallet(o.optLongOrNull("transferTargetWalletId")),
                         transferFeeMinor = o.optLong("transferFeeMinor", 0L),
                         transferTargetAmountMinor = o.optLongOrNull("transferTargetAmountMinor"),
-                        splitGroupId = o.optStringOrNull("splitGroupId"),
+                        splitGroupId = splitGroup(o.optStringOrNull("splitGroupId")),
                         originalAmountMinor = o.optLongOrNull("originalAmountMinor"),
                         originalCurrency = o.optStringOrNull("originalCurrency")
                     )
@@ -609,7 +630,10 @@ class PulchiBackupManager @Inject constructor(
             LegacyCurrencyFiller.fillInTransaction(repo.database, legacyBase)
         }
 
+        // Before restoreSettings changes the base: the device's budget is in [deviceBase].
+        val deviceBudget = prefs.overallBudgetMinor.first()
         restoreSettings(settings, replaceExisting, restoredBase, walletIdMap)
+        restoreOverallBudget(settings, replaceExisting, deviceBase, deviceBudget)
         restoreReceipts(zipBytes, txIdMap, replaceExisting)
         return inspectBackup(bytes, passphrase)
     }
@@ -637,6 +661,48 @@ class PulchiBackupManager @Inject constructor(
             val newId = walletIdMap[manual.optLong(i)] ?: continue
             prefs.setWalletManualRate(newId, manual = true)
         }
+    }
+
+    /**
+     * The overall monthly budget is a base-currency amount, so it must follow the base currency:
+     *  - replace + backup has it (v6+): take the backup's figure, converted from the currency it
+     *    was saved in to the resulting base (0 = the backup had none → cleared);
+     *  - replace + older backup: keep the device's budget but convert it when the restore
+     *    changed the base currency (5,000,000 UZS must not turn into 5,000,000 $);
+     *  - merge: the base never changes; only an unset device budget is filled from the backup.
+     * An unknown rate keeps the amount unchanged.
+     */
+    private suspend fun restoreOverallBudget(
+        settings: JSONObject?,
+        replaceExisting: Boolean,
+        deviceBase: String,
+        deviceBudget: Long
+    ) {
+        val resultingBase = prefs.currencySymbol.first()
+        val hasBackupBudget = settings != null && settings.has("overallBudgetMinor") && !settings.isNull("overallBudgetMinor")
+        val backupBudget = if (hasBackupBudget) settings!!.optLong("overallBudgetMinor", 0L).coerceAtLeast(0L) else 0L
+        val backupCurrency = settings?.optStringOrNull("overallBudgetCurrency")?.takeIf { it.isNotBlank() }
+            ?: settings?.optStringOrNull("currencySymbol")?.takeIf { it.isNotBlank() }
+            ?: resultingBase
+        when {
+            replaceExisting && hasBackupBudget ->
+                prefs.setOverallBudgetMinor(convertBudget(backupBudget, backupCurrency, resultingBase))
+            replaceExisting -> if (deviceBudget > 0L && deviceBase != resultingBase) {
+                prefs.setOverallBudgetMinor(convertBudget(deviceBudget, deviceBase, resultingBase))
+            }
+            deviceBudget <= 0L && backupBudget > 0L ->
+                prefs.setOverallBudgetMinor(convertBudget(backupBudget, backupCurrency, resultingBase))
+        }
+    }
+
+    /** [minor] from [from] to [to]; unchanged when the rate is unknown or not a usable number. */
+    private fun convertBudget(minor: Long, from: String, to: String): Long {
+        if (minor <= 0L || from == to) return minor
+        val rate = runCatching { (fxRates ?: BUNDLED_RATES).rate(from, to) }.getOrNull()
+            ?.takeIf { it > 0.0 && !it.isNaN() && !it.isInfinite() }
+            ?: return minor
+        val converted = minor * rate
+        return if (converted >= Long.MAX_VALUE.toDouble()) minor else converted.roundToLong().coerceAtLeast(1L)
     }
 
     /**
@@ -787,6 +853,8 @@ class PulchiBackupManager @Inject constructor(
 
     companion object {
         const val RECEIPTS_PREFIX = "receipts/"
+
+        private val BUNDLED_RATES = FxRateSource { from, to -> RateTable.Bundled.rate(from, to) }
 
         /** Above this, the backup screen warns that receipts make the backup large. */
         const val RECEIPTS_WARN_BYTES: Long = 50L * 1024 * 1024

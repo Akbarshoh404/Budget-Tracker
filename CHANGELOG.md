@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.3.1
+
+### Fixes
+- **Rotation**: Rotating, unfolding or resizing no longer recreates the screen, so an entry in progress (and every other screen's state) survives. A receipt photo taken while Android killed Pulchi in the background is kept.
+- **Stats heatmap**: With a month start day other than the 1st, the heatmap draws the real cycle (e.g. 25 Nov – 24 Dec, with month markers) instead of folding December onto November's grid; the selected-day caption shows the right date.
+- **Search**: Finds built-in categories and the Cash wallet by their translated names ("Еда", "Oziq", "Наличные").
+- **Backup**: Backups now include the monthly budget and its currency; restoring converts it when the base currency changes (old backups convert the device budget). Merging the same backup twice no longer fuses split groups.
+
 ## 2.3
 
 ### Fixes

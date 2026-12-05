@@ -155,7 +155,7 @@ class PulchiTestEnv private constructor(
     fun searchViewModel(args: Map<String, Any?> = emptyMap(), key: String = "search") = provide(SearchViewModel::class.java, key) {
         SearchViewModel(
             transactionRepository, categoryTagRepository, walletRepository, prefs, converter, aggregates,
-            SavedStateHandle(args)
+            context, SavedStateHandle(args)
         )
     }
 

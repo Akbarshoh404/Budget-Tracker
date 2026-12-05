@@ -1,12 +1,16 @@
 package uz.angrykitten.pulchi
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import uz.angrykitten.pulchi.domain.model.Category
 import uz.angrykitten.pulchi.domain.model.Transaction
 import uz.angrykitten.pulchi.domain.model.TransactionType
 import uz.angrykitten.pulchi.domain.model.Wallet
+import uz.angrykitten.pulchi.ui.screens.search.SearchCriteria
 import uz.angrykitten.pulchi.ui.screens.search.SearchDateRange
+import uz.angrykitten.pulchi.ui.screens.search.SearchSql
 import uz.angrykitten.pulchi.ui.screens.search.SearchViewModel
 
 class SearchFilterTest {
@@ -50,5 +54,45 @@ class SearchFilterTest {
             txs, "", null, null, 2L, SearchDateRange.DAYS_30, cats, wallets, now
         )
         assertEquals(listOf(2L), uzcard30d.map { it.id })
+    }
+
+    @Test
+    fun `name matching checks the stored and the displayed name`() {
+        assertTrue(SearchSql.nameMatches("Food", "Еда", "еда"))
+        assertTrue(SearchSql.nameMatches("Food", "Oziq-ovqat", "oziq"))
+        assertTrue(SearchSql.nameMatches("Food", "Еда", "foo"))
+        assertTrue(SearchSql.nameMatches("Food", null, "food"))
+        assertFalse(SearchSql.nameMatches("Food", null, "еда"))
+        assertFalse(SearchSql.nameMatches("Food", "Еда", "транс"))
+    }
+
+    @Test
+    fun `localized category and wallet labels become id alternatives in the SQL`() {
+        val food = Category(id = 7L, name = "Food", icon = "", colorHex = "#000000", type = TransactionType.EXPENSE, isDefault = true)
+        val gym = Category(id = 8L, name = "Gym", icon = "", colorHex = "#000000", type = TransactionType.EXPENSE)
+        val cash = Wallet(id = 3L, name = "Cash", icon = "", currency = "$", startingBalanceMinor = 0L)
+        val labels = mapOf("Food" to "Еда")
+        val walletLabels = mapOf("Cash" to "Наличные")
+
+        val byCategory = SearchSql.build(
+            SearchCriteria(query = "ЕДА"), listOf(food, gym), listOf(cash),
+            categoryLabel = { labels[it.name] }, walletLabel = { walletLabels[it.name] }
+        )!!.toString()
+        assertTrue(byCategory, byCategory.contains("categoryId IN (?)"))
+        assertTrue(byCategory, byCategory.contains("7"))
+        assertFalse(byCategory, byCategory.contains("walletId IN"))
+        // payee / note matching is kept
+        assertTrue(byCategory, byCategory.contains("searchKey LIKE"))
+
+        val byWallet = SearchSql.build(
+            SearchCriteria(query = "налич"), listOf(food, gym), listOf(cash),
+            categoryLabel = { labels[it.name] }, walletLabel = { walletLabels[it.name] }
+        )!!.toString()
+        assertTrue(byWallet, byWallet.contains("walletId IN (?)"))
+        assertFalse(byWallet, byWallet.contains("categoryId IN"))
+
+        // Without labels the localized word finds no category (old behaviour).
+        val noLabels = SearchSql.build(SearchCriteria(query = "еда"), listOf(food, gym), listOf(cash))!!.toString()
+        assertFalse(noLabels, noLabels.contains("categoryId IN"))
     }
 }

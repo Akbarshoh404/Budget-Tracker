@@ -31,7 +31,9 @@ data class SearchCriteria(
  * Text tokens: `>100` / `<50` amount bounds, `#word` note contains, a number = exact amount
  * (numbers read by [SearchAmountToken]: "12,5" = 12.50, "12,500" = 12,500.00),
  * otherwise note / payee / category name / wallet name contains. Category and wallet names
- * are matched in Kotlin (few rows) and passed as id lists. SQLite's LIKE folds case for ASCII
+ * are matched in Kotlin (few rows) and passed as id lists — against both the stored name and
+ * the displayed (localized) name, since built-in categories are stored in English but shown
+ * translated ("Food" is found by "Еда" / "Oziq"). SQLite's LIKE folds case for ASCII
  * only, so note / payee are matched through the pre-normalized `searchKey` column
  * (payee + newline + note, see [TransactionSearchKey]) against the token normalized the same way.
  */
@@ -57,7 +59,11 @@ class SearchSql private constructor(private val where: String, private val args:
             c: SearchCriteria,
             categories: List<Category>,
             wallets: List<Wallet>,
-            nowMs: Long = System.currentTimeMillis()
+            nowMs: Long = System.currentTimeMillis(),
+            /** Displayed (localized) category name, or null when it is shown as stored. */
+            categoryLabel: (Category) -> String? = { null },
+            /** Displayed (localized) wallet name, or null when it is shown as stored. */
+            walletLabel: (Wallet) -> String? = { null }
         ): SearchSql? {
             val tokens = c.query.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
             val cutoff = c.dateRange.days?.let { nowMs - it * 24L * 60L * 60L * 1000L }
@@ -99,11 +105,11 @@ class SearchSql private constructor(private val where: String, private val args:
                             ors += "amountMinor = ?"; args += minor
                         }
                         ors += "searchKey LIKE ? ESCAPE '\\'"; args += likePattern(token)
-                        val catIds = categories.filter { TransactionSearchKey.normalize(it.name).contains(lower) }.map { it.id }
+                        val catIds = categories.filter { nameMatches(it.name, categoryLabel(it), lower) }.map { it.id }
                         if (catIds.isNotEmpty()) {
                             ors += "categoryId IN (${catIds.joinToString(",") { "?" }})"; args.addAll(catIds)
                         }
-                        val walletIds = wallets.filter { TransactionSearchKey.normalize(it.name).contains(lower) }.map { it.id }
+                        val walletIds = wallets.filter { nameMatches(it.name, walletLabel(it), lower) }.map { it.id }
                         if (walletIds.isNotEmpty()) {
                             ors += "walletId IN (${walletIds.joinToString(",") { "?" }})"; args.addAll(walletIds)
                         }
@@ -113,6 +119,14 @@ class SearchSql private constructor(private val where: String, private val args:
             }
             return SearchSql(if (clauses.isEmpty()) "1 = 1" else clauses.joinToString(" AND "), args)
         }
+
+        /**
+         * True when [normalizedToken] (already [TransactionSearchKey.normalize]d) is contained in the
+         * stored [rawName] or in the displayed [displayName] (e.g. "Food" shown as "Еда").
+         */
+        internal fun nameMatches(rawName: String, displayName: String?, normalizedToken: String): Boolean =
+            TransactionSearchKey.normalize(rawName).contains(normalizedToken) ||
+                (displayName != null && TransactionSearchKey.normalize(displayName).contains(normalizedToken))
 
         /** `%word%` LIKE pattern (escaped) over `searchKey`, normalized like the column. */
         internal fun likePattern(word: String): String = "%" + escapeLike(TransactionSearchKey.normalize(word)) + "%"

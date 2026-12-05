@@ -91,6 +91,7 @@ data class AnalyticsUiState(
     val forecast: SpendingForecast = SpendingForecast(0L, 0L, 0L, 0L),
     val dualLineData: List<DualLinePoint> = emptyList(),
     val savingsRate: Float = 0f,
+    /** Spend (major units) per day, keyed by local-day offset from [periodStartMs] (see [heatmapLayout]). */
     val calendarSpend: Map<Int, Double> = emptyMap(),
     val netWorth: NetWorthResult = NetWorthResult(0L, 0L, 0L),
     val netWorthHistoryMinor: List<Long> = emptyList(),
@@ -438,8 +439,10 @@ internal fun computeAnalyticsState(
     val weekday = LongArray(7)
     expenses.forEach { tx ->
         cal.timeInMillis = tx.date
-        val dom = cal.get(Calendar.DAY_OF_MONTH)
-        dailyMap[dom] = (dailyMap[dom] ?: 0L) + tx.amountMinor
+        // Keyed by day offset from the period start, not day-of-month: a 25 Nov – 24 Dec
+        // cycle would otherwise fold Dec 1–24 onto Nov 1–24.
+        val day = heatmapDayOffset(periodStart, tx.date)
+        dailyMap[day] = (dailyMap[day] ?: 0L) + tx.amountMinor
         weekday[(cal.get(Calendar.DAY_OF_WEEK) + 5) % 7] += tx.amountMinor
     }
 
