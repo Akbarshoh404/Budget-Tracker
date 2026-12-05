@@ -208,11 +208,14 @@ class TransactionsViewModel @Inject constructor(
         plan: EntrySavePlan,
         defaults: Pair<String, EntryTypeDefaults>?,
         addAnother: Boolean,
+        onError: () -> Unit = {},
         onResult: (EntrySaved) -> Unit
     ) {
         viewModelScope.launch {
             defaults?.let { (type, d) -> runCatching { prefs.setEntryTypeDefaults(type, d.walletId, d.currency) } }
-            val result = when (plan) {
+            // A failed write (disk full, constraint error) must not crash the app or leave the
+            // sheet stuck on "saving"; the form keeps its input so the user can retry.
+            val result = try { when (plan) {
                 is EntrySavePlan.Insert -> {
                     val id = transactionRepository.insert(plan.tx)
                     if (plan.tagIds.isNotEmpty()) categoryTagRepository.setTagsForTransaction(id, plan.tagIds)
@@ -264,6 +267,12 @@ class TransactionsViewModel @Inject constructor(
                     val undo: (() -> Unit)? = event?.let { e -> { viewModelScope.launch { loanRepository.deleteEventUndoable(e) } } }
                     EntrySaved(EntrySaved.Kind.REPAYMENT, emptyList(), addAnother, undo)
                 }
+            } } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.w("Pulchi", "saveEntry failed", e)
+                onError()
+                return@launch
             }
             onResult(result)
         }
@@ -345,20 +354,23 @@ class TransactionsViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     fun prevMonth() {
+        // A selection made in another month would otherwise be deleted unseen.
+        clearSelection()
         val m = _selectedMonth.value; val y = _selectedYear.value
         if (m == 1) { _selectedMonth.value = 12; _selectedYear.value = y - 1 }
         else _selectedMonth.value = m - 1
     }
 
     fun nextMonth() {
+        clearSelection()
         val m = _selectedMonth.value; val y = _selectedYear.value
         if (m == 12) { _selectedMonth.value = 1; _selectedYear.value = y + 1 }
         else _selectedMonth.value = m + 1
     }
 
-    fun setTypeFilter(filter: TypeFilter) { _typeFilter.value = filter }
+    fun setTypeFilter(filter: TypeFilter) { clearSelection(); _typeFilter.value = filter }
     fun setSortOrder(sort: SortOrder) { _sortOrder.value = sort }
-    fun setWalletFilter(walletId: Long?) { _selectedWalletId.value = walletId }
+    fun setWalletFilter(walletId: Long?) { clearSelection(); _selectedWalletId.value = walletId }
 
     fun toggleSelection(id: Long) {
         _selectedIds.value = _selectedIds.value.toMutableSet().apply {
@@ -372,9 +384,12 @@ class TransactionsViewModel @Inject constructor(
     /** Deletes the selected transactions; [onDone] gets the snapshot [restoreDeleted] puts back (tags too). */
     fun deleteSelected(onDone: (DeletedTransactions) -> Unit) {
         val ids = _selectedIds.value.toList()
+        if (ids.isEmpty()) return
+        // Cleared up front so a second tap can't re-delete the same rows and replace the
+        // Undo toast with an empty snapshot.
+        clearSelection()
         viewModelScope.launch {
             val deleted = transactionRepository.deleteByIdsUndoable(ids)
-            clearSelection()
             onDone(deleted)
         }
     }
@@ -394,6 +409,9 @@ class TransactionsViewModel @Inject constructor(
             transactionRepository.insert(
                 tx.copy(
                     id = 0L,
+                    // A copy of one part of a split is a standalone entry, not a new member of that split.
+                    splitGroupId = null,
+                    parentId = null,
                     date = System.currentTimeMillis(),
                     createdAt = System.currentTimeMillis()
                 )

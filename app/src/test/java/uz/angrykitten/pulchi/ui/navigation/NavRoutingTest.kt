@@ -71,6 +71,25 @@ class NavRoutingTest {
     }
 
     @Test
+    fun `open tab with a label filling the room exactly fits the bar`() {
+        for (metrics in listOf(TabBarMetrics.Compact, TabBarMetrics.Regular)) {
+            val bar = 344.dp
+            val room = TabBarMetrics.labelRoom(bar, tabCount = 4, metrics = metrics)
+            val used = TabBarMetrics.BarPadding * 2 + TabBarMetrics.Spacing * 4 +
+                metrics.orbSize + metrics.orbPadding * 2 +
+                metrics.tabWidth * 3 + TabBarMetrics.openWidth(room, metrics)
+            assertTrue("used $used > $bar", used <= bar + 0.01.dp)
+        }
+    }
+
+    @Test
+    fun `open tab is never narrower than a closed one`() {
+        for (metrics in listOf(TabBarMetrics.Compact, TabBarMetrics.Regular)) {
+            assertTrue(TabBarMetrics.openWidth(0.dp, metrics) >= metrics.tabWidth)
+        }
+    }
+
+    @Test
     fun `label room never goes negative`() {
         assertEquals(0.dp, TabBarMetrics.labelRoom(120.dp, tabCount = 4, metrics = TabBarMetrics.Regular))
     }

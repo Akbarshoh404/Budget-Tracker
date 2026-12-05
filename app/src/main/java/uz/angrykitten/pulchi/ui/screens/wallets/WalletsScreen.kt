@@ -471,7 +471,13 @@ fun WalletsScreen(
                         if (!autoRate || live == null) {
                             PulchiTextField(
                                 value = rateText,
-                                onValueChange = { v -> rateText = v.filter { it.isDigit() || it == '.' } },
+                                onValueChange = { v ->
+                                    // Decimal comma (ru/uz keyboards) → dot; one dot only, so "12,5"
+                                    // isn't silently read as 125 and "1.2.3" doesn't fail to parse.
+                                    val raw = v.replace(',', '.').filter { it.isDigit() || it == '.' }
+                                    val dot = raw.indexOf('.')
+                                    rateText = if (dot < 0) raw else raw.substring(0, dot + 1) + raw.substring(dot + 1).replace(".", "")
+                                },
                                 label = stringResource(R.string.set_wallet_rate, currency, uiState.baseCurrency),
                                 placeholder = stringResource(R.string.wallet_rate_hint),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -520,9 +526,10 @@ fun WalletsScreen(
                     )
                     if (target != null) {
                         val canDelete = uiState.canDeleteWallets
-                        Row(
+                        // Stacked: side by side, "Arxivdan chiqarish" / "Удалить кошелёк" clip at 360dp.
+                        Column(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             PulchiSecondaryButton(
                                 text = stringResource(if (target.isArchived) R.string.set_wallet_unarchive_cd else R.string.set_wallet_archive_cd),
@@ -531,7 +538,7 @@ fun WalletsScreen(
                                     viewModel.toggleArchive(target)
                                     editingWallet = null
                                 },
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.fillMaxWidth()
                             )
                             PulchiSecondaryButton(
                                 text = stringResource(R.string.wallets2_delete),
@@ -542,7 +549,7 @@ fun WalletsScreen(
                                     editingWallet = null
                                     deletingWalletId = target.id
                                 },
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.fillMaxWidth()
                             )
                         }
                         Text(
@@ -833,13 +840,16 @@ private fun ActiveWalletCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            PulchiSecondaryButton(
-                text = stringResource(R.string.wallets2_adjust_balance),
-                icon = Icons.Rounded.Tune,
-                height = 36.dp,
-                onClick = onAdjust
-            )
-            Spacer(Modifier.weight(1f))
+            // Weighted box: a long label ("Balansni o‘zgartirish") ellipsizes instead of
+            // squeezing the round action buttons out of the row.
+            Box(Modifier.weight(1f)) {
+                PulchiSecondaryButton(
+                    text = stringResource(R.string.wallets2_adjust_balance),
+                    icon = Icons.Rounded.Tune,
+                    height = 36.dp,
+                    onClick = onAdjust
+                )
+            }
             if (canMoveUp) {
                 WalletActionButton(
                     icon = Icons.Rounded.ArrowUpward,

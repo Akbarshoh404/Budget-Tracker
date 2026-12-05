@@ -278,7 +278,9 @@ private fun KeypadButton(
                 fontFamily = InterDisplay,
                 fontSize = if (label.length > 1) 17.sp else 20.sp,
                 fontWeight = FontWeight.Medium,
-                color = fg
+                color = fg,
+                maxLines = 1,
+                softWrap = false
             )
         }
     }

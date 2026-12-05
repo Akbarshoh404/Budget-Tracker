@@ -111,6 +111,7 @@ import uz.angrykitten.pulchi.ui.components.PulchiSegmentedControl
 import uz.angrykitten.pulchi.ui.components.PulchiSurfaceCard
 import uz.angrykitten.pulchi.ui.components.StaggerIn
 import uz.angrykitten.pulchi.ui.components.privacyRedact
+import uz.angrykitten.pulchi.ui.screens.home.shrinkToFitWidth
 import uz.angrykitten.pulchi.ui.glass.glass
 import uz.angrykitten.pulchi.ui.motion.LocalPulchiHaptics
 import uz.angrykitten.pulchi.ui.motion.LocalPulchiReducedMotion
@@ -868,7 +869,9 @@ private fun SpendHeroCard(ui: AnalyticsUiState) {
             ui,
             if (scrubbed != null) ui.paceCumulativeMinor[scrubbed] else ui.totalSpentMinor,
             MaterialTheme.typography.displayLarge,
-            colors.contentPrimary
+            colors.contentPrimary,
+            // displayLarge "12 500 000 UZS" is wider than a 360dp card: scale down, don't ellipsize.
+            Modifier.shrinkToFitWidth()
         )
 
         Spacer(Modifier.height(12.dp))
@@ -882,7 +885,7 @@ private fun SpendHeroCard(ui: AnalyticsUiState) {
                 onScrub = { scrub = it }
             )
             Spacer(Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(20.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 20.dp)) {
                 LegendDot(colors.accentPrimary)
                 Text(
                     " " + if (current) stringResource(R.string.st_now) else periodShortName(ui),
@@ -901,8 +904,16 @@ private fun SpendHeroCard(ui: AnalyticsUiState) {
                         maxLines = 1
                     )
                 }
-                Spacer(Modifier.weight(1f))
-                Text(stringResource(R.string.st_tap_hint), style = MaterialTheme.typography.labelSmall, color = colors.contentTertiary, maxLines = 1)
+                // Takes the leftover space and ellipsizes, so a long ru / uz hint can't run off the card.
+                Text(
+                    stringResource(R.string.st_tap_hint),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.contentTertiary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                    modifier = Modifier.weight(1f).padding(start = 8.dp)
+                )
             }
         } else {
             Box(Modifier.fillMaxWidth().height(138.dp), contentAlignment = Alignment.Center) {
@@ -920,7 +931,7 @@ private fun SpendHeroCard(ui: AnalyticsUiState) {
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             HeroMetric(stringResource(R.string.st_income), Modifier.weight(1f)) {
-                Amount(ui, ui.totalIncomeMinor, MaterialTheme.typography.titleMedium, colors.positive)
+                Amount(ui, ui.totalIncomeMinor, MaterialTheme.typography.titleMedium, colors.positive, Modifier.shrinkToFitWidth())
             }
             MetricDivider()
             HeroMetric(stringResource(R.string.st_saved), Modifier.weight(1f)) {
@@ -940,7 +951,8 @@ private fun SpendHeroCard(ui: AnalyticsUiState) {
                     ui,
                     if (inProgress) projected else ui.totalSpentMinor / ui.paceCumulativeMinor.size.coerceAtLeast(1),
                     MaterialTheme.typography.titleMedium,
-                    colors.contentPrimary
+                    colors.contentPrimary,
+                    Modifier.shrinkToFitWidth()
                 )
             }
         }
@@ -1294,7 +1306,7 @@ private fun NetWorthCard(ui: AnalyticsUiState) {
             )
             PeriodTag(stringResource(R.string.main_today))
         }
-        Amount(ui, nw.netWorthBaseMinor, MaterialTheme.typography.headlineLarge, colors.contentPrimary)
+        Amount(ui, nw.netWorthBaseMinor, MaterialTheme.typography.headlineLarge, colors.contentPrimary, Modifier.shrinkToFitWidth())
         if (ui.netWorthHistoryMinor.size >= 2) {
             Spacer(Modifier.height(12.dp))
             NetWorthLineChart(pointsMinor = ui.netWorthHistoryMinor)
@@ -1313,7 +1325,7 @@ private fun NetWorthCard(ui: AnalyticsUiState) {
                     LegendDot(colors.accentPrimary)
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.st_assets) + " ", style = MaterialTheme.typography.bodySmall, color = colors.contentSecondary)
-                    Amount(ui, nw.totalAssetsMinor, MaterialTheme.typography.labelLarge, colors.contentPrimary)
+                    Amount(ui, nw.totalAssetsMinor, MaterialTheme.typography.labelLarge, colors.contentPrimary, Modifier.weight(1f, fill = false).shrinkToFitWidth())
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     LegendDot(colors.negative)

@@ -7,6 +7,10 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -43,6 +47,11 @@ import uz.angrykitten.pulchi.ui.theme.pulchiAmbientGlow
 /** Shown in place of hidden figures, like "•••• UZS" in banking apps. */
 const val MaskedFigure = "••••"
 
+/**
+ * Money figure that shrinks to fit: a large UZS amount ("250 000 000 UZS" at 44sp, or any
+ * amount at 1.3x font scale) scales its type down to the available width (never below 55%)
+ * instead of being clipped on a 360dp phone.
+ */
 @Composable
 fun PulchiMoneyText(
     money: Money,
@@ -53,6 +62,61 @@ fun PulchiMoneyText(
     privacyMasked: Boolean = false,
     showPositiveSign: Boolean = false,
     animateOdometer: Boolean = true
+) {
+    BoxWithConstraints(modifier) {
+        val measurer = rememberTextMeasurer()
+        val density = LocalDensity.current
+        val masked = privacyMasked || uz.angrykitten.pulchi.ui.theme.LocalPulchiPrivacyMode.current
+        val bounded = constraints.hasBoundedWidth
+        val maxPx = constraints.maxWidth
+        val fittedStyle = remember(money.minorUnits, currencySymbol, style, showPositiveSign, masked, maxPx, bounded, density) {
+            if (!bounded || style.fontSize == TextUnit.Unspecified) return@remember style
+            val parts = MoneyFormatter.splitParts(money, currencySymbol)
+            val sign = if (money.minorUnits < 0L || (showPositiveSign && money.minorUnits > 0L)) "+" else ""
+            val main = sign + if (masked) MaskedFigure else parts.integer
+            val sub = (if (parts.prefixSymbol) parts.symbol else " ${parts.symbol}") +
+                if (masked) "" else parts.fraction
+            val subScale = if (style.fontSize.value >= 24f) 0.58f else 0.78f
+            val width = measurer.measure(main, style, maxLines = 1, softWrap = false).size.width +
+                measurer.measure(
+                    sub,
+                    style.copy(fontSize = (style.fontSize.value * subScale).sp, fontWeight = FontWeight.Normal),
+                    maxLines = 1,
+                    softWrap = false
+                ).size.width +
+                with(density) { 6.dp.roundToPx() } // spacer + per-digit odometer slack
+            if (width <= maxPx) style
+            else {
+                val k = (maxPx.toFloat() / width).coerceIn(0.55f, 1f)
+                style.copy(
+                    fontSize = (style.fontSize.value * k).sp,
+                    lineHeight = if (style.lineHeight.isSp) (style.lineHeight.value * k).sp else style.lineHeight,
+                    letterSpacing = if (style.letterSpacing.isSp) (style.letterSpacing.value * k).sp else style.letterSpacing
+                )
+            }
+        }
+        PulchiMoneyTextRow(
+            money = money,
+            currencySymbol = currencySymbol,
+            color = color,
+            style = fittedStyle,
+            privacyMasked = privacyMasked,
+            showPositiveSign = showPositiveSign,
+            animateOdometer = animateOdometer
+        )
+    }
+}
+
+@Composable
+private fun PulchiMoneyTextRow(
+    money: Money,
+    currencySymbol: String,
+    modifier: Modifier = Modifier,
+    color: Color,
+    style: TextStyle,
+    privacyMasked: Boolean,
+    showPositiveSign: Boolean,
+    animateOdometer: Boolean
 ) {
     val reducedMotion = LocalPulchiReducedMotion.current
     val effectiveMasked = privacyMasked || uz.angrykitten.pulchi.ui.theme.LocalPulchiPrivacyMode.current

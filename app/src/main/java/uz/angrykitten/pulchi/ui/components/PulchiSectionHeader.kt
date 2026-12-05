@@ -1,5 +1,6 @@
 package uz.angrykitten.pulchi.ui.components
 
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
@@ -29,7 +30,11 @@ fun PulchiSectionHeader(
         Text(
             text = title,
             style = MaterialTheme.typography.headlineMedium,
-            color = colors.contentPrimary
+            color = colors.contentPrimary,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            // Leaves room for the action: a long ru/uz title used to push "See all" off-screen.
+            modifier = Modifier.weight(1f, fill = false)
         )
         if (actionLabel != null && onActionClick != null) {
             TextButton(
@@ -39,7 +44,8 @@ fun PulchiSectionHeader(
                 Text(
                     text = actionLabel,
                     style = MaterialTheme.typography.labelLarge,
-                    color = colors.accentPrimary
+                    color = colors.accentPrimary,
+                    maxLines = 1
                 )
             }
         }

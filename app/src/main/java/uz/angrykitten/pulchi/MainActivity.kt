@@ -66,11 +66,26 @@ class MainActivity : FragmentActivity() {
      */
     private val pendingLaunch = MutableStateFlow<LaunchRequest?>(null)
 
+    /** The intent [pendingLaunch] came from, kept so an unhandled deep link survives recreation. */
+    private var pendingLaunchIntent: Intent? = null
+
+    private fun queueLaunch(intent: Intent?) {
+        val request = intent?.let { LaunchRequest.from(it) } ?: return
+        pendingLaunchIntent = intent
+        pendingLaunch.value = request
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        // Still waiting (e.g. the lock screen is up): rotating / theme change must not drop it.
+        if (pendingLaunch.value != null) outState.putParcelable(KEY_PENDING_LAUNCH, pendingLaunchIntent)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         dismissSourceNotification(intent)
-        LaunchRequest.from(intent)?.let { pendingLaunch.value = it }
+        queueLaunch(intent)
     }
 
     /** Action buttons don't auto-cancel their notification; the launch intent names it instead. */
@@ -152,7 +167,11 @@ class MainActivity : FragmentActivity() {
         // Recreation (rotation, process restore) must not replay the launch intent.
         if (savedInstanceState == null) {
             dismissSourceNotification(intent)
-            pendingLaunch.value = LaunchRequest.from(intent)
+            queueLaunch(intent)
+        } else {
+            queueLaunch(
+                androidx.core.os.BundleCompat.getParcelable(savedInstanceState, KEY_PENDING_LAUNCH, Intent::class.java)
+            )
         }
         // Hold the splash until the lock config (and onboarding flag) is loaded, so the first real
         // frame is already the lock screen or the app — never the app followed by a lock.
@@ -278,7 +297,10 @@ class MainActivity : FragmentActivity() {
                             PulchiApp(
                                 showOnboarding = !hasCompletedOnboarding,
                                 launchRequest = launchRequest,
-                                onLaunchHandled = { pendingLaunch.value = null }
+                                onLaunchHandled = {
+                                    pendingLaunch.value = null
+                                    pendingLaunchIntent = null
+                                }
                             )
                         }
                     }
@@ -287,6 +309,8 @@ class MainActivity : FragmentActivity() {
         }
     }
 }
+
+private const val KEY_PENDING_LAUNCH = "pulchi_pending_launch_intent"
 
 /** The prefs the first frame depends on, read together (see [MainActivity.onCreate]). */
 private data class StartupPrefs(val themeMode: String, val hasCompletedOnboarding: Boolean)

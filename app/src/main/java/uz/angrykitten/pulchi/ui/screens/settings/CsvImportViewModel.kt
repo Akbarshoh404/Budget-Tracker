@@ -169,11 +169,13 @@ class CsvImportViewModel @Inject constructor(
     fun runImport(onDone: () -> Unit) = viewModelScope.launch {
         val state = uiState.value
         val table = state.table ?: return@launch
+        // uiState.isBusy lags (derived flow), so a quick double tap could import every row twice.
+        if (draft.value.busy) return@launch
         draft.value = draft.value.copy(busy = true)
         val fallbackExpense = state.categories.firstOrNull { it.type == TransactionType.EXPENSE }?.id ?: 1L
         val fallbackIncome = state.categories.firstOrNull { it.type == TransactionType.INCOME }?.id ?: fallbackExpense
 
-        val result = withContext(Dispatchers.IO) {
+        val result = try { withContext(Dispatchers.IO) {
             val fx = baseConverter.current()
             // Create the wallets the user asked for, then resolve every account to a wallet id.
             val walletIds = HashMap<String, Long?>()
@@ -201,6 +203,15 @@ class CsvImportViewModel @Inject constructor(
             )
             r.transactions.forEach { transactionRepository.insert(it) }
             r
+        } } catch (e: kotlinx.coroutines.CancellationException) {
+            draft.value = draft.value.copy(busy = false)
+            throw e
+        } catch (e: Exception) {
+            // Don't leave the Import button disabled forever after a failed write.
+            android.util.Log.w("Pulchi", "CSV import failed", e)
+            draft.value = draft.value.copy(busy = false)
+            statusFlow.value = SetUiText.Res(R.string.set_csv_parse_error, listOf(e.message ?: e.javaClass.simpleName))
+            return@launch
         }
         statusFlow.value = SetUiText.Res(
             R.string.rem_csv_imported_detail,

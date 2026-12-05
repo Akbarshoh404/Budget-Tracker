@@ -130,10 +130,22 @@ class CaptureInboxViewModel @Inject constructor(
 
     private fun fallbackCategory(): Long = categories.firstOrNull()?.id ?: 1L
 
+    /**
+     * Captures already being added (main thread only). The row stays on screen until Room emits,
+     * so a double tap, a button tap + swipe, or "Add all" right after "Add" would otherwise insert
+     * the same payment twice. Cleared by Undo.
+     */
+    private val adding = HashSet<Long>()
+
     fun add(row: InboxRow, onUndoable: (undo: () -> Unit) -> Unit = {}) {
+        val itemId = row.item.id
+        if (!adding.add(itemId)) return
         viewModelScope.launch {
             val txId = actions.add(row, fallbackCategory())
-            onUndoable { viewModelScope.launch { actions.undoAdd(row.item.id, txId) } }
+            onUndoable {
+                adding.remove(itemId)
+                viewModelScope.launch { actions.undoAdd(itemId, txId) }
+            }
         }
     }
 
@@ -160,11 +172,14 @@ class CaptureInboxViewModel @Inject constructor(
     }
 
     fun addAll(onDone: (count: Int, undo: () -> Unit) -> Unit) {
-        val rows = state.value.rows
+        val rows = state.value.rows.filter { adding.add(it.item.id) }
         if (rows.isEmpty()) return
         viewModelScope.launch {
             val added = rows.map { it.item.id to actions.add(it, fallbackCategory()) }
-            onDone(added.size) { viewModelScope.launch { added.forEach { (item, tx) -> actions.undoAdd(item, tx) } } }
+            onDone(added.size) {
+                added.forEach { (item, _) -> adding.remove(item) }
+                viewModelScope.launch { added.forEach { (item, tx) -> actions.undoAdd(item, tx) } }
+            }
         }
     }
 

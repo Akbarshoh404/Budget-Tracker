@@ -385,9 +385,14 @@ class LoanRepository @Inject constructor(
             val candidates = if (debtId != null) {
                 listOfNotNull(debtDao.getById(debtId))
             } else {
-                // Spread repayment: give it back newest-first to this person's loans in that direction.
+                // Spread repayment: give it back newest-first to this person's loans in that direction
+                // and currency (the same loans recordRepayment / updateEvent pay down).
+                val cur = event.currency
                 debtDao.getAllOnce()
-                    .filter { loanPersonKey(it.name) == event.personKey && it.direction == direction }
+                    .filter {
+                        loanPersonKey(it.name) == event.personKey && it.direction == direction &&
+                            (cur == null || it.currency == null || it.currency == cur)
+                    }
                     .sortedByDescending { it.id }
             }
             var left = event.amountMinor

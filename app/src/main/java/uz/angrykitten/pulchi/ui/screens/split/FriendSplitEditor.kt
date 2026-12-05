@@ -251,6 +251,8 @@ fun SplitWithFriendsSheet(
     onConfirm: (FriendSplitResult) -> Unit
 ) {
     var draft by remember { mutableStateOf(FriendSplitDraft(enabled = true)) }
+    // One confirm only: a double tap ran the split twice (the failed second run cleared the Remind dialog).
+    var confirmed by remember { mutableStateOf(false) }
     val result = draft.result(totalMinor, FxCurrencies.decimals(currency))
     val colors = PulchiTheme.colors
     PulchiBottomSheet(onDismissRequest = onDismiss) {
@@ -278,8 +280,13 @@ fun SplitWithFriendsSheet(
             )
             PulchiPrimaryButton(
                 text = stringResource(R.string.share_split_confirm),
-                enabled = draft.active && result.isValid,
-                onClick = { onConfirm(result) },
+                enabled = draft.active && result.isValid && !confirmed,
+                onClick = {
+                    if (!confirmed) {
+                        confirmed = true
+                        onConfirm(result)
+                    }
+                },
                 modifier = Modifier.fillMaxWidth()
             )
         }

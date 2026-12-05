@@ -339,7 +339,16 @@ fun AddEditTransactionSheet(
         haptics.confirm()
         val remembered = if (form.isEditing) null else form.defaultsToRemember()
         val session = receiptSession
-        viewModel.saveEntry(plan, remembered, addAnother) { result ->
+        viewModel.saveEntry(
+            plan, remembered, addAnother,
+            onError = {
+                saving = false
+                scope.launch {
+                    sheetToast.currentSnackbarData?.dismiss()
+                    sheetToast.showSnackbar(pulchiRes.getString(R.string.entry_save_failed))
+                }
+            }
+        ) { result ->
             saving = false
             if (remembered != null) defaults = defaults + remembered
             if (!isEditing) result.transactionIds.firstOrNull()?.let { receiptsVm.commitPending(session, it) }
@@ -592,7 +601,9 @@ fun AddEditTransactionSheet(
                         )
                     }
                     PulchiPrimaryButton(
-                        text = stringResource(if (isEditing) R.string.main_save_changes else R.string.action_save),
+                        // Plain "Save" in edit mode too: "Сохранить изменения" / "O‘zgarishlarni saqlash"
+                        // next to Delete was cut off on a 360dp phone (the title already says "Edit").
+                        text = stringResource(R.string.action_save),
                         enabled = canSave && !saving,
                         modifier = Modifier.weight(1f),
                         onClick = { save(addAnother = false) }

@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -254,15 +255,16 @@ fun LockScreenOverlay(
                     total = total,
                     modifier = Modifier.offset { IntOffset(shake.value.dp.roundToPx(), 0) }
                 )
-                // Fixed-height status line (error / checking / lockout) so the keypad never moves.
-                Box(Modifier.height(36.dp), contentAlignment = Alignment.Center) {
+                // Status line (error / checking / lockout); min height so the keypad doesn't move for
+                // one or two lines, but large font / ru text can still grow instead of clipping.
+                Box(Modifier.heightIn(min = 36.dp), contentAlignment = Alignment.Center) {
                     when {
                         lockoutMs > 0L -> Text(
                             stringResource(R.string.sec2_lockout_wait, formatLockout(lockoutMs)),
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.negative,
                             textAlign = TextAlign.Center,
-                            maxLines = 1,
+                            maxLines = 2,
                             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                         )
                         busy -> CircularProgressIndicator(
@@ -275,7 +277,7 @@ fun LockScreenOverlay(
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.negative,
                             textAlign = TextAlign.Center,
-                            maxLines = 1
+                            maxLines = 2
                         )
                     }
                 }
@@ -323,7 +325,7 @@ fun LockScreenOverlay(
                 Spacer(Modifier.weight(0.35f))
             } else {
                 Spacer(Modifier.height(10.dp))
-                Box(Modifier.height(36.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.heightIn(min = 36.dp), contentAlignment = Alignment.Center) {
                     Text(
                         errorText.orEmpty(),
                         style = MaterialTheme.typography.bodySmall,

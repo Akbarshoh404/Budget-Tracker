@@ -74,11 +74,14 @@ internal fun SubscriptionsCard(
                         maxLines = 2
                     )
                 }
-                Column(horizontalAlignment = Alignment.End) {
+                // Capped to its share of the row: unweighted, "Сделать регулярным" + the amount
+                // squeezed the merchant name down to a couple of letters.
+                Column(horizontalAlignment = Alignment.End, modifier = Modifier.weight(1f, fill = false)) {
                     Text(
                         stringResource(R.string.rem_subs_per_month, fmt(sub.monthlyCostMinor)),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = colors.contentPrimary
+                        color = colors.contentPrimary,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.End
                     )
                     if (item.hasRule) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -90,7 +93,7 @@ internal fun SubscriptionsCard(
                         }
                     } else {
                         TextButton(onClick = { onMakeRecurring(item) }) {
-                            Text(stringResource(R.string.rem_subs_make_recurring), color = colors.accentPrimary, style = MaterialTheme.typography.labelLarge)
+                            Text(stringResource(R.string.rem_subs_make_recurring), color = colors.accentPrimary, style = MaterialTheme.typography.labelLarge, textAlign = androidx.compose.ui.text.style.TextAlign.End)
                         }
                     }
                 }

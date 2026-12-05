@@ -67,6 +67,7 @@ import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -610,20 +611,22 @@ private fun PulchiIslandNav(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(start = 12.dp, end = 12.dp, bottom = 12.dp, top = 6.dp),
+            .padding(bottom = 12.dp, top = 6.dp),
         contentAlignment = Alignment.Center
     ) {
-        // Narrow phones (360dp) get slimmer tabs and orb so the open label still has room.
-        val compact = maxWidth < 400.dp
+        // Narrow phones (360dp) get slimmer margins, tabs and orb so the open label still has room.
+        val compact = maxWidth < 412.dp
+        val sideMargin = if (compact) 8.dp else 12.dp
         val metrics = if (compact) TabBarMetrics.Compact else TabBarMetrics.Regular
         // Whatever the closed tabs, orb and paddings don't use is the room for the open label.
         val labelRoom = TabBarMetrics.labelRoom(
-            barWidth = maxWidth,
+            barWidth = maxWidth - sideMargin * 2,
             tabCount = tabs.size,
             metrics = metrics
         )
         Row(
             modifier = Modifier
+                .padding(horizontal = sideMargin)
                 .glass(shape = GlassShapes.capsule, blur = true, elevation = 22.dp)
                 .padding(TabBarMetrics.BarPadding),
             verticalAlignment = Alignment.CenterVertically,
@@ -646,50 +649,66 @@ private fun PulchiIslandNav(
     }
 }
 
-/** Tab bar geometry. Closed tabs are icon-only circles; the open one adds gap + label. */
+/**
+ * Tab bar geometry. Closed tabs are icon-only circles; the open one is a capsule of
+ * OpenPadding + icon + gap + label + OpenPadding, tighter than a closed tab's side
+ * padding so the label gets those extra dp.
+ */
 internal data class TabBarMetrics(val tabWidth: Dp, val orbSize: Dp, val orbPadding: Dp) {
     companion object {
         val Regular = TabBarMetrics(tabWidth = 52.dp, orbSize = 56.dp, orbPadding = 4.dp)
-        val Compact = TabBarMetrics(tabWidth = 48.dp, orbSize = 52.dp, orbPadding = 2.dp)
+        val Compact = TabBarMetrics(tabWidth = 48.dp, orbSize = 50.dp, orbPadding = 2.dp)
         val BarPadding = 6.dp
         val Spacing = 2.dp
+        val IconSize = 24.dp
         val IconLabelGap = 6.dp
+        val OpenPadding = 12.dp
         /** Below this the label is dropped (icon-only tab; TalkBack still reads the name). */
         val MinLabel = 28.dp
+
+        /** Open tab width for a label of [labelWidth] (never narrower than a closed tab). */
+        fun openWidth(labelWidth: Dp, metrics: TabBarMetrics): Dp =
+            maxOf(metrics.tabWidth, OpenPadding * 2 + IconSize + IconLabelGap + labelWidth)
 
         /** Width available for the selected tab's label (pure; unit-tested). */
         fun labelRoom(barWidth: Dp, tabCount: Int, metrics: TabBarMetrics): Dp {
             val fixed = BarPadding * 2 +
                 Spacing * tabCount + // tabCount + 1 children → tabCount gaps
                 metrics.orbSize + metrics.orbPadding * 2 +
-                metrics.tabWidth * tabCount +
-                IconLabelGap
+                metrics.tabWidth * (tabCount - 1) + // the closed tabs
+                OpenPadding * 2 + IconSize + IconLabelGap // the open tab, minus its label
             return (barWidth - fixed).coerceAtLeast(0.dp)
         }
     }
 }
 
-/** Fits [label] into [room]: full size, then a smaller size, then ellipsis; null = icon only. */
+/** Label sizes tried in order before falling back to an ellipsis. */
+private val NavLabelSizes = listOf(13.sp, 12.sp, 11.sp, 10.5.sp)
+
+/**
+ * Fits [label] into [room] using the exact [style] the label is drawn with. Measuring with a
+ * bare TextStyle used the default font, not the theme's wider Inter, and cut labels to "Ho…".
+ * Tries each size in [NavLabelSizes], then ellipsizes at the smallest; null = icon only.
+ */
 @Composable
-private fun rememberFittedLabel(label: String, room: Dp): Pair<TextUnit, Dp>? {
+private fun rememberFittedLabel(label: String, room: Dp, style: TextStyle): Pair<TextUnit, Dp>? {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val fontScale = density.fontScale
-    return remember(label, room, fontScale) {
+    return remember(label, room, style, density) {
         if (room < TabBarMetrics.MinLabel) return@remember null
         fun widthAt(size: TextUnit): Dp = with(density) {
             measurer.measure(
                 text = label,
-                style = TextStyle(fontSize = size, fontWeight = FontWeight.SemiBold),
+                style = style.copy(fontSize = size),
                 maxLines = 1,
                 softWrap = false
-            ).size.width.toDp()
+            ).size.width.toDp() + 1.dp // sub-pixel slack so rounding never forces an ellipsis
         }
-        val full = widthAt(13.sp)
-        if (full <= room) return@remember 13.sp to full
-        val small = widthAt(11.5.sp)
-        if (small <= room) return@remember 11.5.sp to small
-        11.5.sp to room // ellipsized
+        for (size in NavLabelSizes) {
+            val w = widthAt(size)
+            if (w <= room) return@remember size to w
+        }
+        NavLabelSizes.last() to room // ellipsized
     }
 }
 
@@ -753,10 +772,15 @@ private fun BloomNavTab(
 ) {
     val colors = PulchiTheme.colors
     val interaction = remember { MutableInteractionSource() }
-    // Real text measurement (font scale aware) instead of guessing from the character count.
-    val fitted = rememberFittedLabel(tab.label, labelRoom)
+    // One style for both measuring and drawing, so the fitted width is the drawn width.
+    val labelStyle = MaterialTheme.typography.labelLarge.copy(
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = 0.sp
+    )
+    // Real text measurement (font + font scale aware) instead of guessing from the character count.
+    val fitted = rememberFittedLabel(tab.label, labelRoom, labelStyle)
     val openWidth = if (fitted == null) metrics.tabWidth
-    else metrics.tabWidth + TabBarMetrics.IconLabelGap + fitted.second
+    else TabBarMetrics.openWidth(fitted.second, metrics)
     val width by animateDpAsState(
         targetValue = if (isSelected) openWidth else metrics.tabWidth,
         animationSpec = if (reducedMotion) tween(0) else spring(dampingRatio = 0.72f, stiffness = 420f),
@@ -793,7 +817,10 @@ private fun BloomNavTab(
                 role = Role.Tab
                 selected = isSelected
                 contentDescription = tab.label
-            },
+            }
+            // The label is laid out at full width and revealed by the opening capsule, so it
+            // never shows an ellipsis mid-spring.
+            .clip(GlassShapes.capsule),
         contentAlignment = Alignment.Center
     ) {
         Box(
@@ -802,7 +829,10 @@ private fun BloomNavTab(
                 .graphicsLayer { alpha = lensAlpha }
                 .glass(shape = GlassShapes.capsule, strong = true, tint = colors.accentSubtle, elevation = 0.dp)
         )
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.wrapContentWidth(unbounded = true),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Icon(
                 imageVector = if (isSelected) tab.activeIcon else tab.inactiveIcon,
                 contentDescription = null,
@@ -818,8 +848,7 @@ private fun BloomNavTab(
                 Spacer(Modifier.width(TabBarMetrics.IconLabelGap))
                 Text(
                     text = tab.label,
-                    fontSize = fitted.first,
-                    fontWeight = FontWeight.SemiBold,
+                    style = labelStyle.copy(fontSize = fitted.first, lineHeight = fitted.first * 1.3f),
                     color = tint,
                     maxLines = 1,
                     softWrap = false,

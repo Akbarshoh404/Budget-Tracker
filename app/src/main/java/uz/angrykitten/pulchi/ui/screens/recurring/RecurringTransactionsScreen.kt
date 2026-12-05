@@ -18,6 +18,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import uz.angrykitten.pulchi.ui.glass.glass
+import uz.angrykitten.pulchi.ui.theme.pulchiPressScale
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -325,19 +331,17 @@ internal fun RecurringItemCard(
                     height = 40.dp,
                     modifier = Modifier.weight(1f)
                 )
-                PulchiSecondaryButton(
-                    text = stringResource(R.string.set_recurring_skip),
+                // Skip / Edit are icon-only: three labelled buttons in a 360dp card clipped
+                // "Пропустить" / "Tahrirlash" to a few letters. Pause keeps its label.
+                CardIconAction(
                     icon = Icons.Rounded.SkipNext,
-                    onClick = onSkipNext,
-                    height = 40.dp,
-                    modifier = Modifier.weight(1f)
+                    contentDescription = stringResource(R.string.set_recurring_skip),
+                    onClick = onSkipNext
                 )
-                PulchiSecondaryButton(
-                    text = stringResource(R.string.main_edit),
+                CardIconAction(
                     icon = Icons.Rounded.Edit,
-                    onClick = onEdit,
-                    height = 40.dp,
-                    modifier = Modifier.weight(1f)
+                    contentDescription = stringResource(R.string.main_edit),
+                    onClick = onEdit
                 )
             }
         }
@@ -623,6 +627,40 @@ private fun RecurringSummaryRow(activeCount: Int, outflowBaseMinor: Long, baseCu
     }
 }
 
+/** Compact icon-only glass capsule matching [PulchiSecondaryButton] (card action rows). */
+@Composable
+internal fun CardIconAction(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    destructive: Boolean = false
+) {
+    val colors = PulchiTheme.colors
+    val haptics = uz.angrykitten.pulchi.ui.motion.LocalPulchiHaptics.current
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val shape = uz.angrykitten.pulchi.ui.glass.GlassShapes.capsule
+    Box(
+        modifier = Modifier
+            .height(40.dp)
+            .width(56.dp)
+            .pulchiPressScale(interaction, 0.95f)
+            .glass(shape = shape, elevation = 0.dp, tint = if (destructive) colors.negative.copy(alpha = 0.08f) else Color.Unspecified)
+            .clip(shape)
+            .clickable(interactionSource = interaction, indication = null, role = androidx.compose.ui.semantics.Role.Button) {
+                haptics.tick()
+                onClick()
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        androidx.compose.material3.Icon(
+            icon,
+            contentDescription = contentDescription,
+            tint = if (destructive) colors.negative else colors.accentPrimary,
+            modifier = Modifier.size(18.dp)
+        )
+    }
+}
+
 @Composable
 private fun SheetLabel(text: String) {
     Text(text, style = MaterialTheme.typography.labelLarge, color = PulchiTheme.colors.contentSecondary)
@@ -635,7 +673,7 @@ private fun DateRow(label: String, millis: Long, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge, color = PulchiTheme.colors.contentPrimary)
+        Text(label, style = MaterialTheme.typography.bodyLarge, color = PulchiTheme.colors.contentPrimary, modifier = Modifier.weight(1f).padding(end = 10.dp))
         PulchiChip(
             label = formatShortDate(millis),
             selected = true,

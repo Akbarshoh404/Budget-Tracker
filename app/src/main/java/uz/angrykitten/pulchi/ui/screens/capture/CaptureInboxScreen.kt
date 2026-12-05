@@ -263,6 +263,7 @@ private fun CaptureCard(
                 amountText,
                 style = MaterialTheme.typography.titleMedium,
                 color = if (income) colors.positive else colors.contentPrimary,
+                maxLines = 1,
                 modifier = Modifier.privacyRedact(false)
             )
         }
@@ -300,27 +301,30 @@ private fun CaptureCard(
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        // Three text buttons with icons left ~20dp for a label on a 360dp phone ("Д…", "Изм…").
+        // Two text buttons share the row and Ignore is a round icon button, so labels fit.
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth()
+        ) {
             PulchiSecondaryButton(
                 text = stringResource(R.string.capture_add),
-                icon = Icons.Rounded.AddCircle,
                 onClick = onAdd,
                 height = 42.dp,
                 modifier = Modifier.weight(1f)
             )
             PulchiSecondaryButton(
                 text = stringResource(R.string.capture_edit_add),
-                icon = Icons.Rounded.Edit,
                 onClick = onEditAdd,
                 height = 42.dp,
-                modifier = Modifier.weight(1.3f)
-            )
-            PulchiSecondaryButton(
-                text = stringResource(R.string.capture_ignore),
-                onClick = onIgnore,
-                destructive = true,
-                height = 42.dp,
                 modifier = Modifier.weight(1f)
+            )
+            GlassIconButton(
+                icon = Icons.Rounded.VisibilityOff,
+                contentDescription = stringResource(R.string.capture_ignore),
+                tint = colors.negative,
+                onClick = onIgnore
             )
         }
     }

@@ -5,6 +5,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -134,17 +135,24 @@ class ExchangeRateRepository @Inject constructor(
         }
         _status.update { it.copy(refreshing = true) }
         val reference = _table.value
-        val fetched = withContext(Dispatchers.IO) {
-            runCatching {
-                val now = System.currentTimeMillis()
-                val cbu = FxRateSources.httpsGet(FxRateSources.CBU_ENDPOINT)
-                    ?.let(FxRateSources::parseCbu)
-                    ?.let { FxRateSources.sanitize(it, reference, now) }
-                val er = FxRateSources.httpsGet(FxRateSources.ER_API_ENDPOINT)
-                    ?.let(FxRateSources::parseErApi)
-                    ?.let { FxRateSources.sanitize(it, reference, now) }
-                FxRateSources.merge(er, cbu, reference)
-            }.getOrNull()
+        val fetched = try {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    val now = System.currentTimeMillis()
+                    val cbu = FxRateSources.httpsGet(FxRateSources.CBU_ENDPOINT)
+                        ?.let(FxRateSources::parseCbu)
+                        ?.let { FxRateSources.sanitize(it, reference, now) }
+                    val er = FxRateSources.httpsGet(FxRateSources.ER_API_ENDPOINT)
+                        ?.let(FxRateSources::parseErApi)
+                        ?.let { FxRateSources.sanitize(it, reference, now) }
+                    FxRateSources.merge(er, cbu, reference)
+                }.getOrNull()
+            }
+        } catch (e: CancellationException) {
+            // e.g. FxRefreshWorker stopped when the network constraint is lost: don't leave the
+            // UI showing "refreshing" forever.
+            _status.update { it.copy(refreshing = false) }
+            throw e
         }
         if (fetched == null) {
             _status.update { it.copy(refreshing = false, lastAttemptFailed = true) }

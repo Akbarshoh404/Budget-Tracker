@@ -71,6 +71,7 @@
     <string name="entry_split_amount_cd">Part amount %1$s. Tap to type it with the keypad</string>
     <string name="entry_split_remove_cd">Remove part</string>
     <string name="entry_saved">Saved</string>
+    <string name="entry_save_failed">Couldn\'t save. Please try again.</string>
     <string name="entry_template_saved">Template saved</string>
     <string name="entry_save_add_another">Save &amp; new</string>
     <string name="entry_save_add_another_cd">Save and add another</string>

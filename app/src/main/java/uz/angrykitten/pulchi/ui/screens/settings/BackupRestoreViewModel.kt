@@ -170,6 +170,8 @@ class BackupRestoreViewModel @Inject constructor(
 
     fun confirmRestore(passphrase: String?, replaceExisting: Boolean) = viewModelScope.launch {
         val bytes = pendingBytes.value ?: return@launch
+        // A double tap on "Replace all" would run two replacing restores at once.
+        if (busy.value) return@launch
         busy.value = true
         runCatching {
             withContext(Dispatchers.IO) {

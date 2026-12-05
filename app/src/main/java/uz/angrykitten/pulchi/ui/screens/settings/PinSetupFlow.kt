@@ -316,7 +316,10 @@ private fun PinFlowContent(
                         style = MaterialTheme.typography.bodyMedium,
                         color = if (errorRes != null || lockoutText != null) colors.negative else colors.contentSecondary,
                         textAlign = TextAlign.Center,
-                        maxLines = 1,
+                        // Two lines: "Слишком много попыток. Повторите через 0:30" is wider than
+                        // the screen, and one hard-cut line hid the wait time.
+                        maxLines = 2,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         modifier = Modifier.heightIn(min = 22.dp)
                     )
                 }

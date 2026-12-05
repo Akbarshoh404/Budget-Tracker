@@ -1,5 +1,8 @@
 package uz.angrykitten.pulchi.ui.components
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -71,7 +74,7 @@ fun PulchiCurrencyPicker(
                     val shape = RoundedCornerShape(20.dp)
                     var m = Modifier
                         .width(tileWidth)
-                        .height(72.dp)
+                        .heightIn(min = 72.dp)
                         .pulchiPressScale(interaction, 0.94f)
                     m = if (isSel) {
                         m.clip(shape)
@@ -103,7 +106,9 @@ fun PulchiCurrencyPicker(
                                 remember(symbol, context) { currencyCaption(context, symbol) },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (isSel) Color.White.copy(alpha = 0.8f) else colors.contentTertiary,
-                                maxLines = 1
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 4.dp)
                             )
                         }
                     }

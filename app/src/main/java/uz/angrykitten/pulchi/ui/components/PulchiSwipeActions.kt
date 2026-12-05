@@ -65,7 +65,14 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.layout.layout
+import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.runtime.derivedStateOf
+import android.os.SystemClock
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
@@ -204,6 +211,13 @@ private fun SwipeActionsImpl(
     var widthPx by remember { mutableIntStateOf(0) }
     var armed by remember { mutableStateOf(false) }
     var animJob by remember { mutableStateOf<Job?>(null) }
+    // Plain holders (never read in composition): action debounce clock and "flying out" flag.
+    val lastActionAt = remember { LongArray(1) }
+    val firing = remember { BooleanArray(1) }
+    // Derived so a drag only recomposes when these flip, not on every pixel of offset.
+    val showTrailing by remember { derivedStateOf { offsetX < 0f } }
+    val showLeading by remember { derivedStateOf { offsetX > 0f } }
+    val isOpen by remember { derivedStateOf { abs(offsetX) > 0.5f } }
 
     val trailing by rememberUpdatedState(trailingActions)
     val leading by rememberUpdatedState(leadingActions)
@@ -235,9 +249,20 @@ private fun SwipeActionsImpl(
         if (offsetX != 0f) animateTo(0f)
     }
 
-    // Another row opened: fold this one away.
+    // A tap that lands twice before the tray folds (double-tap, or a tap while the row flies out
+    // after a full swipe) must not run the action twice (double delete / double navigation).
+    fun claimAction(): Boolean {
+        val now = SystemClock.uptimeMillis()
+        if (now - lastActionAt[0] < 600L) return false
+        lastActionAt[0] = now
+        return true
+    }
+
+    // Another row opened: fold this one away, even if it is still settling open (it used to stay
+    // open next to the new one). Only a full-swipe fly-out is left alone so its action still runs.
     LaunchedEffect(coordinator.openToken) {
-        if (coordinator.openToken !== token && offsetX != 0f && animJob?.isActive != true) animateTo(0f)
+        val other = coordinator.openToken
+        if (other != null && other !== token && offsetX != 0f && !firing[0]) animateTo(0f)
     }
     LaunchedEffect(enabled) {
         if (!enabled) { animJob?.cancel(); offsetX = 0f; armed = false }
@@ -247,6 +272,9 @@ private fun SwipeActionsImpl(
     LaunchedEffect(peekOnce, trailingActions.isNotEmpty(), enabled) {
         if (!peekOnce || trailingActions.isEmpty() || !enabled || reduced) return@LaunchedEffect
         if (!SwipePeekHint.claim(context)) return@LaunchedEffect
+        // Register as the running animation so a drag that starts mid-peek cancels it instead of
+        // fighting the finger (and the spring-back yanking the row shut under it).
+        animJob = coroutineContext[Job]
         delay(900)
         if (coordinator.openToken != null || offsetX != 0f) return@LaunchedEffect
         val peek = -minOf(trailingW * 0.6f, with(density) { 96.dp.toPx() })
@@ -257,7 +285,10 @@ private fun SwipeActionsImpl(
 
     fun fire(action: PulchiSwipeAction, toRight: Boolean) {
         if (coordinator.openToken === token) coordinator.openToken = null
+        if (!claimAction()) { close(); return }
+        firing[0] = true
         animateTo(if (toRight) widthPx.toFloat() else -widthPx.toFloat()) {
+            firing[0] = false
             action.onClick()
             // If the row is still here (e.g. the action asked for confirmation), slide it back.
             delay(420)
@@ -308,6 +339,7 @@ private fun SwipeActionsImpl(
                 enabled = enabled && hasActions,
                 onDragStarted = {
                     animJob?.cancel()
+                    firing[0] = false
                     coordinator.openToken = token
                 },
                 onDragStopped = { velocity ->
@@ -341,35 +373,35 @@ private fun SwipeActionsImpl(
                 }
             )
     ) {
-        if (offsetX < 0f && trailingActions.isNotEmpty()) {
+        if (showTrailing && trailingActions.isNotEmpty()) {
             ActionTray(
                 actions = trailingActions,
-                revealPx = -offsetX,
+                revealPx = { -offsetX },
                 trayPx = trailingW,
                 primaryIndex = trailingActions.lastIndex,
                 armed = armed,
                 alignEnd = true,
                 shape = actionShape,
-                onAction = { a -> a.onClick(); close() },
+                onAction = { a -> if (claimAction()) { a.onClick(); close() } },
                 modifier = Modifier.matchParentSize()
             )
         }
-        if (offsetX > 0f && leadingActions.isNotEmpty()) {
+        if (showLeading && leadingActions.isNotEmpty()) {
             ActionTray(
                 actions = leadingActions,
-                revealPx = offsetX,
+                revealPx = { offsetX },
                 trayPx = leadingW,
                 primaryIndex = 0,
                 armed = armed,
                 alignEnd = false,
                 shape = actionShape,
-                onAction = { a -> a.onClick(); close() },
+                onAction = { a -> if (claimAction()) { a.onClick(); close() } },
                 modifier = Modifier.matchParentSize()
             )
         }
         Box(Modifier.offset { IntOffset(offsetX.roundToInt(), 0) }) {
             content()
-            if (abs(offsetX) > 0.5f) {
+            if (isOpen) {
                 // While open, a tap on the row closes it instead of opening it.
                 Box(
                     Modifier
@@ -388,7 +420,8 @@ private fun SwipeActionsImpl(
 @Composable
 private fun ActionTray(
     actions: List<PulchiSwipeAction>,
-    revealPx: Float,
+    /** Read only in layout/draw, so the tray follows the finger without recomposing per frame. */
+    revealPx: () -> Float,
     trayPx: Float,
     primaryIndex: Int,
     armed: Boolean,
@@ -397,15 +430,17 @@ private fun ActionTray(
     onAction: (PulchiSwipeAction) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val density = LocalDensity.current
     val expand by animateFloatAsState(if (armed) 1f else 0f, spring(dampingRatio = 0.8f, stiffness = 600f), label = "swipeExpand")
-    val progress = if (trayPx > 0f) (revealPx / trayPx).coerceIn(0f, 1f) else 1f
-    val revealDp = with(density) { revealPx.toDp() }
+    val progress = { if (trayPx > 0f) (revealPx() / trayPx).coerceIn(0f, 1f) else 1f }
     Box(modifier) {
         Row(
             modifier = Modifier
                 .align(if (alignEnd) Alignment.CenterEnd else Alignment.CenterStart)
-                .width(revealDp)
+                .layout { measurable, constraints ->
+                    val w = revealPx().roundToInt().coerceIn(0, constraints.maxWidth)
+                    val placeable = measurable.measure(constraints.copy(minWidth = w, maxWidth = w))
+                    layout(w, placeable.height) { placeable.place(0, 0) }
+                }
                 .fillMaxHeight()
                 .padding(horizontal = ActionGap / 2),
             horizontalArrangement = Arrangement.spacedBy(ActionGap / 2),
@@ -423,9 +458,10 @@ private fun ActionTray(
                         .fillMaxHeight()
                         .padding(vertical = 6.dp)
                         .graphicsLayer {
-                            val s = 0.72f + 0.28f * progress
+                            val p = progress()
+                            val s = 0.72f + 0.28f * p
                             scaleX = s; scaleY = s
-                            alpha = if (isPrimary) progress else progress * (1f - expand)
+                            alpha = if (isPrimary) p else p * (1f - expand)
                         }
                 )
             }
@@ -459,13 +495,22 @@ private fun SwipePill(
     ) {
         Icon(action.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
         Spacer(Modifier.height(3.dp))
+        // Laid out at the pill's resting width (not the animating one) so the auto-size is stable:
+        // long ru/uz labels at 1.3x font scale shrink to fit instead of being cut mid-letter.
+        // While the tray is still opening, the pill clips the label as before.
         Text(
             action.label,
             style = MaterialTheme.typography.labelSmall,
             color = Color.White,
             maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Clip
+            overflow = TextOverflow.Clip,
+            textAlign = TextAlign.Center,
+            autoSize = TextAutoSize.StepBased(
+                minFontSize = 8.sp,
+                maxFontSize = MaterialTheme.typography.labelSmall.fontSize,
+                stepSize = 0.5.sp
+            ),
+            modifier = Modifier.requiredWidth(ActionWidth - 8.dp)
         )
     }
 }

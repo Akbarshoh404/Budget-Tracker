@@ -1,5 +1,6 @@
 package uz.angrykitten.pulchi.ui.components
 
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -87,7 +88,11 @@ fun PulchiSettingsRow(
                 text = valueText,
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.contentSecondary,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                // Measured before the weighted title: cap it so a long value ("Системная тема")
+                // can't squeeze the title to nothing on a 360dp phone.
+                modifier = Modifier.widthIn(max = 150.dp)
             )
         }
         if (trailing != null) {

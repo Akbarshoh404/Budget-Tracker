@@ -91,6 +91,8 @@ fun TransactionDetailScreen(
     var tags by remember { mutableStateOf<List<Tag>>(emptyList()) }
     var showEditSheet by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
+    // A quick double tap on Duplicate must not insert two copies and pop the back stack twice.
+    var duplicating by remember { mutableStateOf(false) }
     // Don't flash "not found" during the first lookup.
     var loaded by remember { mutableStateOf(false) }
     val context = LocalContext.current
@@ -143,7 +145,12 @@ fun TransactionDetailScreen(
                         GlassIconButton(
                             icon = Icons.Rounded.ContentCopy,
                             contentDescription = stringResource(R.string.main_cd_duplicate),
-                            onClick = { viewModel.duplicateTransaction(tx) { onBack() } }
+                            onClick = {
+                                if (!duplicating) {
+                                    duplicating = true
+                                    viewModel.duplicateTransaction(tx) { onBack() }
+                                }
+                            }
                         )
                     }
                 }

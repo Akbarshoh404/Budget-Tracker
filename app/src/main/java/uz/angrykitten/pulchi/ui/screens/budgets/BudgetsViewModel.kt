@@ -141,7 +141,10 @@ class BudgetsViewModel @Inject constructor(
                     rolloverEnabled = limit?.rolloverEnabled ?: false,
                     hasLimit = limit != null
                 )
-            }.sortedByDescending { it.hasLimit }.sortedByDescending { it.spentMinor }
+            }.sortedWith(
+                // Limited categories first, then by spend (two chained sorts let spend override).
+                compareByDescending<CategoryBudgetItem> { it.hasLimit }.thenByDescending { it.spentMinor }
+            )
 
             val categoryLimitsMinor = items.filter { it.hasLimit }.sumOf { it.effectiveLimitMinor }
             val totalBudgetMinor = OverallBudget.effectiveTotal(overallMinor, categoryLimitsMinor)

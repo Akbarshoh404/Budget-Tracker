@@ -205,9 +205,11 @@ fun RemindPreviewDialog(
 @Composable
 fun PersonRemindDialog(person: LoanPerson, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    val text = remember(person) { LoanReminderMessage.forPerson(ReminderTemplates.from(context), person) }
+    // Keyed by identity, not the whole row: the row is rebuilt on every data/FX emission, which
+    // would reset the message the user is editing.
+    val text = remember(person.key) { LoanReminderMessage.forPerson(ReminderTemplates.from(context), person) }
     if (text == null) {
-        onDismiss()
+        androidx.compose.runtime.LaunchedEffect(Unit) { onDismiss() }
         return
     }
     RemindPreviewDialog(

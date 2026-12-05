@@ -6,6 +6,7 @@
 package uz.angrykitten.pulchi.ui.screens.transactions
 
 import uz.angrykitten.pulchi.ui.components.privacyRedact
+import uz.angrykitten.pulchi.ui.screens.home.shrinkToFitWidth
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.EnterTransition
@@ -239,6 +240,7 @@ fun TransactionsScreen(
                                 color = colors.contentPrimary,
                                 textAlign = TextAlign.Center,
                                 maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
@@ -297,6 +299,8 @@ fun TransactionsScreen(
                                     text = stringResource(R.string.main_selected_count, uiState.selectedIds.size),
                                     style = MaterialTheme.typography.titleMedium,
                                     color = colors.contentPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
                                 )
                                 GlassIconButton(
@@ -368,10 +372,14 @@ fun TransactionsScreen(
                             Text(
                                 dateLabel,
                                 style = MaterialTheme.typography.labelLarge,
-                                color = colors.contentSecondary
+                                color = colors.contentSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false).padding(end = 12.dp)
                             )
                             Text(
                                 text = MoneyFormatter.format(Money(dayNetMinor), uiState.currencySymbol, showPlus = true),
+                                maxLines = 1,
                                 modifier = Modifier.privacyRedact(uiState.privacyMasked),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = colors.contentTertiary
@@ -511,10 +519,12 @@ private fun FlowStat(
             )
         }
         Column {
-            Text(label, style = MaterialTheme.typography.labelMedium, color = colors.contentSecondary)
+            Text(label, style = MaterialTheme.typography.labelMedium, color = colors.contentSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             PulchiMoneyText(
                 money = value,
                 currencySymbol = symbol,
+                // Half-width stat: large UZS totals scale down instead of clipping.
+                modifier = Modifier.shrinkToFitWidth(),
                 color = colors.contentPrimary,
                 style = MaterialTheme.typography.titleMedium,
                 privacyMasked = masked,

@@ -129,7 +129,7 @@ fun BackupRestoreScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     PulchiIconBadge(icon = Icons.Rounded.Info, tint = colors.accentPrimary, size = 30.dp, iconSize = 16.dp)
-                    Text(msg.asString(), style = MaterialTheme.typography.bodyMedium, color = colors.contentPrimary)
+                    Text(msg.asString(), style = MaterialTheme.typography.bodyMedium, color = colors.contentPrimary, modifier = Modifier.weight(1f))
                 }
             }
         }
@@ -178,14 +178,15 @@ fun BackupRestoreScreen(
                         color = colors.contentSecondary
                     )
                     Spacer(Modifier.height(12.dp))
+                    // Equal quarters: unweighted, the last stat ("Qarzlar") got squeezed at large font.
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        PreviewStat(preview.transactionCount, stringResource(R.string.set_backup_stat_entries))
-                        PreviewStat(preview.walletCount, stringResource(R.string.set_backup_stat_wallets))
-                        PreviewStat(preview.goalCount, stringResource(R.string.set_backup_stat_goals))
-                        PreviewStat(preview.debtCount, stringResource(R.string.set_backup_stat_loans))
+                        PreviewStat(preview.transactionCount, stringResource(R.string.set_backup_stat_entries), Modifier.weight(1f))
+                        PreviewStat(preview.walletCount, stringResource(R.string.set_backup_stat_wallets), Modifier.weight(1f))
+                        PreviewStat(preview.goalCount, stringResource(R.string.set_backup_stat_goals), Modifier.weight(1f))
+                        PreviewStat(preview.debtCount, stringResource(R.string.set_backup_stat_loans), Modifier.weight(1f))
                     }
                     Spacer(Modifier.height(14.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -395,10 +396,10 @@ private fun AutoBackupPassphraseDialog(onDismiss: () -> Unit, onConfirm: (String
 private const val AUTO_PASS_MIN = 6
 
 @Composable
-private fun PreviewStat(value: Int, label: String) {
+private fun PreviewStat(value: Int, label: String, modifier: Modifier = Modifier) {
     val colors = PulchiTheme.colors
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value.toString(), style = MaterialTheme.typography.titleLarge, color = colors.contentPrimary)
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier) {
+        Text(value.toString(), style = MaterialTheme.typography.titleLarge, color = colors.contentPrimary, maxLines = 1)
         Text(
             label,
             style = MaterialTheme.typography.bodySmall,

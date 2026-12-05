@@ -19,7 +19,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,7 +27,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.text.TextAutoSize
 import uz.angrykitten.pulchi.ui.motion.LocalPulchiHaptics
 import uz.angrykitten.pulchi.ui.motion.LocalPulchiReducedMotion
 import uz.angrykitten.pulchi.ui.motion.PulchiMotionSpecs
@@ -57,7 +59,7 @@ fun <T> PulchiSegmentedControl(
             .padding(4.dp)
     ) {
         val segmentWidth = maxWidth / options.size
-        val indicatorOffset by animateDpAsState(
+        val indicatorOffset = animateDpAsState(
             targetValue = segmentWidth * selectedIndex,
             animationSpec = if (reducedMotion) PulchiMotionSpecs.enterTween(0) else spring(dampingRatio = 0.72f, stiffness = 480f),
             label = "segmentOffset"
@@ -65,7 +67,8 @@ fun <T> PulchiSegmentedControl(
 
         Box(
             modifier = Modifier
-                .offset(x = indicatorOffset)
+                // Read in the layout phase: the slide doesn't recompose the control every frame.
+                .offset { IntOffset(indicatorOffset.value.roundToPx(), 0) }
                 .width(segmentWidth)
                 .fillMaxHeight()
                 .glass(shape = RoundedCornerShape(50), strong = true, tint = colors.accentSubtle, elevation = 4.dp)
@@ -99,7 +102,14 @@ fun <T> PulchiSegmentedControl(
                         style = MaterialTheme.typography.labelLarge,
                         color = if (isSelected) colors.contentPrimary else colors.contentSecondary,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        // Long ru/uz labels shrink a little before they ever ellipsize.
+                        autoSize = TextAutoSize.StepBased(
+                            minFontSize = 10.sp,
+                            maxFontSize = MaterialTheme.typography.labelLarge.fontSize,
+                            stepSize = 0.5.sp
+                        ),
+                        modifier = Modifier.padding(horizontal = 6.dp)
                     )
                 }
             }

@@ -6,11 +6,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -183,6 +186,7 @@ internal fun NoteField(value: String, onChange: (String) -> Unit) {
  * Today / Yesterday / Pick date… for fast back-dating. Every value is local noon, so a day
  * boundary or timezone shift can never move the entry to a neighbouring day.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DateQuickChips(selectedMillis: Long, onPick: (Long) -> Unit, onOpenPicker: () -> Unit) {
     val today = remember { LocalDate.now() }
@@ -191,7 +195,8 @@ internal fun DateQuickChips(selectedMillis: Long, onPick: (Long) -> Unit, onOpen
     }
     val isToday = selectedDay == today
     val isYesterday = selectedDay == today.minusDays(1)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    // Wraps instead of squeezing the last chip to "Выбр…" with ru/uz labels or large fonts.
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         PulchiChip(
             label = stringResource(R.string.main_today),
             selected = isToday,
@@ -272,7 +277,7 @@ internal fun PropertyTile(
     val shape = RoundedCornerShape(18.dp)
     Row(
         modifier = modifier
-            .height(58.dp)
+            .heightIn(min = 58.dp)
             .pulchiPressScale(interaction, 0.96f)
             .glass(
                 shape = shape,
@@ -282,7 +287,7 @@ internal fun PropertyTile(
             )
             .clip(shape)
             .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -307,7 +312,7 @@ internal fun WalletCard(caption: String, wallet: Wallet?, onClick: () -> Unit, m
     val shape = RoundedCornerShape(20.dp)
     Column(
         modifier = modifier
-            .height(84.dp)
+            .heightIn(min = 84.dp)
             .pulchiPressScale(interaction, 0.96f)
             .glass(shape = shape, elevation = 0.dp)
             .clip(shape)
@@ -316,7 +321,7 @@ internal fun WalletCard(caption: String, wallet: Wallet?, onClick: () -> Unit, m
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(caption, style = MaterialTheme.typography.labelMedium, color = colors.contentTertiary, modifier = Modifier.weight(1f))
+            Text(caption, style = MaterialTheme.typography.labelMedium, color = colors.contentTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             if (wallet != null) {
                 Text(wallet.currency, style = MaterialTheme.typography.labelMedium, color = colors.contentTertiary, maxLines = 1)
             }
@@ -407,7 +412,7 @@ private fun WalletRow(icon: ImageVector, name: String, currency: String, selecte
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(56.dp)
+            .heightIn(min = 56.dp)
             .glass(shape = shape, strong = selected, tint = if (selected) colors.accentPrimary.copy(alpha = 0.10f) else Color.Unspecified, elevation = 0.dp)
             .clip(shape)
             .clickable(enabled = !disabled, role = Role.RadioButton, onClick = onClick)

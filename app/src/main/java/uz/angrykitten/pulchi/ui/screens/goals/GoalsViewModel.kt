@@ -325,7 +325,10 @@ class GoalsViewModel @Inject constructor(
     }
 
     fun skipNextOccurrence(r: RecurringTransaction) = viewModelScope.launch {
-        val next = advanceDate(r.nextDue, r.frequency)
+        // Step along the rule's own schedule (start + n periods) rather than chaining from
+        // nextDue, which drifts for the 29th-31st (31 Jan → 28 Feb → 28 Mar).
+        val n = uz.angrykitten.pulchi.worker.RecurringSchedule.firstIndexOnOrAfter(r.startDate, r.frequency, r.nextDue)
+        val next = uz.angrykitten.pulchi.worker.RecurringSchedule.occurrence(r.startDate, r.frequency, n + 1)
         goalsRepository.updateRecurring(r.copy(nextDue = next))
     }
 

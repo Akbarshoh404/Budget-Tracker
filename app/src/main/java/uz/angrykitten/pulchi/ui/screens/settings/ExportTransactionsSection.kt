@@ -93,7 +93,12 @@ object ExportPeriods {
             start to end
         }
         ExportPeriod.ALL -> null to null
-        ExportPeriod.CUSTOM -> customFrom?.let(::startOfDay) to customTo?.let(::endOfDay)
+        ExportPeriod.CUSTOM -> {
+            // Dates picked in the wrong order would export nothing; treat them as the same range.
+            val (a, b) = if (customFrom != null && customTo != null && customFrom > customTo) customTo to customFrom
+                else customFrom to customTo
+            a?.let(::startOfDay) to b?.let(::endOfDay)
+        }
     }
 
     private fun startOfDay(ms: Long) = Calendar.getInstance().apply {
@@ -256,7 +261,8 @@ fun ExportTransactionsSection(viewModel: ExportTransactionsViewModel = hiltViewM
                     }
                 }
                 if (options.period == ExportPeriod.CUSTOM) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Wraps: two date chips side by side overflow 360dp at large font.
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         PulchiChip(
                             label = stringResource(R.string.rem_export_from, options.customFrom?.let { formatShortDate(it) } ?: "…"),
                             selected = options.customFrom != null,

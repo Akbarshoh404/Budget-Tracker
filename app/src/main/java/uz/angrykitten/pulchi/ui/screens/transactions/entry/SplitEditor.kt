@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -73,7 +74,7 @@ internal fun SplitEditor(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp)
+                .heightIn(min = 56.dp)
                 .padding(start = 16.dp, end = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -187,7 +188,7 @@ private fun SplitPartRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(48.dp),
+            .heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
@@ -221,8 +222,9 @@ private fun SplitPartRow(
         }
         val shape = RoundedCornerShape(14.dp)
         Column(
+            // Min height: amount + "35%" caption need ~47dp at font scale 1.3.
             modifier = Modifier
-                .height(44.dp)
+                .heightIn(min = 44.dp)
                 .then(
                     if (onAmountClick != null) Modifier
                         .glass(

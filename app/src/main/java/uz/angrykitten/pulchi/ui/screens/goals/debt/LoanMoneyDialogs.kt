@@ -246,7 +246,7 @@ fun LoanEntryEditorSheet(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(stringResource(R.string.loan_due_date), style = MaterialTheme.typography.bodyLarge, color = colors.contentPrimary)
+                    Text(stringResource(R.string.loan_due_date), style = MaterialTheme.typography.bodyLarge, color = colors.contentPrimary, modifier = Modifier.weight(1f).padding(end = 10.dp))
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (hasDue) PulchiChip(label = formatShortDate(dueMs), selected = true, onClick = { picking = "due" })
                         PulchiSwitch(checked = hasDue, onCheckedChange = { hasDue = it })
@@ -301,7 +301,7 @@ private fun DateLine(label: String, millis: Long, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge, color = PulchiTheme.colors.contentPrimary)
+        Text(label, style = MaterialTheme.typography.bodyLarge, color = PulchiTheme.colors.contentPrimary, modifier = Modifier.weight(1f).padding(end = 10.dp))
         PulchiChip(label = formatShortDate(millis), selected = true, leadingIcon = Icons.Rounded.CalendarToday, onClick = onClick)
     }
 }

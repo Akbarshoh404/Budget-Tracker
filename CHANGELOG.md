@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.3
+
+### Fixes
+- **Tab bar labels**: The open tab measured its label in the default font but drew it in Inter, cutting labels to "Ho…". It now measures with the exact drawn style, steps down 13→10.5sp before ellipsizing, reveals the label as the capsule springs open, and gives ru/uz labels more room on 360dp phones.
+- **Text & sizing pass**: Long ru/uz labels and large UZS amounts now fit at 360dp and 1.3× font scale — buttons, segmented controls, filter chips, swipe actions, Profile tiles, goal/recurring/loan card actions, hero and stat amounts shrink to fit instead of clipping.
+- **Money & data**: Deleting a spread loan repayment only restores loans in that currency; detected-subscription and recurring "Skip next" dates no longer drift on the 29th–31st; the daily reminder ignores future-dated entries; FX "refreshing" no longer sticks after a cancelled refresh.
+- **Double taps**: Save/confirm in loans, goals, splits, capture inbox, CSV import, restore and duplicate can no longer run twice; bulk delete keeps a correct Undo.
+- **Robustness**: A failed save shows an error and keeps your input instead of crashing; a failed CSV import re-enables the button; a pending notification deep link survives rotation behind the lock screen; Stats opens the current week/cycle when switching period kinds mid-cycle.
+- **Performance**: Segmented control, swipe rows and the FX spinner no longer recompose every animation frame.
+
+
 ## 2.0
 
 ### Highlights

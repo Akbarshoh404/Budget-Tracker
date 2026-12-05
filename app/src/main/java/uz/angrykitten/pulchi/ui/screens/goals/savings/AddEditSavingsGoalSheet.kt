@@ -119,6 +119,8 @@ fun AddEditSavingsGoalSheet(
     val selectedColor = runCatching { Color(colorHex.toColorInt()) }
         .getOrDefault(colors.accentPrimary)
     val targetMinor = parseAmountMinor(targetText)
+    // Blocks a double tap on Save from inserting the goal twice before the sheet closes.
+    var submitted by remember { mutableStateOf(false) }
 
     PulchiBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -208,7 +210,7 @@ fun AddEditSavingsGoalSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(stringResource(R.string.set_goal_deadline), style = MaterialTheme.typography.bodyLarge, color = colors.contentPrimary)
+                Text(stringResource(R.string.set_goal_deadline), style = MaterialTheme.typography.bodyLarge, color = colors.contentPrimary, modifier = Modifier.weight(1f).padding(end = 10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (hasDeadline) {
                         PulchiChip(
@@ -229,6 +231,8 @@ fun AddEditSavingsGoalSheet(
             PulchiPrimaryButton(
                 text = stringResource(R.string.action_save),
                 onClick = {
+                    if (submitted) return@PulchiPrimaryButton
+                    submitted = true
                     val newGoal = (goal ?: SavingsGoal(
                         name = "",
                         targetAmountMinor = 0L

@@ -30,7 +30,13 @@ class DailyReminderWorker @AssistedInject constructor(
             set(Calendar.MILLISECOND, 0)
         }.timeInMillis
 
-        val todayTxns = repository.getTransactionsSince(todayStart).first()
+        val tomorrowStart = Calendar.getInstance().apply {
+            timeInMillis = todayStart
+            add(Calendar.DAY_OF_YEAR, 1)
+        }.timeInMillis
+
+        // Only today's entries count: a future-dated (planned) transaction must not silence the reminder.
+        val todayTxns = repository.getTransactionsByMonth(todayStart, tomorrowStart).first()
         if (todayTxns.isEmpty()) {
             showNotification(applicationContext)
         }

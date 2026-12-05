@@ -77,6 +77,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -386,7 +387,7 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row {
+                        Row(Modifier.weight(1f, fill = false)) {
                             TextButton(onClick = {
                                 viewModel.seedDemoData {
                                     scope.launch { snackbarHostState.showSnackbar(sampleReadyMsg) }
@@ -742,7 +743,12 @@ private fun GlassStyleTile(
             style = MaterialTheme.typography.labelLarge,
             color = if (selected) colors.accentPrimary else colors.contentPrimary,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
+            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
+                minFontSize = 10.sp,
+                maxFontSize = MaterialTheme.typography.labelLarge.fontSize,
+                stepSize = 0.5.sp
+            )
         )
     }
 }
@@ -857,12 +863,19 @@ private fun ProfileTile(
             ) {
                 Icon(icon, null, tint = colors.accentPrimary, modifier = Modifier.size(20.dp))
             }
+            // Half-width tile leaves ~77dp for the label: "Приватность" / "Xavfsizlik" clipped at
+            // titleMedium, so the label steps down until it fits.
             Text(
                 label,
                 style = MaterialTheme.typography.titleMedium,
                 color = colors.contentPrimary,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
+                    minFontSize = 11.sp,
+                    maxFontSize = MaterialTheme.typography.titleMedium.fontSize,
+                    stepSize = 0.5.sp
+                )
             )
         }
     }

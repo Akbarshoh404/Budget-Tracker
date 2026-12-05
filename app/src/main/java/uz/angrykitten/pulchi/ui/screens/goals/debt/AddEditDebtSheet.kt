@@ -106,6 +106,8 @@ fun AddEditDebtSheet(
     var currency by remember { mutableStateOf(debt?.currency ?: baseCurrency) }
     var walletId by remember { mutableStateOf<Long?>(null) }
     var note by remember { mutableStateOf("") }
+    // Blocks a double tap on Save from recording the loan twice before the sheet closes.
+    var submitted by remember { mutableStateOf(false) }
     val isNew = debt == null && onRecordNew != null
 
     PulchiBottomSheet(onDismissRequest = onDismiss) {
@@ -202,7 +204,7 @@ fun AddEditDebtSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(stringResource(R.string.loan_due_date), style = MaterialTheme.typography.bodyLarge, color = colors.contentPrimary)
+                Text(stringResource(R.string.loan_due_date), style = MaterialTheme.typography.bodyLarge, color = colors.contentPrimary, modifier = Modifier.weight(1f).padding(end = 10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (hasDueDate) {
                         PulchiChip(label = formatShortDate(dueDateMs), selected = true, onClick = { showDatePicker = true })
@@ -219,6 +221,8 @@ fun AddEditDebtSheet(
                 enabled = name.isNotBlank() && parseAmountMinor(amountText) > 0L,
                 modifier = Modifier.fillMaxWidth(),
                 onClick = {
+                    if (submitted) return@PulchiPrimaryButton
+                    submitted = true
                     val amount = parseAmountMinor(amountText)
                     if (isNew) {
                         onRecordNew.invoke(

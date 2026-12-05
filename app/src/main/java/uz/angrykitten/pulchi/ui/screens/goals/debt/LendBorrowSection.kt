@@ -344,7 +344,7 @@ private fun AddRow(icon: ImageVector, label: String, onClick: () -> Unit) {
             Icon(icon, null, tint = colors.accentPrimary, modifier = Modifier.size(22.dp))
         }
         Spacer(Modifier.width(14.dp))
-        Text(label, style = MaterialTheme.typography.titleMedium, color = colors.accentPrimary)
+        Text(label, style = MaterialTheme.typography.titleMedium, color = colors.accentPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
     }
 }
 
@@ -694,21 +694,22 @@ fun PersonLoansSheet(
 
             // ── Actions ──
             Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                PulchiSecondaryButton(
+            // Icon above label: a third of a 360dp sheet can't fit "Взять в долг" beside an icon.
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                PersonActionButton(
                     text = stringResource(R.string.loan_lend),
                     icon = Icons.AutoMirrored.Rounded.CallMade,
                     onClick = { onNewLoan(person.name, DebtDirection.OWED_TO_ME) },
                     modifier = Modifier.weight(1f)
                 )
-                PulchiSecondaryButton(
+                PersonActionButton(
                     text = stringResource(R.string.loan_borrow),
                     icon = Icons.AutoMirrored.Rounded.CallReceived,
                     onClick = { onNewLoan(person.name, DebtDirection.I_OWE) },
                     modifier = Modifier.weight(1f)
                 )
                 if (onRepay != null) {
-                    PulchiSecondaryButton(
+                    PersonActionButton(
                         text = stringResource(R.string.loan_action_repay),
                         icon = Icons.AutoMirrored.Rounded.Undo,
                         onClick = onRepay,
@@ -770,6 +771,44 @@ fun PersonLoansSheet(
             PulchiToastHost(toastHost, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp))
         }
       }
+    }
+}
+
+/** Glass action tile (icon over a label that may wrap to two lines) for the person sheet. */
+@Composable
+private fun PersonActionButton(
+    text: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = PulchiTheme.colors
+    val haptics = uz.angrykitten.pulchi.ui.motion.LocalPulchiHaptics.current
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
+    Column(
+        modifier = modifier
+            .fillMaxHeight()
+            .heightIn(min = 56.dp)
+            .glass(shape = shape, elevation = 0.dp)
+            .clip(shape)
+            .clickable(role = Role.Button) {
+                haptics.tick()
+                onClick()
+            }
+            .padding(horizontal = 6.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(icon, null, tint = colors.accentPrimary, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text,
+            style = MaterialTheme.typography.labelLarge,
+            color = colors.accentPrimary,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+        )
     }
 }
 
@@ -919,7 +958,10 @@ private fun LoanRow(
                     Text(
                         stringResource(if (iOwe) R.string.loan_i_borrowed else R.string.loan_i_lent),
                         style = MaterialTheme.typography.titleSmall,
-                        color = colors.contentPrimary
+                        color = colors.contentPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                     if (overdue) LoanDueBadge(overdue = true)
                 }
@@ -943,7 +985,8 @@ private fun LoanRow(
                 MoneyFormatter.format(loan.remainingMoney, symbol),
                 style = MaterialTheme.typography.titleMedium,
                 color = if (settled) colors.contentTertiary else tint,
-                modifier = Modifier.privacyRedact(privacyMasked)
+                maxLines = 1,
+                modifier = Modifier.padding(start = 8.dp).privacyRedact(privacyMasked)
             )
         }
         if (!settled) {

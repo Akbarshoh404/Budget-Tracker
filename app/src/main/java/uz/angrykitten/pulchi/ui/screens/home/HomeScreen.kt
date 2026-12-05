@@ -454,10 +454,12 @@ private fun FlowStat(
             )
         }
         Column {
-            Text(label, style = MaterialTheme.typography.labelMedium, color = colors.contentSecondary)
+            Text(label, style = MaterialTheme.typography.labelMedium, color = colors.contentSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             PulchiMoneyText(
                 money = value,
                 currencySymbol = symbol,
+                // Half-width stat: large UZS totals scale down instead of clipping.
+                modifier = Modifier.shrinkToFitWidth(),
                 color = colors.contentPrimary,
                 style = MaterialTheme.typography.titleMedium,
                 privacyMasked = masked,
@@ -529,6 +531,7 @@ private fun WalletChip(
                 PulchiMoneyText(
                     money = Money(summary.currentBalanceMinor),
                     currencySymbol = summary.wallet.currency,
+                    modifier = Modifier.shrinkToFitWidth(),
                     style = MaterialTheme.typography.titleMedium,
                     color = colors.contentPrimary,
                     privacyMasked = privacyMasked,

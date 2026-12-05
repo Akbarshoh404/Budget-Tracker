@@ -71,6 +71,7 @@
     <string name="entry_split_amount_cd">Сумма части %1$s. Нажмите, чтобы ввести её на клавиатуре</string>
     <string name="entry_split_remove_cd">Удалить часть</string>
     <string name="entry_saved">Сохранено</string>
+    <string name="entry_save_failed">Не удалось сохранить. Попробуйте ещё раз.</string>
     <string name="entry_template_saved">Шаблон сохранён</string>
     <string name="entry_save_add_another">Ещё одну</string>
     <string name="entry_save_add_another_cd">Сохранить и добавить ещё</string>

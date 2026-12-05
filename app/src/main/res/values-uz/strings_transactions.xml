@@ -71,6 +71,7 @@
     <string name="entry_split_amount_cd">Qism summasi %1$s. Klaviaturada kiritish uchun bosing</string>
     <string name="entry_split_remove_cd">Qismni o\'chirish</string>
     <string name="entry_saved">Saqlandi</string>
+    <string name="entry_save_failed">Saqlab bo‘lmadi. Qayta urinib ko‘ring.</string>
     <string name="entry_template_saved">Shablon saqlandi</string>
     <string name="entry_save_add_another">Yana biri</string>
     <string name="entry_save_add_another_cd">Saqlash va yana qo\'shish</string>

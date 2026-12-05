@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -377,6 +378,10 @@ private fun PreviewLine(row: CsvImportParser.PreviewRow) {
             row.amountMinor?.let { MoneyFormatter.format(Money(kotlin.math.abs(it)), row.currency.ifBlank { "" }) }
                 ?: row.rawAmount.ifBlank { "—" },
             style = MaterialTheme.typography.bodyMedium,
+            // An unparsable raw cell can be long text; don't let it push the date column out.
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 8.dp).widthIn(max = 160.dp),
             color = when {
                 row.amountMinor == null -> colors.negative
                 row.type == TransactionType.INCOME -> colors.positive

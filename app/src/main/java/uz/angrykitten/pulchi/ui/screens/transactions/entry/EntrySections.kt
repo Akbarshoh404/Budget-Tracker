@@ -12,9 +12,12 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
@@ -98,7 +101,9 @@ internal fun EntryAmountHeader(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(if (compact) 92.dp else 116.dp),
+            // Min, not fixed: at font scale 1.3 the amount + currency row is taller than 116dp
+            // and spilled over the type switch. At 1.0 the height is unchanged (no jumping).
+            .heightIn(min = if (compact) 92.dp else 116.dp),
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -283,7 +288,8 @@ internal fun ExpenseIncomeSection(
         PropertyTile(
             icon = Icons.Rounded.CalendarToday,
             label = stringResource(R.string.sheet_date),
-            value = dayDate(form.dateMillis),
+            // Third-width tile: "Mon, 2 Dec" was cut to "Mon, 2…"; the quick chips below show the weekday.
+            value = compactDate(form.dateMillis),
             onClick = onOpenDatePicker,
             modifier = Modifier.weight(1f)
         )
@@ -475,6 +481,7 @@ private fun ReceivedField(
 
 // ─────────────────────────── Loan ───────────────────────────
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun LoanSection(
     form: EntryFormState,
@@ -495,7 +502,9 @@ internal fun LoanSection(
         LoanAction.BORROWED to stringResource(R.string.loan_i_borrowed),
         LoanAction.REPAID to stringResource(R.string.loan_kind_repaid)
     )
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    // Natural-width chips that flow to a second line: as equal thirds of 360dp, "Дано в долг" /
+    // "I borrowed" were cut to "Да…" / "I borr…".
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(
             Triple(LoanAction.LENT, Icons.AutoMirrored.Rounded.CallMade, colors.positive),
             Triple(LoanAction.BORROWED, Icons.AutoMirrored.Rounded.CallReceived, colors.negative),
@@ -506,8 +515,7 @@ internal fun LoanSection(
                 leadingIcon = icon,
                 accentColor = tint,
                 selected = form.loanAction == action,
-                onClick = { update { it.withLoanAction(action) } },
-                modifier = Modifier.weight(1f)
+                onClick = { update { it.withLoanAction(action) } }
             )
         }
     }

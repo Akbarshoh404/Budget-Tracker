@@ -205,7 +205,22 @@ class AnalyticsViewModel @Inject constructor(
         }
     }
 
-    fun setPeriod(period: AnalyticsPeriod) { _selection.value = _selection.value.withPeriod(period) }
+    fun setPeriod(period: AnalyticsPeriod) {
+        val startDay = uiState.value.monthStartDay
+        val sel = _selection.value
+        // On the running period, the new kind opens on its running one too. (The current cycle
+        // 25 Nov – 24 Dec is labelled November, so withPeriod alone took it for a past month
+        // and opened November's last week instead of this week.)
+        if (sel.period != period && sel == sel.current(startDay)) {
+            _selection.value = sel.copy(period = period).current(startDay)
+            return
+        }
+        val next = sel.withPeriod(period)
+        // Month Dec → Cycle with a start day after today (e.g. the 25th on 5 Dec) would land on the
+        // Dec 25 – Jan 24 cycle that hasn't begun (all zeros); open the running one instead.
+        val (start, _) = computePeriodRange(next.year, next.month, startDay, next.period, next.weekStart)
+        _selection.value = if (start > System.currentTimeMillis()) next.current(startDay) else next
+    }
 
     /** Moves [delta] periods (weeks / cycles / months / years); never past the current period. */
     fun stepPeriod(delta: Int) {

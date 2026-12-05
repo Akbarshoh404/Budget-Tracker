@@ -114,7 +114,7 @@ class DetectSubscriptionsUseCase @Inject constructor() {
         /** A recurring rule for [sub], next due on its expected next charge. */
         fun toRecurringRule(sub: DetectedSubscription, walletAmountMinor: Long, nowMs: Long): RecurringTransaction {
             // Anchored on the real charge day (same day next week/month/year), never in the past.
-            val cal = java.util.Calendar.getInstance().apply {
+            val anchor = java.util.Calendar.getInstance().apply {
                 timeInMillis = sub.lastChargedAt
                 set(java.util.Calendar.HOUR_OF_DAY, 12); set(java.util.Calendar.MINUTE, 0)
                 set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
@@ -129,8 +129,13 @@ class DetectSubscriptionsUseCase @Inject constructor() {
                 SubscriptionCadence.MONTHLY -> java.util.Calendar.MONTH
                 SubscriptionCadence.YEARLY -> java.util.Calendar.YEAR
             }
+            // Always anchor + i periods (never chained): a charge on 31 Jan gives 30 Apr, not 28 Apr.
             var i = 0
-            do { cal.add(field, 1); i++ } while (cal.timeInMillis < today && i < 1000)
+            var cal: java.util.Calendar
+            do {
+                i++
+                cal = (anchor.clone() as java.util.Calendar).apply { add(field, i) }
+            } while (cal.timeInMillis < today && i < 1000)
             val next = cal.timeInMillis
             return RecurringTransaction(
                 categoryId = sub.categoryId,

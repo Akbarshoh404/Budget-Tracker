@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,9 +29,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -50,6 +53,11 @@ val PulchiFilterChipHeight: Dp = 40.dp
 /**
  * Single-select filter row whose chips split the full width evenly (no ragged gaps),
  * each one 40dp tall with centred content. Use for short, fixed option sets (2–4 items).
+ *
+ * Equal widths are kept whenever every label fits. When one doesn't (ru / uz labels such as
+ * "Переводы" / "O‘tkazmalar" on a 360dp phone, or large fonts), the width is shared in
+ * proportion to each label instead of cutting it to "Пер…"; if even that can't fit, the
+ * chips keep their natural width and the row scrolls.
  */
 @Composable
 fun <T> PulchiEqualFilterRow(
@@ -59,21 +67,63 @@ fun <T> PulchiEqualFilterRow(
     modifier: Modifier = Modifier,
     spacing: Dp = 8.dp
 ) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(spacing),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        options.forEach { opt ->
-            PulchiFilterChip(
-                label = opt.label,
-                selected = opt.value == selected,
-                onClick = { onSelect(opt.value) },
-                icon = opt.icon,
-                count = opt.count,
-                boundedWidth = true,
-                modifier = Modifier.weight(1f)
-            )
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val labelStyle = MaterialTheme.typography.labelLarge
+    val countStyle = MaterialTheme.typography.labelMedium
+    // Natural chip widths (px): label + optional icon / count + the chip's horizontal padding.
+    val natural = remember(options, labelStyle, countStyle, density) {
+        with(density) {
+            options.map { opt ->
+                var w = measurer.measure(opt.label, labelStyle, maxLines = 1, softWrap = false).size.width.toFloat()
+                if (opt.icon != null) w += 22.dp.toPx()
+                if (opt.count != null) {
+                    w += 5.dp.toPx() + measurer.measure(opt.count.toString(), countStyle, maxLines = 1, softWrap = false).size.width
+                }
+                w + 20.dp.toPx() + 2f
+            }
+        }
+    }
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val spacingPx = with(density) { spacing.toPx() }
+        val available = constraints.maxWidth - spacingPx * (options.size - 1).coerceAtLeast(0)
+        val widest = natural.maxOrNull() ?: 0f
+        val fitsEqual = widest * options.size <= available
+        val fitsProportional = natural.sum() <= available
+        if (fitsEqual || fitsProportional) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                options.forEachIndexed { i, opt ->
+                    PulchiFilterChip(
+                        label = opt.label,
+                        selected = opt.value == selected,
+                        onClick = { onSelect(opt.value) },
+                        icon = opt.icon,
+                        count = opt.count,
+                        boundedWidth = true,
+                        modifier = Modifier.weight(if (fitsEqual) 1f else natural[i].coerceAtLeast(1f))
+                    )
+                }
+            }
+        } else {
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                itemsIndexed(options, key = { i, _ -> i }) { _, opt ->
+                    PulchiFilterChip(
+                        label = opt.label,
+                        selected = opt.value == selected,
+                        onClick = { onSelect(opt.value) },
+                        icon = opt.icon,
+                        count = opt.count
+                    )
+                }
+            }
         }
     }
 }

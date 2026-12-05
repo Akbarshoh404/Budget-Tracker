@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -367,7 +368,7 @@ private fun CurrencyAndCycleCard(
                 text = stringResource(R.string.set_onb_month_starts),
                 style = MaterialTheme.typography.titleMedium,
                 color = colors.contentPrimary,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
@@ -382,8 +383,8 @@ private fun CurrencyAndCycleCard(
                 color = colors.accentPrimary,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.width(72.dp)
+                // Min, not fixed: "День 28" outgrew a fixed 72dp at large font and lost the number.
+                modifier = Modifier.widthIn(min = 72.dp).padding(horizontal = 4.dp)
             )
             GlassIconButton(
                 icon = Icons.Rounded.Add,

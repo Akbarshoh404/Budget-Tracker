@@ -232,7 +232,7 @@ fun PulchiPrimaryButton(
     )
     Row(
         modifier = modifier
-            .height(54.dp)
+            .heightIn(min = 54.dp)
             .pulchiPressScale(interaction, 0.96f)
             .clip(shape)
             .background(bg)
@@ -246,7 +246,7 @@ fun PulchiPrimaryButton(
                 haptics.confirm()
                 onClick()
             }
-            .padding(horizontal = 22.dp),
+            .padding(horizontal = 22.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
     ) {
@@ -255,7 +255,7 @@ fun PulchiPrimaryButton(
             Icon(icon, null, tint = fg, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
         }
-        Text(text, style = MaterialTheme.typography.titleMedium, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text, style = MaterialTheme.typography.titleMedium, color = fg, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
     }
 }
 
@@ -281,7 +281,7 @@ fun PulchiSecondaryButton(
     }
     Row(
         modifier = modifier
-            .height(height)
+            .heightIn(min = height)
             .pulchiPressScale(interaction, 0.95f)
             .glass(shape = shape, elevation = 0.dp, tint = if (destructive) colors.negative.copy(alpha = 0.08f) else Color.Unspecified)
             .clip(shape)
@@ -289,7 +289,7 @@ fun PulchiSecondaryButton(
                 haptics.tick()
                 onClick()
             }
-            .padding(horizontal = 18.dp),
+            .padding(horizontal = 18.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
     ) {
@@ -297,7 +297,7 @@ fun PulchiSecondaryButton(
             Icon(icon, null, tint = fg, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
         }
-        Text(text, style = MaterialTheme.typography.labelLarge, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text, style = MaterialTheme.typography.labelLarge, color = fg, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
     }
 }
 

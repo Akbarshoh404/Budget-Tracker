@@ -89,6 +89,7 @@ import uz.angrykitten.pulchi.ui.components.swipeEditAction
 import uz.angrykitten.pulchi.ui.util.toInputString
 import uz.angrykitten.pulchi.ui.screens.recurring.AddEditRecurringSheet
 import uz.angrykitten.pulchi.ui.screens.recurring.RecurringItemCard
+import uz.angrykitten.pulchi.ui.screens.recurring.CardIconAction
 import uz.angrykitten.pulchi.ui.util.ThousandsSeparatorTransformation
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Edit
@@ -788,20 +789,18 @@ private fun SavingsGoalCard(
                     height = 40.dp,
                     modifier = Modifier.weight(1f)
                 )
-                PulchiSecondaryButton(
-                    text = stringResource(R.string.set_edit),
+                // Edit / Delete are icon-only: three text buttons can't fit "Tahrirlash" /
+                // "O‘chirish" in a third of a 360dp card (they clipped to "Ta…").
+                CardIconAction(
                     icon = Icons.Rounded.Edit,
-                    onClick = onEdit,
-                    height = 40.dp,
-                    modifier = Modifier.weight(1f)
+                    contentDescription = stringResource(R.string.set_edit),
+                    onClick = onEdit
                 )
-                PulchiSecondaryButton(
-                    text = stringResource(R.string.action_delete),
+                CardIconAction(
                     icon = Icons.Rounded.Delete,
+                    contentDescription = stringResource(R.string.action_delete),
                     onClick = onDelete,
-                    destructive = true,
-                    height = 40.dp,
-                    modifier = Modifier.weight(1f)
+                    destructive = true
                 )
             }
         }

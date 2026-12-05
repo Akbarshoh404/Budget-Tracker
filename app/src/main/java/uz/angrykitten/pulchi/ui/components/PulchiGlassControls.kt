@@ -52,6 +52,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -299,14 +300,15 @@ fun PulchiCapsuleButton(
     }
     Row(
         modifier = base
-            .height(height)
+            // Min height: at large font scales a two-line label grows the capsule instead of clipping.
+            .heightIn(min = height)
             .pulchiPressScale(interaction, 0.96f)
             .clip(shape)
             .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button) {
                 if (filled) haptics.confirm() else haptics.tick()
                 onClick()
             }
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 14.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -319,7 +321,16 @@ fun PulchiCapsuleButton(
             Icon(icon, null, tint = fg, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
         }
-        Text(text, style = MaterialTheme.typography.labelLarge, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // Paired 50/50 in dialogs, a ru/uz label ("Bekor qilish") can outgrow half a 360dp dialog:
+        // wrap to a second centred line rather than cutting it to "Bek…".
+        Text(
+            text,
+            style = MaterialTheme.typography.labelLarge,
+            color = fg,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center
+        )
     }
 }
 
@@ -661,6 +672,8 @@ fun PulchiWheelPicker(
     val fling = rememberSnapFlingBehavior(state)
     val itemPx = with(LocalDensity.current) { itemHeight.toPx() }
     val half = visibleItems / 2
+    // The collector below lives as long as the list state; always call the latest callback.
+    val latestOnSelected by rememberUpdatedState(onSelected)
 
     LaunchedEffect(state) {
         var last = -1
@@ -671,7 +684,7 @@ fun PulchiWheelPicker(
             val value = if (cyclic) idx % count else idx.coerceIn(0, count - 1)
             if (last != -1 && value != last) haptics.tick()
             last = value
-            onSelected(value)
+            latestOnSelected(value)
         }
     }
 

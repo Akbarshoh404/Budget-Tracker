@@ -1,5 +1,6 @@
 package uz.angrykitten.pulchi.ui.components
 
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -225,10 +226,15 @@ fun FxRateNotice(status: FxStatus, online: Boolean, modifier: Modifier = Modifie
 
 @Composable
 private fun SpinningIcon(icon: ImageVector, tint: Color, spinning: Boolean, contentDescription: String? = null) {
-    val angle = if (spinning) {
+    // The angle State is read inside graphicsLayer (draw phase), so spinning doesn't recompose.
+    val angle: androidx.compose.runtime.State<Float>? = if (spinning) {
         val t = rememberInfiniteTransition(label = "spin")
-        val a by t.animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Restart), label = "spinA")
-        a
-    } else 0f
-    Icon(icon, contentDescription = contentDescription, tint = tint, modifier = Modifier.size(20.dp).rotate(angle))
+        t.animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Restart), label = "spinA")
+    } else null
+    Icon(
+        icon,
+        contentDescription = contentDescription,
+        tint = tint,
+        modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = angle?.value ?: 0f }
+    )
 }
