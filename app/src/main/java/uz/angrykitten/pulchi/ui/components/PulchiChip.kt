@@ -69,7 +69,7 @@ fun PulchiChip(
     }
 
     var m = modifier
-        .defaultMinSize(minWidth = 48.dp, minHeight = 46.dp)
+        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
         .pulchiPressScale(interaction, 0.94f)
     // Glass base always; the accent fill crossfades over it so selection never hard-swaps.
     val selection by animatePulchiSelection(selected, label = "chipSelection")

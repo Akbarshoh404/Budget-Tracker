@@ -1,6 +1,5 @@
 package uz.angrykitten.pulchi.ui.theme
 
-import android.os.Build
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.EaseIn
@@ -26,8 +25,6 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -453,15 +450,6 @@ fun pulchiStandardExit(targetOffsetY: Dp = 20.dp): ExitTransition {
         slideOutVertically(animationSpec = tween(180, easing = EaseIn)) { offsetPx }
 }
 
-@Composable
-fun pulchiDeleteExit(targetOffsetX: Dp = 64.dp): ExitTransition {
-    val reduced = LocalPulchiReducedMotion.current
-    if (reduced) return fadeOut(tween(120))
-    val offsetPx = with(LocalDensity.current) { targetOffsetX.roundToPx() }
-    return fadeOut(animationSpec = tween(260, easing = EaseIn)) +
-        slideOutHorizontally(animationSpec = tween(260, easing = EaseIn)) { offsetPx }
-}
-
 val LocalPulchiPrivacyMode = staticCompositionLocalOf { false }
 
 @Composable
@@ -486,14 +474,8 @@ fun PulchiTheme(
         lightSemanticColors(PulchiAccentPreset.VIOLET)
     }
 
-    val colorScheme = if (false && dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        val dyn = if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        dyn.copy(
-            background = if (darkTheme && amoled) Color.Black else dyn.background,
-            error = baseSemantic.negative,
-            tertiary = baseSemantic.positive
-        )
-    } else {
+    // Dynamic (wallpaper) color is intentionally off: the app keeps its single violet palette.
+    val colorScheme = run {
         if (darkTheme) {
             darkColorScheme(
                 primary = baseSemantic.accentPrimary,
@@ -551,15 +533,7 @@ fun PulchiTheme(
         }
     }
 
-    val semantic = if (false && dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        baseSemantic.copy(
-            accentPrimary = colorScheme.primary,
-            accentButtonFill = colorScheme.primary,
-            accentSubtle = colorScheme.primaryContainer
-        )
-    } else {
-        baseSemantic
-    }
+    val semantic = baseSemantic
 
     val extendedColors = PulchiExtendedColors(
         income = semantic.positive,

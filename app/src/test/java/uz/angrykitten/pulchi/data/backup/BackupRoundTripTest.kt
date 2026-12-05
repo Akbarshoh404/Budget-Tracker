@@ -1,0 +1,215 @@
+package uz.angrykitten.pulchi.data.backup
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import uz.angrykitten.pulchi.data.datastore.UserPreferences
+import uz.angrykitten.pulchi.testing.IsolatedPreferences
+import uz.angrykitten.pulchi.data.local.AppDatabase
+import uz.angrykitten.pulchi.data.repository.BackupRepository
+import uz.angrykitten.pulchi.domain.model.BudgetLimit
+import uz.angrykitten.pulchi.domain.model.Category
+import uz.angrykitten.pulchi.domain.model.CategoryGroup
+import uz.angrykitten.pulchi.domain.model.Debt
+import uz.angrykitten.pulchi.domain.model.DebtDirection
+import uz.angrykitten.pulchi.domain.model.LoanContact
+import uz.angrykitten.pulchi.domain.model.LoanEvent
+import uz.angrykitten.pulchi.domain.model.LoanEventKind
+import uz.angrykitten.pulchi.domain.model.RecurringFrequency
+import uz.angrykitten.pulchi.domain.model.RecurringTransaction
+import uz.angrykitten.pulchi.domain.model.SavedSearch
+import uz.angrykitten.pulchi.domain.model.SavingsGoal
+import uz.angrykitten.pulchi.domain.model.Tag
+import uz.angrykitten.pulchi.domain.model.Transaction
+import uz.angrykitten.pulchi.domain.model.TransactionTag
+import uz.angrykitten.pulchi.domain.model.TransactionTemplate
+import uz.angrykitten.pulchi.domain.model.TransactionType
+import uz.angrykitten.pulchi.domain.model.Wallet
+import uz.angrykitten.pulchi.domain.model.WalletType
+import java.io.ByteArrayOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class BackupRoundTripTest {
+
+    private lateinit var context: Context
+    private lateinit var source: AppDatabase
+    private lateinit var target: AppDatabase
+    private lateinit var isolatedPrefs: IsolatedPreferences
+    private val prefs: UserPreferences get() = isolatedPrefs.prefs
+
+    @Before
+    fun setUp() {
+        context = ApplicationProvider.getApplicationContext()
+        source = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
+        target = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
+        isolatedPrefs = IsolatedPreferences(context)
+    }
+
+    @After
+    fun tearDown() {
+        source.close()
+        target.close()
+        isolatedPrefs.close()
+    }
+
+    private suspend fun seed(db: AppDatabase) {
+        db.walletDao().insert(Wallet(id = 1, name = "Cash", icon = "cash", startingBalanceMinor = 100, currency = "UZS", exchangeRateToBase = 1.0, sortOrder = 0, type = WalletType.CASH, colorHex = "#111111"))
+        db.walletDao().insert(Wallet(id = 2, name = "Card", icon = "card", startingBalanceMinor = 5_00, currency = "$", exchangeRateToBase = 12_000.0, sortOrder = 1, isArchived = true, type = WalletType.CARD, colorHex = "#222222"))
+        db.categoryGroupDao().insert(CategoryGroup(id = 1, name = "Home", sortOrder = 2))
+        db.categoryDao().insert(Category(id = 1, name = "Food", icon = "f", colorHex = "#333333", type = TransactionType.EXPENSE, isDefault = true, groupId = 1, iconKey = "restaurant"))
+        db.categoryDao().insert(Category(id = 2, name = "Salary", icon = "s", colorHex = "#444444", type = TransactionType.INCOME))
+        db.budgetLimitDao().insert(BudgetLimit(categoryId = 1, monthlyLimitMinor = 1_000_000_00, rolloverEnabled = true))
+        db.tagDao().insertTag(Tag(id = 1, name = "trip", colorHex = "#555555"))
+        db.tagDao().insertTag(Tag(id = 2, name = "work", colorHex = "#666666"))
+        db.transactionDao().insert(Transaction(id = 1, amountMinor = 60_00, type = TransactionType.EXPENSE, categoryId = 1, note = "Dinner", payee = "Cafe", date = 10, createdAt = 11, walletId = 1, splitGroupId = "g1"))
+        db.transactionDao().insert(Transaction(id = 2, amountMinor = 40_00, type = TransactionType.EXPENSE, categoryId = 1, date = 10, createdAt = 12, walletId = 1, splitGroupId = "g1", originalAmountMinor = 1_00, originalCurrency = "$"))
+        db.transactionDao().insert(Transaction(id = 3, amountMinor = 10_00, type = TransactionType.TRANSFER, categoryId = 1, date = 20, createdAt = 21, walletId = 2, transferTargetWalletId = 1, transferFeeMinor = 50, transferTargetAmountMinor = 125_000_00))
+        db.tagDao().insertTransactionTags(listOf(TransactionTag(1, 1), TransactionTag(2, 1), TransactionTag(3, 2)))
+        db.savingsGoalDao().insert(SavingsGoal(id = 1, name = "Car", icon = "car", targetAmountMinor = 10_000_00, savedAmountMinor = 5_00, deadline = 99, colorHex = "#777777", celebratedMask = 3, currency = "$", linkedWalletId = 2))
+        db.savingsGoalDao().insert(SavingsGoal(id = 2, name = "Phone", targetAmountMinor = 5_000_000_00, savedAmountMinor = 1_00, currency = "UZS"))
+        db.debtDao().insert(Debt(id = 1, name = "Ali", totalAmountMinor = 300_00, remainingAmountMinor = 200_00, interestRate = 1.5, dueDate = 77, colorHex = "#888888", direction = DebtDirection.OWED_TO_ME, currency = "UZS"))
+        db.recurringTransactionDao().insert(RecurringTransaction(id = 1, categoryId = 2, amountMinor = 1_000_00, type = TransactionType.INCOME, walletId = 2, frequency = RecurringFrequency.MONTHLY, startDate = 1, endDate = 5, nextDue = 3, note = "pay", isPaused = true))
+        db.transactionTemplateDao().insert(TransactionTemplate(id = 1, name = "Coffee", amountMinor = 25_000_00, categoryId = 1, type = TransactionType.EXPENSE, note = "c", walletId = 1))
+        db.loanContactDao().insert(LoanContact(id = 1, name = "Ali", nameKey = "ali", phone = "+998", note = "n", createdAt = 5))
+        db.loanEventDao().insert(LoanEvent(id = 1, personKey = "ali", debtId = 1, kind = LoanEventKind.LENT, amountMinor = 300_00, date = 1, note = "x", currency = "UZS", walletId = 1))
+        db.loanEventDao().insert(LoanEvent(id = 2, personKey = "ali", debtId = 1, kind = LoanEventKind.RECEIVED, amountMinor = 100_00, date = 2, currency = "UZS", walletId = null))
+        db.savedSearchDao().insert(SavedSearch(id = 1, name = "Cafes", query = "cafe", createdAt = 8))
+    }
+
+    private suspend fun snapshot(db: AppDatabase): List<Any> = listOf(
+        db.walletDao().getAllOnce(),
+        db.categoryGroupDao().getAllOnce(),
+        db.categoryDao().getAllOnce(),
+        db.budgetLimitDao().getAllOnce(),
+        db.tagDao().getAllOnce(),
+        db.transactionDao().getAllOnce(),
+        db.tagDao().getAllTransactionTags(),
+        db.savingsGoalDao().getAllOnce(),
+        db.debtDao().getAllOnce(),
+        db.recurringTransactionDao().getAllOnce(),
+        db.transactionTemplateDao().getAllOnce(),
+        db.loanContactDao().getAll(),
+        db.loanEventDao().getAll(),
+        db.savedSearchDao().getAllOnce()
+    )
+
+    @Test
+    fun `round trip restores every table and the settings exactly`(): Unit = runBlocking {
+        seed(source)
+        prefs.setCurrencySymbol("UZS")
+        prefs.setMonthStartDay(5)
+        prefs.setWalletManualRate(2, manual = true)
+        val (bytes, preview) = PulchiBackupManager(BackupRepository.from(source), prefs).exportToBytes()
+        assertEquals(BACKUP_SCHEMA_VERSION, preview.schemaVersion)
+
+        // Device state drifts before the restore.
+        prefs.setCurrencySymbol("€")
+        prefs.setMonthStartDay(1)
+        prefs.setWalletManualRate(2, manual = false)
+        prefs.setWalletManualRate(9, manual = true)
+        target.walletDao().insert(Wallet(id = 50, name = "Junk", icon = "", currency = "€"))
+
+        PulchiBackupManager(BackupRepository.from(target), prefs).restoreFromBytes(bytes, replaceExisting = true)
+
+        val expected = snapshot(source)
+        val actual = snapshot(target)
+        for (i in expected.indices) assertEquals("table #$i", expected[i], actual[i])
+        assertEquals("UZS", prefs.currencySymbol.first())
+        assertEquals(5, prefs.monthStartDay.first())
+        assertEquals(setOf(2L), prefs.fxManualWalletIds.first())
+    }
+
+    @Test
+    fun `merge restore appends rows and remaps every reference`(): Unit = runBlocking {
+        seed(source)
+        prefs.setCurrencySymbol("UZS")
+        val (bytes, _) = PulchiBackupManager(BackupRepository.from(source), prefs).exportToBytes()
+        seed(target)
+
+        PulchiBackupManager(BackupRepository.from(target), prefs).restoreFromBytes(bytes, replaceExisting = false)
+
+        val wallets = target.walletDao().getAllOnce()
+        assertEquals(4, wallets.size)
+        val newCash = wallets.filter { it.name == "Cash" }.maxBy { it.id }
+        val newCard = wallets.filter { it.name == "Card" }.maxBy { it.id }
+        val txs = target.transactionDao().getAllOnce()
+        assertEquals(6, txs.size)
+        val newTransfer = txs.single { it.id > 3 && it.type == TransactionType.TRANSFER }
+        assertEquals(newCard.id, newTransfer.walletId)
+        assertEquals(newCash.id, newTransfer.transferTargetWalletId)
+        assertEquals(125_000_00L, newTransfer.transferTargetAmountMinor)
+        val newFood = target.categoryDao().getAllOnce().filter { it.name == "Food" }.maxBy { it.id }
+        assertEquals(newFood.id, txs.single { it.id > 3 && it.note == "Dinner" }.categoryId)
+        assertEquals(target.categoryGroupDao().getAllOnce().maxOf { it.id }, newFood.groupId)
+        val links = target.tagDao().getAllTransactionTags()
+        assertEquals(6, links.size)
+        val txIds = txs.map { it.id }.toSet()
+        val tagIds = target.tagDao().getAllOnce().map { it.id }.toSet()
+        assertTrue(links.all { it.transactionId in txIds && it.tagId in tagIds })
+        assertEquals(newCard.id, target.savingsGoalDao().getAllOnce().single { it.id > 2 && it.name == "Car" }.linkedWalletId)
+        val newEvent = target.loanEventDao().getAll().single { it.id > 2 && it.kind == LoanEventKind.LENT }
+        assertEquals(newCash.id, newEvent.walletId)
+        assertEquals(target.debtDao().getAllOnce().maxOf { it.id }, newEvent.debtId)
+    }
+
+    @Test
+    fun `old v4 backups without the new fields still restore`(): Unit = runBlocking {
+        prefs.setCurrencySymbol("UZS")
+        val root = JSONObject().apply {
+            put("schemaVersion", 4)
+            put("wallets", JSONArray().put(JSONObject().put("id", 1).put("name", "Cash").put("currency", "UZS")))
+            put("categories", JSONArray().put(JSONObject().put("id", 1).put("name", "Food").put("type", "EXPENSE")))
+            put("transactions", JSONArray().put(
+                JSONObject().put("id", 1).put("amountMinor", 500).put("type", "EXPENSE").put("categoryId", 1)
+                    .put("date", 42).put("walletId", 1).put("transferTargetWalletId", JSONObject.NULL)
+            ))
+            put("debts", JSONArray().put(
+                JSONObject().put("id", 1).put("name", "Ali").put("totalAmountMinor", 100).put("remainingAmountMinor", 40)
+                    .put("dueDate", JSONObject.NULL).put("direction", "OWED_TO_ME")
+            ))
+        }
+        PulchiBackupManager(BackupRepository.from(target), prefs).restoreFromBytes(zip(root.toString()), replaceExisting = true)
+
+        val tx = target.transactionDao().getAllOnce().single()
+        assertEquals(42L, tx.createdAt) // falls back to the date
+        assertEquals(null, tx.transferTargetAmountMinor)
+        assertEquals("UZS", target.debtDao().getAllOnce().single().currency) // legacy rows get the base
+        assertEquals(2, target.loanEventDao().getAll().size) // backfilled LENT + RECEIVED
+        assertEquals("UZS", prefs.currencySymbol.first()) // no settings block → untouched
+    }
+
+    @Test
+    fun `oversized backup json is refused`() {
+        val big = "{\"pad\":\"" + "a".repeat(10_000) + "\"}"
+        assertThrows(BackupTooLargeException::class.java) {
+            PulchiBackupManager.extractJson(zip(big), maxBytes = 1_000)
+        }
+        assertEquals(10_000, PulchiBackupManager.extractJson(zip(big), maxBytes = 100_000).getString("pad").length)
+    }
+
+    private fun zip(json: String): ByteArray {
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { zos ->
+            zos.putNextEntry(ZipEntry("backup.json"))
+            zos.write(json.toByteArray(Charsets.UTF_8))
+            zos.closeEntry()
+        }
+        return out.toByteArray()
+    }
+}

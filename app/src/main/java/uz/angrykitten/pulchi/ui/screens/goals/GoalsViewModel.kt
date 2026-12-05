@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import uz.angrykitten.pulchi.data.datastore.UserPreferences
@@ -18,6 +19,12 @@ import uz.angrykitten.pulchi.data.repository.GoalsRepository
 import uz.angrykitten.pulchi.data.repository.LoanRepository
 import uz.angrykitten.pulchi.data.repository.LoanSnapshot
 import uz.angrykitten.pulchi.data.repository.WalletRepository
+import uz.angrykitten.pulchi.data.repository.TransactionRepository
+import uz.angrykitten.pulchi.data.fx.BaseCurrencyConverter
+import uz.angrykitten.pulchi.data.fx.CurrencySnapshot
+import uz.angrykitten.pulchi.domain.model.LoanEventKind
+import uz.angrykitten.pulchi.domain.model.Transaction
+import uz.angrykitten.pulchi.ui.screens.goals.debt.LoanPerson
 import uz.angrykitten.pulchi.domain.model.Wallet
 import uz.angrykitten.pulchi.domain.model.Category
 import uz.angrykitten.pulchi.domain.model.Debt
@@ -48,8 +55,11 @@ data class GoalsUiState(
     val debts: List<Debt> = emptyList(),
     val recurring: List<RecurringTransaction> = emptyList(),
     val categories: List<Category> = emptyList(),
+    /** Base currency symbol. */
     val currencySymbol: String = "$",
+    /** Payoff budget, in the base currency. */
     val monthlyPayoffBudgetMinor: Long = 0L,
+    /** Payoff simulation over the debts converted to the base currency. */
     val debtSimulation: DebtSimulationComparison? = null,
     /** Lend & Borrow people, sorted by name (case-insensitive). */
     val contacts: List<LoanContact> = emptyList(),
@@ -58,7 +68,21 @@ data class GoalsUiState(
     val wallets: List<Wallet> = emptyList(),
     val privacyMasked: Boolean = false,
     /** Active recurring expenses converted to the base currency (each may be in its wallet's currency). */
-    val recurringOutflowBaseMinor: Long = 0L
+    val recurringOutflowBaseMinor: Long = 0L,
+    /** Live rates/wallets snapshot; null until the first emission. */
+    val fx: CurrencySnapshot? = null,
+    /** Goals with saved/target in their own currency + base (linked goals mirror their wallet). */
+    val goalViews: List<GoalView> = emptyList(),
+    /** Savings totals in the base currency. */
+    val savingsTotals: SavingsTotals = SavingsTotals(),
+    /** Loan people with per-currency balances, base totals and overdue flags. */
+    val loanPeople: List<LoanPerson> = emptyList(),
+    /** "Owed to you" / "You owe" in base + per currency. */
+    val loanTotals: LoanTotals = LoanTotals(),
+    /** Open loans past their due date (phase 3 turns these into notifications). */
+    val overdueLoans: List<LoanReminder> = emptyList(),
+    /** Open loans due within [LOAN_DUE_SOON_DAYS] days. */
+    val dueSoonLoans: List<LoanReminder> = emptyList()
 )
 
 private data class LoanData(
@@ -66,6 +90,14 @@ private data class LoanData(
     val events: List<LoanEvent>,
     val wallets: List<Wallet>,
     val privacy: Boolean
+)
+
+private data class GoalsData(
+    val goals: List<SavingsGoal>,
+    val debts: List<Debt>,
+    val recurring: List<RecurringTransaction>,
+    val categories: List<Category>,
+    val transactions: List<Transaction>
 )
 
 @HiltViewModel
@@ -76,10 +108,10 @@ class GoalsViewModel @Inject constructor(
     private val prefs: UserPreferences,
     private val simulateDebtPayoff: SimulateDebtPayoffUseCase,
     private val walletRepository: WalletRepository,
-    private val baseConverter: uz.angrykitten.pulchi.data.fx.BaseCurrencyConverter
+    private val baseConverter: BaseCurrencyConverter,
+    private val transactionRepository: TransactionRepository
 ) : ViewModel() {
 
-    private val customBudgetMinor = MutableStateFlow<Long?>(null)
     private val _milestoneEvents = MutableSharedFlow<MilestoneEvent>(extraBufferCapacity = 4)
     val milestoneEvents: SharedFlow<MilestoneEvent> = _milestoneEvents.asSharedFlow()
 
@@ -90,61 +122,61 @@ class GoalsViewModel @Inject constructor(
         prefs.privacyModeEnabled
     ) { contacts, events, wallets, privacy -> LoanData(contacts, events, wallets, privacy) }
 
-    val uiState: StateFlow<GoalsUiState> = combine(
+    private val goalsData = combine(
         goalsRepository.getAllSavingsGoals(),
         goalsRepository.getAllDebts(),
         goalsRepository.getAllRecurring(),
         categoryTagRepository.getAllCategories(),
-        prefs.currencySymbol,
-        customBudgetMinor,
+        // Linked goals mirror their wallet's balance, which needs the full history.
+        transactionRepository.getAll()
+    ) { goals, debts, recurring, categories, txs -> GoalsData(goals, debts, recurring, categories, txs) }
+
+    val uiState: StateFlow<GoalsUiState> = combine(
+        goalsData,
         loanData,
         baseConverter.snapshot
-    ) { values ->
-        @Suppress("UNCHECKED_CAST")
-        val goals = values[0] as List<SavingsGoal>
-        @Suppress("UNCHECKED_CAST")
-        val debts = values[1] as List<Debt>
-        @Suppress("UNCHECKED_CAST")
-        val recurring = values[2] as List<RecurringTransaction>
-        @Suppress("UNCHECKED_CAST")
-        val categories = values[3] as List<Category>
-        val currency = values[4] as String
-        val customBudget = values[5] as Long?
-        val loans = values[6] as LoanData
-        val fx = values[7] as uz.angrykitten.pulchi.data.fx.CurrencySnapshot
-        val recurringOut = recurring
-            .filter { !it.isPaused && it.type == uz.angrykitten.pulchi.domain.model.TransactionType.EXPENSE }
-            .sumOf { fx.toBaseMinor(it.amountMinor, it.walletId) }
-
-        val iOweTotal = debts.filter { it.direction == DebtDirection.I_OWE && it.remainingAmountMinor > 0L }
-            .sumOf { it.remainingAmountMinor }
+    ) { data, loans, fx ->
+        val agg = aggregateGoals(
+            goals = data.goals,
+            debts = data.debts,
+            recurring = data.recurring,
+            contacts = loans.contacts,
+            events = loans.events,
+            txs = data.transactions,
+            fx = fx,
+            nowMs = System.currentTimeMillis()
+        )
+        val iOweTotal = agg.iOweBaseMinor
         val defaultBudget = if (iOweTotal > 0L) (iOweTotal / 12L).coerceAtLeast(100_00L) else 0L
-        val effectiveBudget = customBudget ?: defaultBudget
+        val effectiveBudget = defaultBudget
         val simulation = if (iOweTotal > 0L && effectiveBudget > 0L) {
-            simulateDebtPayoff(debts, effectiveBudget)
+            simulateDebtPayoff(debtsInBase(data.debts, fx), effectiveBudget)
         } else {
             null
         }
 
         GoalsUiState(
-            savingsGoals = goals,
-            debts = debts,
-            recurring = recurring,
-            recurringOutflowBaseMinor = recurringOut,
-            categories = categories,
-            currencySymbol = currency,
+            savingsGoals = data.goals,
+            debts = data.debts,
+            recurring = data.recurring,
+            recurringOutflowBaseMinor = agg.recurringOutflowBaseMinor,
+            categories = data.categories,
+            currencySymbol = fx.baseCurrency,
             monthlyPayoffBudgetMinor = effectiveBudget,
             debtSimulation = simulation,
             contacts = loans.contacts,
             loanEvents = loans.events,
             wallets = loans.wallets,
-            privacyMasked = loans.privacy
+            privacyMasked = loans.privacy,
+            fx = fx,
+            goalViews = agg.goalViews,
+            savingsTotals = agg.savingsTotals,
+            loanPeople = agg.people,
+            loanTotals = agg.loanTotals,
+            overdueLoans = agg.reminders.overdue,
+            dueSoonLoans = agg.reminders.dueSoon
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), GoalsUiState())
-
-    fun setMonthlyPayoffBudget(budgetMinor: Long) {
-        customBudgetMinor.value = budgetMinor.coerceAtLeast(100L)
-    }
 
     fun insertGoal(goal: SavingsGoal) = viewModelScope.launch {
         goalsRepository.insertSavingsGoal(goal)
@@ -158,8 +190,9 @@ class GoalsViewModel @Inject constructor(
         goalsRepository.deleteSavingsGoal(goal)
     }
 
+    /** Deposits into an unlinked goal, in the goal's own currency. Linked goals fill via transfers. */
     fun addToSaved(goal: SavingsGoal, amountMinor: Long) = viewModelScope.launch {
-        if (amountMinor <= 0L) return@launch
+        if (amountMinor <= 0L || goal.linkedWalletId != null) return@launch
         goalsRepository.addToSaved(goal.id, amountMinor)
         if (goal.targetAmountMinor <= 0L) return@launch
         val newSaved = goal.savedAmountMinor + amountMinor
@@ -185,8 +218,26 @@ class GoalsViewModel @Inject constructor(
         goalsRepository.insertDebt(debt)
     }
 
+    /**
+     * Saves an edited loan and keeps its opening history entry in step (amount, currency, due
+     * date), so the timeline and the loan never disagree.
+     */
     fun updateDebt(debt: Debt) = viewModelScope.launch {
         goalsRepository.updateDebt(debt)
+        val origin = uiState.value.loanEvents.firstOrNull {
+            it.debtId == debt.id && (it.kind == LoanEventKind.LENT || it.kind == LoanEventKind.BORROWED)
+        } ?: return@launch
+        if (origin.amountMinor != debt.totalAmountMinor || origin.currency != debt.currency) {
+            loanRepository.updateEvent(
+                eventId = origin.id,
+                amountMinor = debt.totalAmountMinor,
+                date = origin.date,
+                note = origin.note,
+                currency = debt.currency,
+                walletId = origin.walletId,
+                dueDate = debt.dueDate
+            )
+        }
     }
 
     fun deleteDebt(debt: Debt) = viewModelScope.launch {
@@ -220,10 +271,13 @@ class GoalsViewModel @Inject constructor(
         amountMinor: Long,
         date: Long = System.currentTimeMillis(),
         dueDate: Long? = null,
-        note: String = ""
+        note: String = "",
+        currency: String? = null,
+        walletId: Long? = null
     ) = viewModelScope.launch {
         if (personName.isBlank() || amountMinor <= 0L) return@launch
-        loanRepository.recordLoan(personName, direction, amountMinor, date, dueDate, note)
+        val cur = currency ?: uiState.value.fx?.baseCurrency ?: prefs.currencySymbol.first()
+        loanRepository.recordLoan(personName, direction, amountMinor, date, dueDate, note, cur, walletId)
     }
 
     fun recordRepayment(
@@ -231,20 +285,39 @@ class GoalsViewModel @Inject constructor(
         direction: DebtDirection,
         amountMinor: Long,
         date: Long = System.currentTimeMillis(),
-        note: String = ""
+        note: String = "",
+        /** Only loans in this currency are paid down. */
+        currency: String? = null,
+        walletId: Long? = null
     ) = viewModelScope.launch {
         if (personName.isBlank() || amountMinor <= 0L) return@launch
-        loanRepository.recordRepayment(personName, direction, amountMinor, date, note)
+        val cur = currency ?: uiState.value.fx?.baseCurrency ?: prefs.currencySymbol.first()
+        loanRepository.recordRepayment(personName, direction, amountMinor, date, note, cur, walletId)
     }
 
     fun recordRepaymentOnDebt(
         debtId: Long,
         amountMinor: Long,
         date: Long = System.currentTimeMillis(),
-        note: String = ""
+        note: String = "",
+        walletId: Long? = null
     ) = viewModelScope.launch {
         if (amountMinor <= 0L) return@launch
-        loanRepository.recordRepaymentOnDebt(debtId, amountMinor, date, note)
+        loanRepository.recordRepaymentOnDebt(debtId, amountMinor, date, note, walletId)
+    }
+
+    /** Edits one history entry (see [LoanRepository.updateEvent] for how balances follow). */
+    fun updateLoanEntry(
+        event: LoanEvent,
+        amountMinor: Long,
+        date: Long,
+        note: String,
+        currency: String,
+        walletId: Long?,
+        dueDate: Long?
+    ) = viewModelScope.launch {
+        if (amountMinor <= 0L) return@launch
+        loanRepository.updateEvent(event.id, amountMinor, date, note, currency, walletId, dueDate)
     }
 
     fun togglePauseRecurring(r: RecurringTransaction) = viewModelScope.launch {

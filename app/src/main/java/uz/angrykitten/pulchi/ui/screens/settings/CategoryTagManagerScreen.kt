@@ -1,8 +1,10 @@
 package uz.angrykitten.pulchi.ui.screens.settings
 
+import androidx.core.graphics.toColorInt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,18 +55,8 @@ import uz.angrykitten.pulchi.R
 import uz.angrykitten.pulchi.ui.util.displayName
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.ViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
-import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
-import uz.angrykitten.pulchi.data.repository.CategoryTagRepository
-import uz.angrykitten.pulchi.data.repository.CategoryUsage
-import javax.inject.Inject
 import uz.angrykitten.pulchi.domain.model.Category
 import uz.angrykitten.pulchi.domain.model.CategoryGroup
 import uz.angrykitten.pulchi.domain.model.TransactionType
@@ -104,7 +96,7 @@ private val paletteColors = listOf(
 private const val DEFAULT_CATEGORY_ICON = "other"
 
 private fun managerParseHex(hex: String, fallback: Color): Color =
-    runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrDefault(fallback)
+    runCatching { Color(hex.toColorInt()) }.getOrDefault(fallback)
 
 /** Catalog key for a category (legacy emoji resolve to the icon they currently render as). */
 private fun categoryIconKey(category: Category?): String {
@@ -120,39 +112,6 @@ private fun categoryIconKey(category: Category?): String {
 private fun TransactionType.managerLabelRes(): Int = when (this) {
     TransactionType.INCOME -> R.string.set_type_income
     else -> R.string.set_type_expense
-}
-
-/** Edit + safe delete for categories (any category, built-in ones included). */
-@HiltViewModel
-class CategoryManagerViewModel @Inject constructor(
-    private val repository: CategoryTagRepository
-) : ViewModel() {
-
-    private val _usage = MutableStateFlow<CategoryUsage?>(null)
-    val usage: StateFlow<CategoryUsage?> = _usage.asStateFlow()
-
-    private val _defaultTargetId = MutableStateFlow<Long?>(null)
-    /** Existing same-type "Other" category for the one being deleted (null = one will be created). */
-    val defaultTargetId: StateFlow<Long?> = _defaultTargetId.asStateFlow()
-
-    fun loadUsage(category: Category) = viewModelScope.launch {
-        _usage.value = null
-        _defaultTargetId.value = repository.findOtherCategory(category.type, category.id)?.id
-        _usage.value = repository.getCategoryUsage(category.id)
-    }
-
-    fun addCategory(category: Category) = viewModelScope.launch {
-        repository.insertCategory(category)
-    }
-
-    fun updateCategory(category: Category) = viewModelScope.launch {
-        repository.updateCategory(category)
-    }
-
-    /** [targetId] null = move to the same-type "Other" category, creating it if needed. */
-    fun deleteCategory(category: Category, targetId: Long?) = viewModelScope.launch {
-        repository.deleteCategoryReassigning(category, targetId)
-    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -449,7 +408,7 @@ private fun ManagerGroupPill(group: CategoryGroup, onDelete: () -> Unit) {
         modifier = Modifier
             .glass(shape = shape, elevation = 0.dp)
             .clip(shape)
-            .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            .padding(start = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
@@ -459,9 +418,10 @@ private fun ManagerGroupPill(group: CategoryGroup, onDelete: () -> Unit) {
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
+        // 48dp touch target (the pill is exactly as tall); the glyph stays small.
         Box(
             modifier = Modifier
-                .size(32.dp)
+                .size(48.dp)
                 .clip(CircleShape)
                 .clickable(role = Role.Button, onClickLabel = deleteGroupLabel, onClick = onDelete),
             contentAlignment = Alignment.Center
@@ -541,9 +501,10 @@ private fun CategoryEditSheet(
                     labelFor = { if (it == TransactionType.INCOME) incomeLabel else expenseLabel }
                 )
             }
-            Row(
+            // 48dp swatches wrap to a second row on narrow screens.
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceEvenly
             ) {
                 swatches.forEach { hex ->
                     ManagerColorSwatch(
@@ -756,17 +717,25 @@ private fun CategoryDeleteSheet(
 @Composable
 private fun ManagerColorSwatch(color: Color, selected: Boolean, onClick: () -> Unit) {
     val colors = PulchiTheme.colors
+    // 48dp touch target around a 36dp swatch.
     Box(
         modifier = Modifier
-            .size(36.dp)
+            .size(48.dp)
             .clip(CircleShape)
-            .border(2.dp, if (selected) colors.contentPrimary else Color.Transparent, CircleShape)
-            .clickable(role = Role.RadioButton, onClick = onClick)
-            .padding(5.dp)
-            .clip(CircleShape)
-            .background(color)
-            .border(1.dp, Color.White.copy(alpha = 0.45f), CircleShape)
-    )
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .border(2.dp, if (selected) colors.contentPrimary else Color.Transparent, CircleShape)
+                .padding(5.dp)
+                .clip(CircleShape)
+                .background(color)
+                .border(1.dp, Color.White.copy(alpha = 0.45f), CircleShape)
+        )
+    }
 }
 
 @Composable

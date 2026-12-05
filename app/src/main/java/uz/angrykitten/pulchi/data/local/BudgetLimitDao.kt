@@ -10,8 +10,11 @@ interface BudgetLimitDao {
     @Query("SELECT * FROM budget_limits")
     fun getAll(): Flow<List<BudgetLimit>>
 
-    @Query("SELECT * FROM budget_limits WHERE categoryId = :categoryId")
-    suspend fun getForCategory(categoryId: Long): BudgetLimit?
+    @Query("SELECT * FROM budget_limits")
+    suspend fun getAllOnce(): List<BudgetLimit>
+
+    @Update
+    suspend fun updateAll(limits: List<BudgetLimit>)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(limit: BudgetLimit)

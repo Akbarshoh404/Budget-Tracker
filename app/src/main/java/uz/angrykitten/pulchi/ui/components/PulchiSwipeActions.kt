@@ -1,5 +1,6 @@
 package uz.angrykitten.pulchi.ui.components
 
+import androidx.core.content.edit
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -56,7 +57,9 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import android.content.Context
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -108,7 +111,6 @@ fun swipeEditAction(onClick: () -> Unit): PulchiSwipeAction = PulchiSwipeAction(
 @Stable
 class PulchiSwipeCoordinator {
     internal var openToken by mutableStateOf<Any?>(null)
-    fun closeAll() { openToken = null }
 }
 
 val LocalPulchiSwipeCoordinator = staticCompositionLocalOf { PulchiSwipeCoordinator() }
@@ -138,13 +140,42 @@ fun PulchiSwipeActions(
     actionShape: Shape = RoundedCornerShape(18.dp),
     /** Identity of the row (e.g. the item id) so swipe state never jumps to a neighbour in plain loops. */
     itemKey: Any? = null,
+    /**
+     * Discoverability hint: the first time ANY row with this flag is shown (app-wide, persisted),
+     * it slides open a little and springs back, revealing the trailing actions. Pass true only
+     * for the first swipeable row of a list.
+     */
+    peekOnce: Boolean = false,
     content: @Composable () -> Unit
 ) {
     key(itemKey) {
         SwipeActionsImpl(
             modifier, trailingActions, leadingActions, fullSwipeTrailing, fullSwipeLeading,
-            enabled, clip, actionShape, content
+            enabled, clip, actionShape, peekOnce, content
         )
+    }
+}
+
+/** Persisted "the swipe hint has been shown" flag (plain SharedPreferences; UI-only state). */
+internal object SwipePeekHint {
+    private const val FILE = "pulchi_ui_hints"
+    private const val KEY = "swipe_peek_shown_v1"
+    /** Guards against two rows peeking in the same session before the pref write lands. */
+    @Volatile private var claimedThisProcess = false
+
+    /** True once per install: claims the hint for the caller and records it. */
+    fun claim(context: Context): Boolean {
+        synchronized(this) {
+            if (claimedThisProcess) return false
+            val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            if (prefs.getBoolean(KEY, false)) {
+                claimedThisProcess = true
+                return false
+            }
+            claimedThisProcess = true
+            prefs.edit { putBoolean(KEY, true) }
+            return true
+        }
     }
 }
 
@@ -158,8 +189,10 @@ private fun SwipeActionsImpl(
     enabled: Boolean,
     clip: Boolean,
     actionShape: Shape,
+    peekOnce: Boolean,
     content: @Composable () -> Unit
 ) {
+    val context = LocalContext.current
     val density = LocalDensity.current
     val haptics = LocalPulchiHaptics.current
     val reduced = LocalPulchiReducedMotion.current
@@ -208,6 +241,18 @@ private fun SwipeActionsImpl(
     }
     LaunchedEffect(enabled) {
         if (!enabled) { animJob?.cancel(); offsetX = 0f; armed = false }
+    }
+
+    // One-time peek: slide partly open to show the actions exist, then spring shut.
+    LaunchedEffect(peekOnce, trailingActions.isNotEmpty(), enabled) {
+        if (!peekOnce || trailingActions.isEmpty() || !enabled || reduced) return@LaunchedEffect
+        if (!SwipePeekHint.claim(context)) return@LaunchedEffect
+        delay(900)
+        if (coordinator.openToken != null || offsetX != 0f) return@LaunchedEffect
+        val peek = -minOf(trailingW * 0.6f, with(density) { 96.dp.toPx() })
+        animate(0f, peek, animationSpec = tween(420, easing = androidx.compose.animation.core.FastOutSlowInEasing)) { v, _ -> offsetX = v }
+        delay(650)
+        animate(offsetX, 0f, animationSpec = spring(dampingRatio = 0.62f, stiffness = 300f)) { v, _ -> offsetX = v }
     }
 
     fun fire(action: PulchiSwipeAction, toRight: Boolean) {

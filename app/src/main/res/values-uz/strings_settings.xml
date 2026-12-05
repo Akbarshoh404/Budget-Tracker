@@ -1,40 +1,78 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Profile / Settings -->
-    <string name="set_profile_tagline">Maxfiy · oflayn ishlaydi · sizniki</string>
-    <string name="set_tile_wallets">Hamyonlar</string>
-    <string name="set_tile_budgets">Byudjetlar</string>
-    <string name="set_tile_categories">Toifalar</string>
-    <string name="set_tile_recurring">Takroriy</string>
-    <string name="set_tile_security">Xavfsizlik</string>
-    <string name="set_tile_backup">Zaxira</string>
-    <string name="set_tile_import">CSV import</string>
-    <string name="set_tile_privacy">Maxfiylik</string>
-    <string name="set_theme_dark">Tungi</string>
-    <string name="set_theme_light">Kunduzgi</string>
-    <string name="set_theme_system">Tizim</string>
-    <string name="set_row_currency">Valyuta</string>
-    <string name="set_row_cycle_start">Davr boshi</string>
-    <string name="set_day_n">%1$d-kun</string>
-    <string name="set_row_hide_amounts">Summalarni yashirish</string>
-    <string name="set_row_daily_reminder">Eslatma</string>
-    <string name="set_notif_denied">Bildirishnomalar o‘chiq. Ularni sozlamalarda yoqing.</string>
-    <string name="set_sample_data">Namuna</string>
-    <string name="set_sample_data_ready">Namuna ma’lumotlar qo‘shildi</string>
-    <string name="set_clear_all">Tozalash</string>
-    <string name="set_home_hero">Bosh ekranda</string>
-    <string name="set_hero_safe">Sarflash mumkin</string>
-    <string name="set_hero_balance">Balans</string>
-    <string name="set_haptics">Tebranish</string>
-    <string name="set_shake_hide">Silkitganda summalarni yashirish</string>
+    <!-- Profile and settings -->
+    <string name="settings_appearance">Ko‘rinish</string>
+    <string name="settings_language">Til</string>
+    <string name="language_system">Tizim tili</string>
+    <string name="language_en">English</string>
+    <string name="language_ru">Русский</string>
+    <string name="language_uz">O‘zbekcha</string>
+
+    <!-- Appearance and customisation -->
+    <string name="set_section_theme">Mavzu</string>
+    <string name="set_true_black">Toza qora</string>
+    <string name="set_true_black_sub">OLED ekranlarda quvvatni tejaydi</string>
+    <string name="set_section_glass">Shisha</string>
+    <string name="set_glass_clear">Tiniq</string>
+    <string name="set_glass_frosted">Xira</string>
+    <string name="set_glass_tinted">Rangli</string>
+    <string name="set_section_home">Bosh ekran</string>
+    <string name="set_home_wallets">Hamyonlarni ko‘rsatish</string>
+    <string name="set_home_recent">So‘nggi amallar</string>
+    <string name="set_section_add">«+» tugmasi ochadi</string>
+    <string name="set_section_feel">Javob va harakat</string>
+    <string name="set_reduce_motion">Kamroq animatsiya</string>
+    <string name="set_cycle_hint">Byudjet oyi boshlanadigan kun, masalan, maosh kuni.</string>
+    <string name="set_cycle_preview">Joriy davr: %1$s – %2$s</string>
     <string name="set_cycle_title">Byudjet davri boshlanishi</string>
-    <string name="set_done">Tayyor</string>
-    <string name="set_reminder_time">Eslatma vaqti</string>
-    <string name="set_clear_title">Barcha ma’lumotlar o‘chirilsinmi?</string>
-    <string name="set_clear_body">Barcha amallar va byudjet limitlari o‘chiriladi. Buni bekor qilib bo‘lmaydi.</string>
-    <string name="set_clear">O‘chirish</string>
-    <string name="set_ledger_cleared">Barcha ma’lumotlar o‘chirildi</string>
+
+    <!-- Security and PIN -->
+    <string name="sec_title">Xavfsizlik</string>
+    <string name="sec_biometric">Biometrik qulf</string>
+    <string name="sec_biometric_sub">Barmoq izi, yuz yoki qurilma paroli</string>
+    <string name="sec_not_available">Mavjud emas</string>
+    <string name="sec_change_pin">PIN-kodni o‘zgartirish</string>
+    <string name="sec_set_pin">PIN-kod o‘rnatish</string>
+    <string name="sec_pin_on">PIN-kod yoqilgan</string>
+    <string name="sec_pin_optional">Qo‘shimcha himoya</string>
+    <string name="sec_remove_pin">PIN-kodni o‘chirish</string>
+    <string name="sec_block_screens">Skrinshotlarni taqiqlash</string>
+    <string name="sec_block_screens_sub">Pulchi so‘nggi ilovalar ro‘yxatida ham yashiriladi</string>
+    <string name="sec_autolock">Avtoqulf</string>
+    <string name="sec_autolock_sub">Ilovadan chiqqandan so‘ng</string>
+    <string name="sec_instant">Darhol</string>
+    <string name="sec_minutes">%1$d daq</string>
+    <string name="pin_enter_current">PIN-kodni kiriting</string>
+    <string name="pin_enter_current_sub">Bu siz ekanligingizni tasdiqlang</string>
+    <string name="pin_create">PIN-kod o‘ylab toping</string>
+    <string name="pin_create_sub">U Pulchi ilovasini ochish uchun kerak</string>
+    <string name="pin_confirm">PIN-kodni tasdiqlang</string>
+    <string name="pin_confirm_sub">Uni yana bir bor kiriting</string>
+    <string name="pin_mismatch">PIN-kodlar mos kelmadi. Qayta urinib ko‘ring.</string>
+    <string name="pin_wrong">PIN-kod noto‘g‘ri</string>
+    <string name="pin_done">PIN-kod o‘rnatildi</string>
+    <string name="pin_off_done">PIN-kod o‘chirildi</string>
+    <string name="pin_cancel">Bekor qilish</string>
+    <string name="pin_delete">Raqamni o‘chirish</string>
+    <string name="pin_digits_entered">%2$d tadan %1$d tasi kiritildi</string>
+
+    <!-- Lock screen -->
+    <string name="set_lock_title">Qulflangan</string>
+    <string name="set_lock_enter_pin">PIN-kodni kiriting</string>
+    <string name="set_lock_incorrect_pin">PIN-kod noto‘g‘ri</string>
+    <string name="set_lock_unlock">Qulfni ochish</string>
+    <string name="set_lock_bio_title">Pulchi qulfini ochish</string>
+    <string name="set_lock_bio_subtitle">Bu siz ekanligingizni tasdiqlang</string>
+    <string name="set_lock_biometric_cd">Biometriya bilan ochish</string>
+    <string name="sec2_lockout_wait">Urinishlar juda ko‘p. %1$s dan keyin qayta urining</string>
+    <plurals name="sec2_attempts_left">
+        <item quantity="one">Kod noto‘g‘ri. Tanaffusgacha %d urinish qoldi</item>
+        <item quantity="other">Kod noto‘g‘ri. Tanaffusgacha %d urinish qoldi</item>
+    </plurals>
+    <string name="sec2_block_screens_locked_sub">Qulf yoqilganda Pulchi so‘nggi ilovalarda baribir yashiriladi. Bu skrinshotlarni ham taqiqlaydi.</string>
+
     <!-- Backup & restore -->
+    <string name="share_backup_receipts_large">Chek suratlari zaxira nusxaga taxminan %1$d MB qo‘shadi.</string>
     <string name="set_backup_title">Zaxira</string>
     <string name="set_backup_subtitle">Faqat qurilmangizda saqlanadi</string>
     <string name="set_backup_preview">Zaxira tarkibi</string>
@@ -56,13 +94,10 @@
     <string name="set_backup_share_report">Oylik hisobotni ulashish</string>
     <string name="set_backup_auto">Avtozaxira</string>
     <string name="set_backup_auto_off_sub">Har kuni tanlangan papkaga</string>
-    <string name="set_backup_auto_last">Oxirgi zaxira: %1$s</string>
-    <string name="set_backup_auto_on">Yoqilgan · har kuni</string>
     <string name="set_backup_change">O‘zgartirish</string>
     <string name="set_backup_turn_off">Avtozaxirani o‘chirish</string>
     <string name="set_backup_encrypt_title">Parol qo‘yilsinmi?</string>
     <string name="set_backup_encrypt_hint">Ixtiyoriy. Parolsiz saqlash uchun bo‘sh qoldiring.</string>
-    <string name="set_continue">Davom etish</string>
     <plurals name="set_backup_exported">
         <item quantity="one">%d ta amal eksport qilindi</item>
         <item quantity="other">%d ta amal eksport qilindi</item>
@@ -76,6 +111,39 @@
     <string name="set_backup_auto_disabled">Avtozaxira o‘chirildi</string>
     <string name="set_backup_pdf_ready">Oylik hisobot tayyor</string>
     <string name="set_backup_pdf_failed">PDF yaratib bo‘lmadi: %1$s</string>
+
+    <!-- Encrypted auto-backup -->
+    <string name="sec2_auto_pass_title">Avtonusxa paroli</string>
+    <string name="sec2_auto_pass_msg">Avtomatik nusxalar doim shifrlanadi. Ularni tiklash uchun, masalan yangi telefonda, shu parol kerak bo‘ladi. Pulchi uni tiklay olmaydi, shuning uchun xavfsiz joyga yozib qo‘ying.</string>
+    <string name="sec2_auto_pass_label">Parol</string>
+    <string name="sec2_auto_pass_repeat">Parolni takrorlang</string>
+    <string name="sec2_auto_pass_placeholder">masalan, Navoiyda soat 7 da ko‘k choy</string>
+    <string name="sec2_auto_pass_too_short">Kamida 6 ta belgi</string>
+    <string name="sec2_auto_pass_mismatch">Parollar mos kelmadi</string>
+    <string name="sec2_auto_pass_change">Nusxa parolini o‘zgartirish</string>
+    <string name="sec2_auto_pass_change_sub">Avtonusxalarni boshqa telefonda tiklash uchun kerak</string>
+    <string name="sec2_auto_pass_saved">Nusxa paroli saqlandi</string>
+    <string name="sec2_auto_run_now">Hozir nusxa olish</string>
+    <string name="sec2_auto_run_now_sub">Papkada oxirgi 3 ta nusxa saqlanadi</string>
+    <string name="sec2_auto_run_started">Nusxa fonda olinmoqda…</string>
+    <string name="sec2_auto_last_ok">Oxirgi nusxa %1$s · shifrlangan</string>
+    <string name="sec2_auto_pending">Yoqilgan · shifrlangan · birinchi nusxa kutilmoqda</string>
+    <string name="sec2_auto_failed_no_pass">To‘xtatildi: nusxa parolini o‘rnating</string>
+    <string name="sec2_auto_failed_folder">Xato: papka mavjud emas. Uni qayta tanlang.</string>
+    <string name="sec2_auto_failed_write">Oxirgi urinish muvaffaqiyatsiz %1$s. Keyinroq qayta urinamiz.</string>
+
+    <!-- Monthly PDF report -->
+    <string name="nav_pdf_title">Pulchi oylik hisoboti</string>
+    <string name="nav_pdf_subtitle">%1$s • Oflayn shaxsiy hisob</string>
+    <string name="nav_pdf_summary">Xulosa</string>
+    <string name="nav_pdf_income">Daromad: %1$s</string>
+    <string name="nav_pdf_expenses">Xarajat: %1$s</string>
+    <string name="nav_pdf_net">Sof natija: %1$s</string>
+    <string name="nav_pdf_top_categories">Asosiy xarajat kategoriyalari</string>
+    <string name="nav_pdf_recent">So‘nggi amallar</string>
+    <string name="nav_pdf_uncategorized">Kategoriyasiz</string>
+    <string name="nav_pdf_item">Amal</string>
+
     <!-- CSV import -->
     <string name="set_csv_title">Import</string>
     <string name="set_csv_subtitle">CSV fayldan</string>
@@ -110,7 +178,71 @@
         <item quantity="other">%d qator yuklandi</item>
     </plurals>
     <string name="set_csv_parse_error">CSV faylni o‘qib bo‘lmadi: %1$s</string>
-    <string name="set_csv_imported">Import qilindi: %1$d · o‘tkazib yuborildi: %2$d</string>
+    <string name="rem_csv_preset_detected">%1$s eksportiga o\'xshaydi</string>
+    <string name="rem_csv_preset_unknown">Ilova aniqlanmadi — quyidagi ustunlarni tekshiring</string>
+    <string name="rem_csv_preset_hint">Ilova noto\'g\'rimi? Ustunlarni qayta moslash uchun to\'g\'risini tanlang</string>
+    <string name="rem_csv_preset_generic">Boshqa</string>
+    <string name="rem_csv_field_type">Turi (daromad / xarajat)</string>
+    <string name="rem_csv_field_payee">Oluvchi</string>
+    <string name="rem_csv_field_account">Hisob</string>
+    <string name="rem_csv_field_currency">Valyuta</string>
+    <string name="rem_csv_preview">Oldindan ko\'rish</string>
+    <string name="rem_csv_row_bad_date">Sana o\'qilmadi — o\'tkazib yuborildi</string>
+    <string name="rem_csv_row_bad_amount">Summa o\'qilmadi — o\'tkazib yuborildi</string>
+    <string name="rem_csv_row_transfer">Hisoblar orasidagi o\'tkazma — o\'tkazib yuborildi</string>
+    <plurals name="rem_csv_will_import">
+        <item quantity="one">%d ta operatsiya import qilinadi</item>
+        <item quantity="other">%d ta operatsiya import qilinadi</item>
+    </plurals>
+    <string name="rem_csv_skipped_detail">O\'tkazib yuborildi: sana — %1$d · summa — %2$d · o\'tkazmalar — %3$d</string>
+    <string name="rem_csv_accounts_title">Hisoblar → hamyonlar</string>
+    <string name="rem_csv_accounts_hint">Fayldagi har bir hisob uchun hamyon tanlang yoki yangisini yarating</string>
+    <string name="rem_csv_new_wallet">Yangi hamyon</string>
+    <string name="rem_csv_default_wallet">Hisobsiz qatorlar uchun hamyon</string>
+    <string name="rem_csv_imported_detail">Import qilindi: %1$d. O\'tkazib yuborildi: sana — %2$d, summa — %3$d, o\'tkazmalar — %4$d</string>
+
+    <!-- Export -->
+    <string name="rem_export_title">Operatsiyalarni eksport qilish</string>
+    <string name="rem_export_sub">Jadval (Excel yoki CSV)</string>
+    <string name="rem_export_format">Format</string>
+    <string name="rem_export_format_xlsx">Excel (.xlsx)</string>
+    <string name="rem_export_format_csv">CSV</string>
+    <string name="rem_export_delimiter">Ajratuvchi</string>
+    <string name="rem_export_delim_semicolon">Nuqtali vergul ;</string>
+    <string name="rem_export_delim_comma">Vergul ,</string>
+    <string name="rem_export_period">Davr</string>
+    <string name="rem_export_period_cycle">Joriy davr</string>
+    <string name="rem_export_period_month">Shu oy</string>
+    <string name="rem_export_period_year">Shu yil</string>
+    <string name="rem_export_period_all">Butun vaqt</string>
+    <string name="rem_export_period_custom">Tanlash</string>
+    <string name="rem_export_from">%1$s dan</string>
+    <string name="rem_export_to">%1$s gacha</string>
+    <string name="rem_export_pick_from">Boshlanish sanasi</string>
+    <string name="rem_export_pick_to">Tugash sanasi</string>
+    <string name="rem_export_wallet">Hamyon</string>
+    <string name="rem_export_all_wallets">Barcha hamyonlar</string>
+    <string name="rem_export_columns_hint">Ustunlar: sana, turi, summa, valyuta, asosiy valyutadagi summa, kategoriya, nomi, izoh, hamyon, teglar</string>
+    <string name="rem_export_save">Faylni saqlash</string>
+    <plurals name="rem_export_done">
+        <item quantity="one">%d ta operatsiya eksport qilindi</item>
+        <item quantity="other">%d ta operatsiya eksport qilindi</item>
+    </plurals>
+    <string name="rem_export_failed">Eksport qilib bo\'lmadi: %1$s</string>
+    <string name="rem_export_col_date">Sana</string>
+    <string name="rem_export_col_type">Turi</string>
+    <string name="rem_export_col_amount">Summa</string>
+    <string name="rem_export_col_currency">Valyuta</string>
+    <string name="rem_export_col_amount_base">Asosiy valyutada</string>
+    <string name="rem_export_col_category">Kategoriya</string>
+    <string name="rem_export_col_name">Nomi</string>
+    <string name="rem_export_col_note">Izoh</string>
+    <string name="rem_export_col_wallet">Hamyon</string>
+    <string name="rem_export_col_tags">Teglar</string>
+    <string name="rem_export_type_expense">Xarajat</string>
+    <string name="rem_export_type_income">Daromad</string>
+    <string name="rem_export_type_transfer">O\'tkazma</string>
+
     <!-- Privacy promise -->
     <string name="set_privacy_title">Maxfiylik</string>
     <string name="set_privacy_hero_title">Faqat sizniki</string>
@@ -125,149 +257,38 @@
     <string name="set_privacy_locked_line">PIN-kod, biometriya, shifrlangan zaxiralar</string>
     <string name="set_privacy_free">Doim bepul</string>
     <string name="set_privacy_free_line">Pullik funksiyalar yo‘q va bo‘lmaydi</string>
-    <!-- Categories & tags -->
-    <string name="set_cat_title">Toifalar</string>
-    <string name="set_cat_tab_categories">Toifalar</string>
-    <string name="set_cat_tab_tags">Teglar</string>
-    <string name="set_cat_add">Toifa qo‘shish</string>
-    <string name="set_tag_add">Teg qo‘shish</string>
-    <string name="set_cat_groups">Guruhlar</string>
-    <string name="set_cat_new">Yangi</string>
-    <string name="set_cat_groups_hint">O‘xshash toifalarni birlashtiring</string>
-    <string name="set_filter_all">Barchasi</string>
-    <string name="set_type_expense">Xarajat</string>
-    <string name="set_type_income">Daromad</string>
-    <string name="set_cat_empty_title">Toifalar yo‘q</string>
-    <string name="set_cat_empty_sub">Qo‘shish uchun + tugmasini bosing</string>
-    <string name="set_cat_meta">%1$s · %2$s</string>
-    <string name="set_cat_default_cd">Standart toifa</string>
-    <string name="set_cat_delete_cd">Toifani o‘chirish</string>
-    <string name="set_tag_empty_title">Teglar yo‘q</string>
-    <string name="set_tag_empty_sub">Teglar turli toifalardagi xarajatlarni birlashtiradi</string>
-    <string name="set_tag_create">Teg yaratish</string>
-    <string name="set_tag_delete_cd">Tegni o‘chirish</string>
-    <string name="set_group_new">Yangi guruh</string>
-    <string name="set_tag_new">Yangi teg</string>
-    <string name="set_group_delete_cd">Guruhni o‘chirish</string>
-    <string name="set_cat_new_title">Yangi toifa</string>
-    <string name="set_cat_edit_title">Toifani tahrirlash</string>
+
+    <!-- Other settings -->
+    <string name="set_profile_tagline">Maxfiy · oflayn ishlaydi · sizniki</string>
+    <string name="set_tile_wallets">Hamyonlar</string>
+    <string name="set_tile_budgets">Byudjetlar</string>
+    <string name="set_tile_categories">Toifalar</string>
+    <string name="set_tile_security">Xavfsizlik</string>
+    <string name="set_tile_backup">Zaxira</string>
+    <string name="set_tile_import">CSV import</string>
+    <string name="set_tile_privacy">Maxfiylik</string>
+    <string name="set_theme_dark">Tungi</string>
+    <string name="set_theme_light">Kunduzgi</string>
+    <string name="set_theme_system">Tizim</string>
+    <string name="set_row_currency">Valyuta</string>
+    <string name="set_row_cycle_start">Davr boshi</string>
+    <string name="set_day_n">%1$d-kun</string>
+    <string name="set_row_hide_amounts">Summalarni yashirish</string>
+    <string name="set_row_daily_reminder">Eslatma</string>
+    <string name="set_notif_denied">Bildirishnomalar o‘chiq. Ularni sozlamalarda yoqing.</string>
+    <string name="set_sample_data">Namuna</string>
+    <string name="set_sample_data_ready">Namuna ma’lumotlar qo‘shildi</string>
+    <string name="set_clear_all">Tozalash</string>
+    <string name="set_hero_safe">Sarflash mumkin</string>
+    <string name="set_hero_balance">Balans</string>
+    <string name="set_haptics">Tebranish</string>
+    <string name="set_shake_hide">Silkitganda summalarni yashirish</string>
+    <string name="set_done">Tayyor</string>
+    <string name="set_reminder_time">Eslatma vaqti</string>
+    <string name="set_clear_title">Barcha ma’lumotlar o‘chirilsinmi?</string>
+    <string name="set_clear_body">Barcha amallar va byudjet limitlari o‘chiriladi. Buni bekor qilib bo‘lmaydi.</string>
+    <string name="set_clear">O‘chirish</string>
+    <string name="set_ledger_cleared">Barcha ma’lumotlar o‘chirildi</string>
+    <string name="set_continue">Davom etish</string>
     <string name="set_name">Nomi</string>
-    <!-- Onboarding -->
-    <string name="set_onb_private_title">Maxfiylik birinchi o‘rinda</string>
-    <string name="set_onb_private_line">Hisobsiz. Oflayn ishlaydi. Faqat siz.</string>
-    <string name="set_onb_currency_title">Valyutangiz</string>
-    <string name="set_onb_currency_line">Va byudjet yangilanadigan kun.</string>
-    <string name="set_onb_budget_title">Oylik byudjet</string>
-    <string name="set_onb_budget_line">Ixtiyoriy. Keyinroq ham belgilash mumkin.</string>
-    <string name="set_onb_monthly_limit">Oylik limit (%1$s)</string>
-    <string name="set_onb_skip">O‘tkazish</string>
-    <string name="set_onb_get_started">Boshlash</string>
-    <string name="set_onb_month_starts">Oy boshlanishi</string>
-    <string name="set_onb_earlier_day">Oldingi kun</string>
-    <string name="set_onb_later_day">Keyingi kun</string>
-    <!-- Lock screen -->
-    <string name="set_lock_title">Qulflangan</string>
-    <string name="set_lock_enter_pin">PIN-kodni kiriting</string>
-    <string name="set_lock_incorrect_pin">PIN-kod noto‘g‘ri</string>
-    <string name="set_lock_unlock">Qulfni ochish</string>
-    <string name="set_lock_bio_title">Pulchi qulfini ochish</string>
-    <string name="set_lock_bio_subtitle">Bu siz ekanligingizni tasdiqlang</string>
-    <string name="set_lock_biometric_cd">Biometriya bilan ochish</string>
-    <!-- Wallets -->
-    <string name="set_wallet_type_cash">Naqd</string>
-    <string name="set_wallet_type_card">Karta</string>
-    <string name="set_wallet_type_savings">Jamg‘arma</string>
-    <string name="set_wallet_type_custom">Boshqa</string>
-    <string name="set_wallet_transfer_cd">O‘tkazma</string>
-    <string name="set_wallet_add_cd">Hamyon qo‘shish</string>
-    <string name="set_wallet_active">Faol</string>
-    <string name="set_wallet_archived">Arxivda</string>
-    <string name="set_wallet_empty_title">Hamyonlar yo‘q</string>
-    <string name="set_wallet_empty_sub">Balansni kuzatish uchun hamyon qo‘shing</string>
-    <string name="set_wallet_meta">%1$s · %2$s</string>
-    <string name="set_wallet_meta_rate">%1$s · %2$s ×%3$s</string>
-    <string name="set_wallet_move_up_cd">Yuqoriga ko‘chirish</string>
-    <string name="set_wallet_archive_cd">Arxivlash</string>
-    <string name="set_wallet_unarchive_cd">Arxivdan chiqarish</string>
-    <string name="set_wallet_new">Yangi hamyon</string>
-    <string name="set_wallet_edit">Hamyonni tahrirlash</string>
-    <string name="set_wallet_starting_balance">Boshlang‘ich balans (%1$s)</string>
-    <string name="set_wallet_rate">Kurs (1 %1$s → %2$s)</string>
-    <!-- Budgets -->
-    <string name="set_budgets_title">Byudjetlar</string>
-    <string name="set_budget_preset_cd">50/30/20 qoidasi</string>
-    <string name="set_budget_health">Holat · %1$d</string>
-    <string name="set_budget_left">%1$s qoldi</string>
-    <string name="set_budget_no_limits">Hali limitlar yo‘q</string>
-    <string name="set_budget_sum_excellent">Rejadan ancha kam sarflayapsiz</string>
-    <string name="set_budget_sum_on_track">Hammasi reja bo‘yicha</string>
-    <string name="set_budget_sum_caution">Rejadan tezroq sarflayapsiz</string>
-    <string name="set_budget_sum_critical">Limitlar oshib ketdi</string>
-    <string name="set_budget_sum_start">Limit qo‘yish uchun toifani bosing</string>
-    <string name="set_budget_limits">Limitlar</string>
-    <string name="set_budget_empty_sub">Limit qo‘yish uchun toifa qo‘shing</string>
-    <string name="set_budget_bills">To‘lovlar</string>
-    <string name="set_budget_monthly">Oyiga</string>
-    <plurals name="set_budget_every_days">
-        <item quantity="one">Har %d kunda</item>
-        <item quantity="other">Har %d kunda</item>
-    </plurals>
-    <string name="set_budget_rollover">Qoldiqni o‘tkazish</string>
-    <string name="set_budget_rollover_sub">Ishlatilmagan summa keyingi oyga o‘tadi</string>
-    <string name="set_budget_remove_limit">Limitni olib tashlash</string>
-    <string name="set_apply">Qo‘llash</string>
-    <string name="set_budget_monthly_income">Oylik daromad (%1$s)</string>
-    <string name="set_budget_of">%1$s / %2$s</string>
-    <string name="set_budget_of_rollover">%1$s / %2$s · Qoldiq o‘tadi</string>
-    <string name="set_budget_spent">%1$s sarflandi</string>
-    <string name="set_budget_set_limit">Limit qo‘yish</string>
-    <string name="set_budget_needs">Ehtiyojlar</string>
-    <string name="set_budget_wants">Istaklar</string>
-    <string name="set_budget_savings">Jamg‘arma</string>
-    <string name="set_budget_split_part">%1$s %2$d%%</string>
-    <!-- Recurring -->
-    <string name="set_recurring_title">Takroriy</string>
-    <string name="set_recurring_add_cd">Takroriy to‘lov qo‘shish</string>
-    <string name="set_recurring_empty_title">Takroriy to‘lovlar yo‘q</string>
-    <string name="set_recurring_empty_sub">Ijara, maosh va obunalarni avtomatlashtiring</string>
-    <string name="set_removed">O‘chirildi</string>
-    <string name="set_saved">Saqlandi</string>
-    <string name="set_freq_daily">Har kuni</string>
-    <string name="set_freq_weekly">Har hafta</string>
-    <string name="set_freq_monthly">Har oy</string>
-    <string name="set_freq_yearly">Har yil</string>
-    <string name="set_recurring_paused_meta">Pauzada · %1$s</string>
-    <string name="set_recurring_meta">%1$s · %2$s</string>
-    <string name="set_recurring_resume">Davom etish</string>
-    <string name="set_recurring_pause">Pauza</string>
-    <string name="set_recurring_skip">O‘tkazish</string>
-    <string name="set_recurring_delete_title">Takroriy to‘lov o‘chirilsinmi?</string>
-    <string name="set_recurring_delete_body">Avvalgi amallar saqlanib qoladi.</string>
-    <string name="set_recurring_new">Yangi to‘lov</string>
-    <string name="set_recurring_edit">To‘lovni tahrirlash</string>
-    <string name="set_amount">Summa</string>
-    <string name="set_category">Toifa</string>
-    <string name="set_note">Izoh</string>
-    <string name="set_recurring_repeats">Takrorlanish</string>
-    <string name="set_recurring_starts">Boshlanishi</string>
-    <string name="set_ok">OK</string>
-    <!-- Savings goals -->
-    <string name="set_savings_title">Jamg‘arma</string>
-    <string name="set_goal_add_cd">Maqsad qo‘shish</string>
-    <string name="set_goal_empty_title">Hali maqsadlar yo‘q</string>
-    <string name="set_goal_empty_sub">Orzuingiz uchun pul jamg‘aring</string>
-    <string name="set_goal_add_to">«%1$s» maqsadiga qo‘shish</string>
-    <string name="set_goal_added">%1$s qo‘shildi</string>
-    <string name="set_goal_deleted">«%1$s» o‘chirildi</string>
-    <string name="set_undo">Qaytarish</string>
-    <string name="set_goal_due">Muddat: %1$s</string>
-    <string name="set_goal_done">Bajarildi</string>
-    <string name="set_goal_deposit">To‘ldirish</string>
-    <string name="set_edit">Tahrirlash</string>
-    <string name="set_goal_new">Yangi maqsad</string>
-    <string name="set_goal_edit">Maqsadni tahrirlash</string>
-    <string name="set_goal_target">Maqsad summasi</string>
-    <string name="set_icon">Belgi</string>
-    <string name="set_color">Rang</string>
-    <string name="set_goal_deadline">Muddat</string>
 </resources>

@@ -6,12 +6,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Backspace
 import androidx.compose.material3.Icon
@@ -40,8 +42,22 @@ import uz.angrykitten.pulchi.ui.theme.PulchiTheme
 import uz.angrykitten.pulchi.ui.theme.pulchiPressScale
 
 object CalculatorEvaluator {
+    /**
+     * The "=" result as keypad input: plain digits with a '.' decimal mark in every locale
+     * ("2.5", never "2,50" — a ru/uz comma used to be dropped, saving 250 instead of 2.5).
+     */
+    fun formatResult(value: Double): String {
+        if (value.isNaN() || value.isInfinite()) return "0"
+        return java.math.BigDecimal.valueOf(value)
+            .setScale(2, java.math.RoundingMode.HALF_UP)
+            .stripTrailingZeros()
+            .toPlainString()
+    }
+
     fun evaluate(expression: String): Double {
         val clean = expression
+            // A decimal comma (ru/uz) means the same as '.'; grouping commas never reach here.
+            .replace(',', '.')
             .replace('×', '*')
             .replace('÷', '/')
             .replace('−', '-')
@@ -100,60 +116,84 @@ object CalculatorEvaluator {
         expr.drop(1).any { it in listOf('+', '-', '−', '*', '×', '/', '÷') }
 }
 
+/**
+ * Calculator keypad on a FIXED 5-column × 4-row grid, so its height never changes:
+ *
+ *     7    8    9    ÷    ⌫
+ *     4    5    6    ×    =
+ *     1    2    3    −    =
+ *     000  0    .    +    =
+ *
+ * "=" is one tall key; it lights up (accent fill) only while an expression is pending.
+ * [allowDecimal] = false (UZS, KRW, JPY …) dims and disables ".".
+ */
 @Composable
 fun PulchiCalculatorKeypad(
     onInput: (String) -> Unit,
     onBackspace: () -> Unit,
     onEquals: () -> Unit,
     hasPendingExpression: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    allowDecimal: Boolean = true
 ) {
-    val rows = listOf(
-        listOf("7", "8", "9", "÷"),
-        listOf("4", "5", "6", "×"),
-        listOf("1", "2", "3", "−"),
-        listOf(".", "0", "⌫", if (hasPendingExpression) "=" else "+")
+    val gap = 8.dp
+    val keyHeight = 52.dp
+    val digitRows = listOf(
+        listOf("7", "8", "9"),
+        listOf("4", "5", "6"),
+        listOf("1", "2", "3"),
+        listOf("000", "0", ".")
     )
+    val operators = listOf("÷", "×", "−", "+")
 
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        rows.forEach { row ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                row.forEach { key ->
-                    val isOperator = key in listOf("÷", "×", "−", "+", "=")
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val keyWidth = (maxWidth - gap * 4) / 5
+        Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+            // Digits: 3 columns
+            Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                digitRows.forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                        row.forEach { key ->
+                            val enabled = key != "." || allowDecimal
+                            KeypadButton(
+                                label = key,
+                                isOperator = false,
+                                isEquals = false,
+                                enabled = enabled,
+                                onClick = { onInput(key) },
+                                modifier = Modifier.width(keyWidth).height(keyHeight)
+                            )
+                        }
+                    }
+                }
+            }
+            // Operators
+            Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                operators.forEach { op ->
                     KeypadButton(
-                        label = key,
-                        isOperator = isOperator,
-                        isEquals = key == "=",
-                        onClick = {
-                            when (key) {
-                                "⌫" -> onBackspace()
-                                "=" -> onEquals()
-                                else -> onInput(key)
-                            }
-                        },
-                        modifier = Modifier.weight(1f)
+                        label = op,
+                        isOperator = true,
+                        isEquals = false,
+                        onClick = { onInput(op) },
+                        modifier = Modifier.width(keyWidth).height(keyHeight)
                     )
                 }
             }
-        }
-        // '+' stays reachable while '=' takes the bottom-right key.
-        if (hasPendingExpression) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+            // Backspace + tall "="
+            Column(verticalArrangement = Arrangement.spacedBy(gap)) {
                 KeypadButton(
-                    label = "+",
-                    isOperator = true,
+                    label = "⌫",
+                    isOperator = false,
                     isEquals = false,
-                    onClick = { onInput("+") },
-                    modifier = Modifier.weight(1f)
+                    onClick = onBackspace,
+                    modifier = Modifier.width(keyWidth).height(keyHeight)
+                )
+                KeypadButton(
+                    label = "=",
+                    isOperator = true,
+                    isEquals = hasPendingExpression,
+                    onClick = onEquals,
+                    modifier = Modifier.width(keyWidth).height(keyHeight * 3 + gap * 2)
                 )
             }
         }
@@ -166,7 +206,8 @@ private fun KeypadButton(
     isOperator: Boolean,
     isEquals: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
 ) {
     val colors = PulchiTheme.colors
     val haptics = LocalPulchiHaptics.current
@@ -183,6 +224,7 @@ private fun KeypadButton(
 
     val shape = GlassShapes.capsule
     val fg = when {
+        !enabled -> colors.contentDisabled
         isEquals -> Color.White
         isOperator -> colors.accentPrimary
         else -> colors.contentPrimary
@@ -205,8 +247,7 @@ private fun KeypadButton(
 
     Box(
         modifier = modifier
-            .defaultMinSize(minWidth = 48.dp, minHeight = 52.dp)
-            .height(52.dp)
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
             .pulchiPressScale(interactionSource, 0.93f)
             .then(surface)
             .clip(shape)
@@ -216,6 +257,7 @@ private fun KeypadButton(
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
+                enabled = enabled,
                 role = Role.Button
             ) {
                 haptics.tick()
@@ -234,7 +276,7 @@ private fun KeypadButton(
             Text(
                 text = label,
                 fontFamily = InterDisplay,
-                fontSize = 20.sp,
+                fontSize = if (label.length > 1) 17.sp else 20.sp,
                 fontWeight = FontWeight.Medium,
                 color = fg
             )

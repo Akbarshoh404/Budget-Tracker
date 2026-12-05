@@ -3,7 +3,7 @@
     <shortcut
         android:shortcutId="add_expense"
         android:enabled="true"
-        android:icon="@android:drawable/ic_input_add"
+        android:icon="@drawable/ic_shortcut_add"
         android:shortcutShortLabel="@string/shortcut_add_expense"
         android:shortcutLongLabel="@string/shortcut_add_expense">
         <intent
@@ -18,7 +18,7 @@
     <shortcut
         android:shortcutId="add_income"
         android:enabled="true"
-        android:icon="@android:drawable/ic_input_add"
+        android:icon="@drawable/ic_shortcut_add"
         android:shortcutShortLabel="@string/shortcut_add_income"
         android:shortcutLongLabel="@string/shortcut_add_income">
         <intent

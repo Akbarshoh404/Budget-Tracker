@@ -14,7 +14,9 @@ data class Debt(
     val interestRate: Double = 0.0,
     val dueDate: Long? = null,
     val colorHex: String = "#EB5353",
-    val direction: DebtDirection = DebtDirection.I_OWE
+    val direction: DebtDirection = DebtDirection.I_OWE,
+    /** Currency symbol of the amounts. Null = legacy row, meaning the base currency. */
+    val currency: String? = null
 ) {
     val totalMoney: Money get() = Money(totalAmountMinor)
     val remainingMoney: Money get() = Money(remainingAmountMinor)

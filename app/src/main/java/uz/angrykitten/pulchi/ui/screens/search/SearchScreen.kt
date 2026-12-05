@@ -17,6 +17,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -27,6 +30,8 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DateRange
+import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.HorizontalDivider
@@ -46,6 +51,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import uz.angrykitten.pulchi.ui.glass.GlassShapes
+import uz.angrykitten.pulchi.ui.glass.glass
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -67,7 +77,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import uz.angrykitten.pulchi.R
@@ -105,7 +115,11 @@ fun SearchScreen(
     onTransactionClick: (Long) -> Unit = {},
     viewModel: SearchViewModel = hiltViewModel()
 ) {
+    val pulchiRes = androidx.compose.ui.platform.LocalResources.current
     val uiState by viewModel.results.collectAsStateWithLifecycle()
+    // The field shows what was typed immediately; results follow after a short debounce.
+    val typedQuery by viewModel.query.collectAsStateWithLifecycle()
+    val listState = rememberLazyListState()
     val colors = PulchiTheme.colors
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -126,7 +140,9 @@ fun SearchScreen(
         uiState.selectedType != null ||
         uiState.selectedCategoryId != null ||
         uiState.selectedWalletId != null ||
-        uiState.selectedDateRange != SearchDateRange.ALL
+        uiState.selectedDateRange != SearchDateRange.ALL ||
+        uiState.selectedPayee != null ||
+        uiState.hasCustomRange
 
     val typeOptions = listOf<PulchiFilterOption<TransactionType?>>(
         PulchiFilterOption(null, stringResource(R.string.main_filter_all)),
@@ -146,9 +162,28 @@ fun SearchScreen(
     val deletedMsg = stringResource(R.string.main_tx_deleted)
     val undoLabel = stringResource(R.string.main_undo)
     fun delete(tx: Transaction) {
-        viewModel.deleteTransaction(tx) {
-            scope.showUndoToast(snackbarHostState, deletedMsg, undoLabel) { viewModel.restoreTransaction(tx) }
+        viewModel.deleteTransaction(tx) { deleted ->
+            scope.showUndoToast(snackbarHostState, deletedMsg, undoLabel) { viewModel.restoreDeleted(deleted) }
         }
+    }
+
+    // Paging: load the next page when the list nears its end.
+    LaunchedEffect(listState, viewModel) {
+        snapshotFlow {
+            val info = listState.layoutInfo
+            val last = info.visibleItemsInfo.lastOrNull()?.index ?: -1
+            info.totalItemsCount > 0 && last >= info.totalItemsCount - 3
+        }
+            .distinctUntilChanged()
+            .filter { it }
+            .collect { viewModel.loadMore() }
+    }
+    // A new search starts at the top.
+    LaunchedEffect(
+        uiState.query, uiState.selectedType, uiState.selectedCategoryId, uiState.selectedWalletId,
+        uiState.selectedDateRange, uiState.selectedPayee, uiState.customFromMs, uiState.customToMs
+    ) {
+        if (listState.firstVisibleItemIndex > 0) listState.scrollToItem(0)
     }
 
     Scaffold(
@@ -190,12 +225,12 @@ fun SearchScreen(
 
             // ── Search field ──
             PulchiTextField(
-                value = uiState.query,
+                value = typedQuery,
                 onValueChange = viewModel::setQuery,
                 placeholder = stringResource(R.string.search_placeholder),
                 leadingIcon = Icons.Rounded.Search,
                 trailing = {
-                    if (uiState.query.isNotBlank()) {
+                    if (typedQuery.isNotBlank()) {
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(2.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -248,6 +283,35 @@ fun SearchScreen(
                         contentPadding = PaddingValues(horizontal = ScreenGutter)
                     )
                 }
+                // Drill-down filters (e.g. from a Stats category / payee row), each removable.
+                val drillCategory = uiState.selectedCategoryId?.let { categoryMap[it] }
+                val drillRange = if (uiState.hasCustomRange) {
+                    remember(uiState.customFromMs, uiState.customToMs) {
+                        formatDrillRange(uiState.customFromMs, uiState.customToMs)
+                    }
+                } else null
+                if (drillCategory != null || uiState.selectedPayee != null || drillRange != null) {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = ScreenGutter),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (drillCategory != null) item(key = "drill_cat") {
+                            RemovableFilterChip(
+                                label = displayName(drillCategory),
+                                icon = PulchiIconMapper.categoryIcon(drillCategory),
+                                onRemove = { viewModel.setCategoryFilter(null) }
+                            )
+                        }
+                        uiState.selectedPayee?.let { payee ->
+                            item(key = "drill_payee") {
+                                RemovableFilterChip(label = payee, icon = Icons.Rounded.Storefront, onRemove = viewModel::clearPayeeFilter)
+                            }
+                        }
+                        if (drillRange != null) item(key = "drill_range") {
+                            RemovableFilterChip(label = drillRange, icon = Icons.Rounded.DateRange, onRemove = viewModel::clearCustomRange)
+                        }
+                    }
+                }
             }
 
             Spacer(Modifier.height(12.dp))
@@ -294,11 +358,13 @@ fun SearchScreen(
                     }
 
                     else -> LazyColumn(
+                        state = listState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(bottom = 32.dp)
                     ) {
                         item(key = "summary") {
-                            val net = uiState.results.sumOf { netOf(it, uiState.baseMinor(it)) }
+                            // Totals cover every match (SQL aggregate), not only the loaded page.
+                            val net = uiState.netBaseMinor
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -306,7 +372,7 @@ fun SearchScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    pluralStringResource(R.plurals.search_results_count, uiState.results.size, uiState.results.size),
+                                    pluralStringResource(R.plurals.search_results_count, uiState.totalCount, uiState.totalCount),
                                     style = MaterialTheme.typography.labelLarge,
                                     color = colors.contentSecondary,
                                     modifier = Modifier.weight(1f)
@@ -400,9 +466,54 @@ fun SearchScreen(
             onDismiss = { editingId = null },
             onSaved = {
                 editingId = null
-                val msg = context.getString(R.string.main_tx_saved)
+                val msg = pulchiRes.getString(R.string.main_tx_saved)
                 scope.launch { snackbarHostState.showSnackbar(msg) }
             }
+        )
+    }
+}
+
+/** "1 Nov 2026 – 30 Nov 2026" for a drill-down range [fromMs, toMs) (end shown inclusive). */
+private fun formatDrillRange(fromMs: Long?, toMs: Long?): String {
+    val fmt = java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM)
+    val from = fromMs?.let { fmt.format(java.util.Date(it)) }
+    val to = toMs?.let { fmt.format(java.util.Date(it - 1)) }
+    return when {
+        from != null && to != null -> if (from == to) from else "$from – $to"
+        from != null -> "$from –"
+        else -> "– ${to.orEmpty()}"
+    }
+}
+
+/** Glass capsule for an active drill-down filter; tapping it (or its x) removes the filter. */
+@Composable
+private fun RemovableFilterChip(label: String, icon: ImageVector, onRemove: () -> Unit) {
+    val colors = PulchiTheme.colors
+    Row(
+        modifier = Modifier
+            .height(PulchiFilterChipHeight)
+            .glass(shape = GlassShapes.capsule, elevation = 0.dp)
+            .clip(GlassShapes.capsule)
+            .clickable(role = Role.Button, onClick = onRemove)
+            .padding(start = 12.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, null, tint = colors.accentPrimary, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            color = colors.contentPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.widthIn(max = 200.dp)
+        )
+        Spacer(Modifier.width(4.dp))
+        Icon(
+            Icons.Rounded.Close,
+            contentDescription = stringResource(R.string.main_cd_clear),
+            tint = colors.contentSecondary,
+            modifier = Modifier.size(18.dp)
         )
     }
 }

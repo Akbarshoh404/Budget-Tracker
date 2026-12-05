@@ -1,11 +1,12 @@
 package uz.angrykitten.pulchi.ui.screens.goals.debt
 
-import uz.angrykitten.pulchi.ui.components.cleanAmountInput
-import uz.angrykitten.pulchi.ui.components.parseAmountMinor
-import uz.angrykitten.pulchi.ui.components.toInputString
+import uz.angrykitten.pulchi.ui.util.cleanAmountInput
+import uz.angrykitten.pulchi.ui.util.parseAmountMinor
+import uz.angrykitten.pulchi.ui.util.toInputString
 import uz.angrykitten.pulchi.ui.util.ThousandsSeparatorTransformation
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import uz.angrykitten.pulchi.R
 import uz.angrykitten.pulchi.ui.components.PulchiPrimaryButton
 import androidx.compose.ui.res.stringResource
@@ -21,8 +22,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.CallMade
-import androidx.compose.material.icons.rounded.CallReceived
+import androidx.compose.material.icons.automirrored.rounded.CallMade
+import androidx.compose.material.icons.automirrored.rounded.CallReceived
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -38,6 +39,7 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,6 +51,9 @@ import androidx.compose.ui.unit.dp
 import uz.angrykitten.pulchi.domain.model.Debt
 import uz.angrykitten.pulchi.domain.model.DebtDirection
 import uz.angrykitten.pulchi.domain.model.Money
+import uz.angrykitten.pulchi.domain.model.Wallet
+import uz.angrykitten.pulchi.ui.screens.goals.CurrencyChipRow
+import uz.angrykitten.pulchi.ui.screens.goals.WalletChipRow
 import uz.angrykitten.pulchi.ui.components.PulchiBottomSheet
 import uz.angrykitten.pulchi.ui.components.PulchiChip
 import uz.angrykitten.pulchi.ui.components.PulchiSurfaceCard
@@ -58,7 +63,22 @@ import uz.angrykitten.pulchi.ui.theme.pulchiPrimaryButtonColors
 import uz.angrykitten.pulchi.ui.util.formatShortDate
 import uz.angrykitten.pulchi.ui.util.utcMidnightToLocalNoon
 
-/** Add / edit a loan: money I borrowed from someone, or money I lent to someone. */
+/** What the "new loan" form produced; recorded through LoanRepository.recordLoan. */
+data class NewLoanInput(
+    val name: String,
+    val direction: DebtDirection,
+    val amountMinor: Long,
+    val dueDate: Long?,
+    val note: String,
+    val currency: String,
+    val walletId: Long?
+)
+
+/**
+ * Add / edit a loan: money I borrowed from someone, or money I lent to someone.
+ * Amounts are in the chosen currency (default base). A new loan can name the wallet the money
+ * moved through ([onRecordNew]); editing keeps the wallet (edit it from the person's history).
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddEditDebtSheet(
@@ -68,7 +88,11 @@ fun AddEditDebtSheet(
     onDismiss: () -> Unit,
     initialName: String = "",
     initialDirection: DebtDirection? = null,
-    knownPeople: List<String> = emptyList()
+    knownPeople: List<String> = emptyList(),
+    baseCurrency: String = debt?.currency ?: "$",
+    wallets: List<Wallet> = emptyList(),
+    /** When set, a NEW loan is handed here (with currency + wallet) instead of [onSave]. */
+    onRecordNew: ((NewLoanInput) -> Unit)? = null
 ) {
     val colors = PulchiTheme.colors
     var name by remember { mutableStateOf(debt?.name ?: initialName) }
@@ -77,13 +101,18 @@ fun AddEditDebtSheet(
     }
     var direction by remember { mutableStateOf(debt?.direction ?: initialDirection ?: DebtDirection.OWED_TO_ME) }
     var hasDueDate by remember { mutableStateOf(debt?.dueDate != null) }
-    var dueDateMs by remember { mutableStateOf(debt?.dueDate ?: System.currentTimeMillis()) }
+    var dueDateMs by remember { mutableLongStateOf(debt?.dueDate ?: System.currentTimeMillis()) }
     var showDatePicker by remember { mutableStateOf(false) }
+    var currency by remember { mutableStateOf(debt?.currency ?: baseCurrency) }
+    var walletId by remember { mutableStateOf<Long?>(null) }
+    var note by remember { mutableStateOf("") }
+    val isNew = debt == null && onRecordNew != null
 
     PulchiBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -97,7 +126,7 @@ fun AddEditDebtSheet(
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 DirectionCard(
                     label = stringResource(R.string.loan_i_borrowed),
-                    icon = Icons.Rounded.CallReceived,
+                    icon = Icons.AutoMirrored.Rounded.CallReceived,
                     selected = direction == DebtDirection.I_OWE,
                     tint = colors.negative,
                     onClick = { direction = DebtDirection.I_OWE },
@@ -105,7 +134,7 @@ fun AddEditDebtSheet(
                 )
                 DirectionCard(
                     label = stringResource(R.string.loan_i_lent),
-                    icon = Icons.Rounded.CallMade,
+                    icon = Icons.AutoMirrored.Rounded.CallMade,
                     selected = direction == DebtDirection.OWED_TO_ME,
                     tint = colors.positive,
                     onClick = { direction = DebtDirection.OWED_TO_ME },
@@ -143,8 +172,30 @@ fun AddEditDebtSheet(
                 placeholder = stringResource(R.string.hint_loan_amount),
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                visualTransformation = ThousandsSeparatorTransformation
+                visualTransformation = ThousandsSeparatorTransformation,
+                prefix = currency
             )
+            CurrencyChipRow(selected = currency, onSelect = { currency = it }, base = baseCurrency)
+            if (isNew) {
+                WalletChipRow(
+                    label = stringResource(R.string.goals2_wallet_optional),
+                    wallets = walletsFor(currency, wallets),
+                    selectedId = walletId,
+                    onSelect = { walletId = it },
+                    noneLabel = stringResource(R.string.goals2_wallet_none),
+                    hint = stringResource(
+                        if (direction == DebtDirection.OWED_TO_ME) R.string.goals2_wallet_hint_out else R.string.goals2_wallet_hint_in
+                    )
+                )
+                uz.angrykitten.pulchi.ui.components.PulchiTextField(
+                    value = note,
+                    onValueChange = { note = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = stringResource(R.string.main_note),
+                    placeholder = stringResource(R.string.goals2_note_hint),
+                    singleLine = true
+                )
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -169,6 +220,21 @@ fun AddEditDebtSheet(
                 modifier = Modifier.fillMaxWidth(),
                 onClick = {
                     val amount = parseAmountMinor(amountText)
+                    if (isNew) {
+                        onRecordNew.invoke(
+                            NewLoanInput(
+                                name = name.trim(),
+                                direction = direction,
+                                amountMinor = amount,
+                                dueDate = if (hasDueDate) dueDateMs else null,
+                                note = note.trim(),
+                                currency = currency,
+                                walletId = walletId
+                            )
+                        )
+                        onDismiss()
+                        return@PulchiPrimaryButton
+                    }
                     val base = debt ?: Debt(name = "", totalAmountMinor = 0L, remainingAmountMinor = 0L)
                     // Editing the amount keeps what was already repaid.
                     val repaid = (base.totalAmountMinor - base.remainingAmountMinor).coerceAtLeast(0L)
@@ -178,7 +244,8 @@ fun AddEditDebtSheet(
                         remainingAmountMinor = (amount - repaid).coerceAtLeast(0L),
                         colorHex = if (direction == DebtDirection.I_OWE) "#EB5353" else "#1DB87E",
                         dueDate = if (hasDueDate) dueDateMs else null,
-                        direction = direction
+                        direction = direction,
+                        currency = currency
                     )
                     onSave(saved)
                     onDismiss()

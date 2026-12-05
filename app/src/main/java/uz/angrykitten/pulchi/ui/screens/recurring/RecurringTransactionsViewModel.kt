@@ -14,6 +14,10 @@ import uz.angrykitten.pulchi.data.repository.WalletRepository
 import uz.angrykitten.pulchi.domain.model.Wallet
 import uz.angrykitten.pulchi.domain.model.Category
 import uz.angrykitten.pulchi.domain.model.RecurringTransaction
+import uz.angrykitten.pulchi.data.fx.BaseCurrencyConverter
+import uz.angrykitten.pulchi.data.fx.CurrencySnapshot
+import uz.angrykitten.pulchi.ui.screens.goals.recurringCurrency
+import uz.angrykitten.pulchi.ui.screens.goals.recurringOutflowBaseMinor
 import javax.inject.Inject
 
 data class RecurringUiState(
@@ -21,29 +25,51 @@ data class RecurringUiState(
     val categories: List<Category> = emptyList(),
     val currencySymbol: String = "$",
     val wallets: List<Wallet> = emptyList(),
-    val privacyMasked: Boolean = false
-)
+    val privacyMasked: Boolean = false,
+    /** Live rates/wallets; each item's amount is in its wallet's currency (see [currencyOf]). */
+    val fx: CurrencySnapshot? = null,
+    /** Active recurring expenses converted to the base currency. */
+    val outflowBaseMinor: Long = 0L,
+    val activeCount: Int = 0
+) {
+    /** Currency an item's amount is stored in: its wallet's (no wallet = base). */
+    fun currencyOf(r: RecurringTransaction): String = fx?.let { recurringCurrency(r, it) } ?: currencySymbol
+}
 
 @HiltViewModel
 class RecurringTransactionsViewModel @Inject constructor(
     private val repository: BudgetRepository,
     private val prefs: UserPreferences,
-    private val walletRepository: WalletRepository
+    private val walletRepository: WalletRepository,
+    private val baseConverter: BaseCurrencyConverter,
+    private val reminderSettings: uz.angrykitten.pulchi.worker.ReminderSettings
 ) : ViewModel() {
+
+    /** "Ask before posting" switches (global + per rule); not stored in the DB. */
+    val reminderConfig: StateFlow<uz.angrykitten.pulchi.worker.ReminderConfig> = reminderSettings.config
+
+    /** Inserts or updates [r] and stores its "ask before posting" switch under the rule id. */
+    fun saveRecurring(r: RecurringTransaction, askFirst: Boolean) = viewModelScope.launch {
+        val id = if (r.id == 0L) repository.insertRecurring(r) else { repository.updateRecurring(r); r.id }
+        reminderSettings.setAskBeforePosting(id, askFirst)
+    }
 
     val uiState: StateFlow<RecurringUiState> = combine(
         repository.getAllRecurring(),
         repository.getAllCategories(),
-        prefs.currencySymbol,
+        baseConverter.snapshot,
         walletRepository.getActiveWallets(),
         prefs.privacyModeEnabled
-    ) { recurring, categories, currency, wallets, privacy ->
+    ) { recurring, categories, fx, wallets, privacy ->
         RecurringUiState(
             recurring = recurring,
             categories = categories,
-            currencySymbol = currency,
+            currencySymbol = fx.baseCurrency,
             wallets = wallets,
-            privacyMasked = privacy
+            privacyMasked = privacy,
+            fx = fx,
+            outflowBaseMinor = recurringOutflowBaseMinor(recurring, fx),
+            activeCount = recurring.count { !it.isPaused }
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), RecurringUiState())
 

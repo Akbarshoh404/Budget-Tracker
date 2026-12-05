@@ -23,7 +23,10 @@ class CategoryTagRepository @Inject constructor(
     suspend fun getCategoryById(id: Long): Category? = categoryDao.getById(id)
     suspend fun insertCategory(category: Category): Long = categoryDao.insert(category)
     suspend fun updateCategory(category: Category) = categoryDao.update(category)
-    suspend fun deleteCategory(category: Category) = categoryDao.delete(category)
+    suspend fun deleteCategory(category: Category) {
+        categoryDao.delete(category)
+        tagDao.deleteOrphanLinks()
+    }
 
     /** How many records point at a category (shown before deleting it). */
     suspend fun getCategoryUsage(categoryId: Long): CategoryUsage = CategoryUsage(
@@ -70,16 +73,18 @@ class CategoryTagRepository @Inject constructor(
         } else {
             categoryDao.deleteAndReassign(category.id, target.id)
         }
+        tagDao.deleteOrphanLinks()
     }
 
     fun getAllGroups(): Flow<List<CategoryGroup>> = categoryGroupDao.getAll()
     suspend fun insertGroup(group: CategoryGroup): Long = categoryGroupDao.insert(group)
-    suspend fun updateGroup(group: CategoryGroup) = categoryGroupDao.update(group)
     suspend fun deleteGroup(group: CategoryGroup) = categoryGroupDao.delete(group)
 
     fun getAllTags(): Flow<List<Tag>> = tagDao.getAll()
     fun getTagsForTransaction(transactionId: Long): Flow<List<Tag>> = tagDao.getTagsForTransaction(transactionId)
+    suspend fun getTagIdsForTransaction(transactionId: Long): List<Long> = tagDao.getTagIdsForTransaction(transactionId)
     suspend fun insertTag(tag: Tag): Long = tagDao.insertTag(tag)
+    /** Deletes the tag and its links to transactions. */
     suspend fun deleteTag(tag: Tag) = tagDao.deleteTag(tag)
     suspend fun setTagsForTransaction(transactionId: Long, tagIds: List<Long>) {
         tagDao.deleteTagsForTransaction(transactionId)

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Budgets -->
+    <string name="set_budget_income_label">Доход в месяц</string>
+    <string name="set_budget_limit_label">Лимит на месяц</string>
+    <string name="list_limit_removed">Лимит снят</string>
+    <string name="hint_budget_limit">напр. 1,500,000</string>
+    <string name="hint_income">напр. 8,000,000</string>
+    <string name="set_budgets_title">Бюджеты</string>
+    <string name="set_budget_preset_cd">Правило 50/30/20</string>
+    <string name="set_budget_health">Состояние · %1$d</string>
+    <string name="set_budget_left">Осталось %1$s</string>
+    <string name="set_budget_no_limits">Лимитов пока нет</string>
+    <string name="set_budget_sum_excellent">Тратите заметно медленнее плана</string>
+    <string name="set_budget_sum_on_track">Всё идёт по плану</string>
+    <string name="set_budget_sum_caution">Тратите быстрее плана</string>
+    <string name="set_budget_sum_critical">Лимиты превышены</string>
+    <string name="set_budget_sum_start">Нажмите на категорию, чтобы задать лимит</string>
+    <string name="set_budget_limits">Лимиты</string>
+    <string name="set_budget_empty_sub">Добавьте категории, чтобы задать лимиты</string>
+    <string name="set_budget_rollover">Перенос остатка</string>
+    <string name="set_budget_rollover_sub">Неистраченное переходит на следующий месяц</string>
+    <string name="set_budget_remove_limit">Убрать лимит</string>
+    <string name="set_apply">Применить</string>
+    <string name="set_budget_of">%1$s из %2$s</string>
+    <string name="set_budget_of_rollover">%1$s из %2$s · Перенос</string>
+    <string name="set_budget_spent">Потрачено %1$s</string>
+    <string name="set_budget_set_limit">Задать лимит</string>
+    <string name="set_budget_needs">Нужды</string>
+    <string name="set_budget_wants">Желания</string>
+    <string name="set_budget_savings">Сбережения</string>
+
+    <!-- Overall monthly budget -->
+    <string name="nav_overall_budget">Бюджет на месяц</string>
+    <string name="nav_overall_budget_sub">Один лимит трат на весь месяц. Лимиты по категориям — по желанию, поверх него.</string>
+    <string name="nav_overall_budget_label">Бюджет на месяц</string>
+    <string name="nav_overall_budget_hint">напр. 5,000,000</string>
+    <string name="nav_overall_budget_none">Не задан — итоги считаются по лимитам категорий</string>
+    <string name="nav_overall_budget_unallocated">%1$s не распределено по категориям</string>
+    <string name="nav_overall_budget_over">Лимиты категорий превышают его на %1$s</string>
+    <string name="nav_overall_budget_allocated">Полностью распределён по категориям</string>
+    <string name="nav_overall_budget_remove">Убрать бюджет на месяц</string>
+</resources>

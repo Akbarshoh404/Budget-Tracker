@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Daily reminder and budget alerts -->
+    <string name="main_notif_channel_reminder">Kunlik eslatma</string>
+    <string name="main_notif_reminder_title">Kunlik nazorat</string>
+    <string name="main_notif_reminder_body">Bugun hali amal kiritilmadi. Qo‘shish uchun bosing.</string>
+    <string name="main_notif_channel_budget">Byudjet ogohlantirishlari</string>
+    <string name="nav_notif_action_add_expense">Xarajat qo‘shish</string>
+    <string name="workers_budget_80_title">%1$s: byudjetning 80%% qismi sarflandi</string>
+    <string name="workers_budget_100_title">%1$s: byudjet oshib ketdi</string>
+    <string name="workers_budget_body">Bu davrda %2$s dan %1$s sarflandi</string>
+    <string name="rem_budget_overall_name">Oylik byudjet</string>
+
+    <!-- Notification channels -->
+    <string name="rem_channel_bills">To\'lovlar va takroriy to\'lovlar</string>
+    <string name="rem_channel_loans">Qarz eslatmalari</string>
+
+    <!-- Bills: confirm before posting -->
+    <string name="rem_bill_fallback">Takroriy to\'lov</string>
+    <string name="rem_bill_due_title">%1$s %2$s — bugun to\'lanadi</string>
+    <string name="rem_bill_overdue_title">%1$s %2$s — muddati %3$s edi</string>
+    <string name="rem_bill_due_body">«To\'landi» yozib qo\'yadi, «O\'tkazib yuborish» keyingi sanaga suradi</string>
+    <string name="rem_bill_tomorrow_title">%1$s %2$s — ertaga</string>
+    <string name="rem_bill_tomorrow_body">Ertaga tasdiqlashingizni so\'raymiz</string>
+    <string name="rem_action_paid">To\'landi</string>
+    <string name="rem_action_skip">O\'tkazib yuborish</string>
+    <string name="rem_action_later">Keyinroq</string>
+    <string name="rem_ask_before_posting">Yozishdan oldin so\'rash</string>
+    <string name="rem_ask_before_posting_sub">Avtomatik yozish o\'rniga to\'lov kuni eslatish</string>
+    <string name="rem_ask_before_posting_all_on">Sozlamalarda barcha to\'lovlar uchun yoqilgan</string>
+
+    <!-- Reminder settings rows -->
+    <string name="rem_setting_ask_all">Takroriy to\'lovlarni yozishdan oldin so\'rash</string>
+    <string name="rem_setting_ask_all_sub">To\'lov kuni «To\'landi / O\'tkazib yuborish / Keyinroq» bildirishnomasi</string>
+    <string name="rem_setting_loans">Qarz eslatmalari</string>
+    <string name="rem_setting_loans_sub">Qarz muddati ertaga bo\'lsa yoki o\'tib ketgan bo\'lsa</string>
+
+    <!-- Loan reminders -->
+    <string name="rem_loan_someone">Kimdir</string>
+    <string name="rem_loan_you_owe">Siz %1$s ga %2$s qarzsiz</string>
+    <string name="rem_loan_owes_you">%1$s sizga %2$s qarz</string>
+    <string name="rem_loan_due_tomorrow">Muddati ertaga</string>
+    <string name="rem_loan_due_today">Muddati bugun</string>
+    <plurals name="rem_loan_overdue_days">
+        <item quantity="one">%d kun kechikdi</item>
+        <item quantity="other">%d kun kechikdi</item>
+    </plurals>
+</resources>

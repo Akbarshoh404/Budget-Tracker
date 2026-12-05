@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Transactions list, detail and editor -->
+    <string name="main_filter_all">All</string>
+    <string name="main_filter_expenses">Expenses</string>
+    <string name="main_filter_income">Income</string>
+    <string name="main_filter_transfers">Transfers</string>
+    <string name="main_transactions_title">Transactions</string>
+    <string name="main_cd_add_transaction">Add transaction</string>
+    <string name="main_cd_prev_month">Previous month</string>
+    <string name="main_cd_next_month">Next month</string>
+    <string name="main_selected_count">%1$d selected</string>
+    <string name="main_cd_delete_selected">Delete selected</string>
+    <string name="main_cd_clear_selection">Clear selection</string>
+    <string name="main_cd_sort">Sort: %1$s</string>
+    <string name="main_sort_newest">Newest</string>
+    <string name="main_sort_oldest">Oldest</string>
+    <string name="main_sort_highest">Highest</string>
+    <string name="main_sort_lowest">Lowest</string>
+    <string name="main_tx_empty_title">No transactions</string>
+    <string name="main_tx_empty_subtitle">Nothing recorded in %1$s</string>
+    <string name="main_tx_deleted">Transaction deleted</string>
+    <string name="main_tx_duplicated">Copied to today</string>
+    <string name="main_tx_saved">Transaction saved</string>
+    <string name="main_tx_edit_title">Edit transaction</string>
+    <string name="main_tx_new_title">New transaction</string>
+    <string name="main_cd_save_template">Save as template</string>
+    <string name="main_template_fallback">Template</string>
+    <string name="main_type_expense">Expense</string>
+    <string name="main_type_income">Income</string>
+    <string name="main_type_transfer">Transfer</string>
+    <string name="main_cd_clear_amount">Clear amount</string>
+    <string name="main_from">From</string>
+    <string name="main_to">To</string>
+    <string name="main_chip_new">New</string>
+    <string name="main_save_changes">Save changes</string>
+    <string name="main_delete_tx_title">Delete transaction?</string>
+    <string name="main_cant_undo">This can\'t be undone.</string>
+    <string name="main_new_category">New category</string>
+    <string name="main_new_tag">New tag</string>
+    <string name="main_tx_detail_title">Transaction</string>
+    <string name="main_cd_duplicate">Duplicate</string>
+    <string name="main_tx_gone">This transaction may have been deleted</string>
+    <string name="main_search_title">Search</string>
+    <string name="main_cd_save_search">Save search</string>
+    <string name="main_cd_remove_saved_search">Remove saved search</string>
+    <string name="main_no_matches">No matches</string>
+    <string name="main_try_broader">Try a broader filter</string>
+    <string name="main_all_wallets">All wallets</string>
+    <string name="main_range_all">All time</string>
+    <string name="main_range_7d">7d</string>
+    <string name="main_range_30d">30d</string>
+    <string name="main_range_90d">90d</string>
+    <string name="main_type_loan">Loan</string>
+
+    <!-- Add / edit sheet -->
+    <string name="entry_no_wallet">No wallet</string>
+    <string name="entry_last_amount">Last: %1$s</string>
+    <string name="entry_repeat_last">Repeat: %1$s</string>
+    <string name="entry_rate_line">1 %1$s = %2$s %3$s</string>
+    <string name="entry_received">Received</string>
+    <string name="entry_received_cd">Received amount. Tap to type it with the keypad</string>
+    <string name="entry_loan_from_wallet">From wallet</string>
+    <string name="entry_loan_to_wallet">To wallet</string>
+    <string name="entry_loan_currency_hint">Loans are kept in the currency you choose here.</string>
+    <string name="entry_split_title">Split between categories</string>
+    <string name="entry_split_rest">Rest</string>
+    <string name="entry_split_add_part">Add part</string>
+    <string name="entry_split_invalid">Each part needs its own category and an amount; together they must stay below the total.</string>
+    <string name="entry_split_pick_category">Choose category</string>
+    <string name="entry_split_amount_cd">Part amount %1$s. Tap to type it with the keypad</string>
+    <string name="entry_split_remove_cd">Remove part</string>
+    <string name="entry_saved">Saved</string>
+    <string name="entry_template_saved">Template saved</string>
+    <string name="entry_save_add_another">Save &amp; new</string>
+    <string name="entry_save_add_another_cd">Save and add another</string>
+    <string name="sheet_date">Date</string>
+    <string name="sheet_tags">Tags</string>
+    <string name="sheet_none">None</string>
+    <string name="sheet_swap">Swap wallets</string>
+    <string name="sheet_choose_wallet">Choose wallet</string>
+    <string name="tx_name_hint">Name, e.g. Coffee at Bon</string>
+    <string name="tx_note_hint">Note, e.g. Lunch with team</string>
+    <string name="tx_clear_form_cd">Clear amount, name, note, tags and split</string>
+    <string name="tx_date_pick">Pick date…</string>
+    <string name="tx_person_hint">e.g. Aziz</string>
+    <string name="tx_category_hint">e.g. Groceries</string>
+    <string name="tx_tag_hint">e.g. vacation</string>
+
+    <!-- Search -->
+    <string name="search_placeholder">Search e.g. coffee, taxi, 50,000</string>
+    <string name="search_start_title">Find any transaction</string>
+    <string name="search_start_body">Type a note, payee, category or amount. Try &gt;50, &lt;100 or #tag.</string>
+    <string name="search_saved_title">Saved searches</string>
+    <plurals name="search_results_count">
+        <item quantity="one">%d result</item>
+        <item quantity="other">%d results</item>
+    </plurals>
+
+    <!-- Receipts -->
+    <string name="share_receipts_title">Receipts</string>
+    <string name="share_receipt_add_camera">Take a photo of the receipt</string>
+    <string name="share_receipt_add_gallery">Add receipt from gallery</string>
+    <string name="share_receipt_cd_open">Receipt photo %1$d</string>
+    <string name="share_receipt_counter">%1$d / %2$d</string>
+    <string name="share_receipt_delete_title">Delete this photo?</string>
+    <string name="share_receipt_delete_msg">The photo is removed from this transaction.</string>
+    <string name="share_receipt_no_camera">No camera app found</string>
+    <string name="share_receipt_cd_has">Has a receipt photo</string>
+
+    <!-- Split with friends -->
+    <string name="share_split_toggle">Split with friends</string>
+    <string name="share_split_toggle_sub">Your share is the expense, theirs become loans to you</string>
+    <string name="share_split_equal">Equal</string>
+    <string name="share_split_custom">Custom</string>
+    <string name="share_split_your_share">Your share</string>
+    <string name="share_split_invalid">Friends\' shares must be above zero and leave you a part of the bill.</string>
+    <string name="share_split_explain">The whole bill leaves your wallet; friends\' parts are recorded as owed to you.</string>
+    <string name="share_split_remove">Remove %1$s</string>
+    <string name="share_split_new_friend_hint">e.g. Aziz</string>
+    <string name="share_split_add">Add</string>
+    <string name="share_split_title">Split with friends</string>
+    <string name="share_split_total">Bill: %1$s</string>
+    <string name="share_split_confirm">Split</string>
+    <string name="share_split_action">Split with friends…</string>
+    <string name="share_split_saved_title">Split saved</string>
+    <string name="share_split_saved_sub">Remind your friends of their share?</string>
+    <string name="share_split_loan_note">Split · %1$s</string>
+</resources>

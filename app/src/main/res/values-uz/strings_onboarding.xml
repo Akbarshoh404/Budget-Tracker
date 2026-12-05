@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Onboarding -->
+    <string name="nav_onb_wallets_title">Hamyonlaringiz</string>
+    <string name="nav_onb_wallets_line">Pulingiz qayerda? Hozir borini kiriting — keyin o‘zgartirish mumkin.</string>
+    <string name="nav_onb_starting_balance">Boshlang‘ich qoldiq (ixtiyoriy)</string>
+    <string name="nav_onb_starting_balance_hint">masalan: 500,000</string>
+    <string name="nav_onb_budget_line">Butun oy uchun bitta byudjet belgilang yoki hozircha o‘tkazib yuboring.</string>
+    <string name="nav_wallet_card">Karta</string>
+    <string name="nav_wallet_savings_usd">Dollardagi jamg‘arma</string>
+    <string name="set_onb_private_title">Maxfiylik birinchi o‘rinda</string>
+    <string name="set_onb_private_line">Hisobsiz. Oflayn ishlaydi. Faqat siz.</string>
+    <string name="set_onb_currency_title">Valyutangiz</string>
+    <string name="set_onb_currency_line">Va byudjet yangilanadigan kun.</string>
+    <string name="set_onb_budget_title">Oylik byudjet</string>
+    <string name="set_onb_skip">O‘tkazish</string>
+    <string name="set_onb_get_started">Boshlash</string>
+    <string name="set_onb_month_starts">Oy boshlanishi</string>
+    <string name="set_onb_earlier_day">Oldingi kun</string>
+    <string name="set_onb_later_day">Keyingi kun</string>
+</resources>

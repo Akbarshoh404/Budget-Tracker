@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Home-screen widgets -->
+    <string name="widget_description">Траты за сегодня, сколько можно потратить и быстрый ввод</string>
+    <string name="main_widget_today_spend">Траты сегодня</string>
+    <string name="main_widget_budget_used">Потрачено %1$d%% бюджета</string>
+    <string name="main_widget_today_amount">Сегодня: %1$s</string>
+    <string name="w_today">Сегодня</string>
+    <string name="w_yesterday">Вчера</string>
+    <string name="w_this_month">Этот месяц</string>
+    <string name="w_add_cd">Добавить операцию</string>
+    <string name="w_spent">потрачено</string>
+    <string name="w_safe_today">Можно потратить</string>
+    <string name="w_month_spent">Потрачено за месяц</string>
+    <string name="w_balance">Баланс</string>
+    <string name="w_budget_pct">Использовано %1$d%% бюджета</string>
+    <string name="w_no_budget">Бюджет не задан</string>
+    <string name="w_recent">Последние</string>
+    <string name="w_recent_empty">Операций пока нет. Нажмите +, чтобы добавить.</string>
+    <string name="w_desc_today">Траты за сегодня и сколько можно потратить, с кнопкой быстрого ввода</string>
+    <string name="w_desc_month">Баланс, доходы, расходы и бюджет за месяц</string>
+    <string name="w_desc_recent">Последние операции и кнопка быстрого ввода</string>
+    <string name="w_desc_quick">Добавить расход или доход в одно касание</string>
+    <plurals name="w_days_left">
+        <item quantity="one">остался %d день</item>
+        <item quantity="few">осталось %d дня</item>
+        <item quantity="many">осталось %d дней</item>
+        <item quantity="other">осталось %d дня</item>
+    </plurals>
+</resources>

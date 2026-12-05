@@ -1,8 +1,9 @@
 package uz.angrykitten.pulchi.widget
 
+import androidx.core.net.toUri
+import androidx.core.graphics.toColorInt
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
@@ -31,7 +32,10 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
+import dagger.hilt.EntryPoint
+import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
+import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.collectLatest
@@ -42,9 +46,11 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import uz.angrykitten.pulchi.MainActivity
 import uz.angrykitten.pulchi.R
+import uz.angrykitten.pulchi.data.repository.TransactionAggregateRepository
 import uz.angrykitten.pulchi.domain.model.Money
 import uz.angrykitten.pulchi.domain.model.MoneyFormatter
 import uz.angrykitten.pulchi.domain.model.TransactionType
+import uz.angrykitten.pulchi.ui.util.currentCycleYearMonth
 import uz.angrykitten.pulchi.ui.util.daysRemainingInCycle
 import uz.angrykitten.pulchi.ui.util.defaultNameRes
 import uz.angrykitten.pulchi.ui.util.formatTransactionDate
@@ -52,6 +58,13 @@ import uz.angrykitten.pulchi.ui.util.getMonthRange
 import uz.angrykitten.pulchi.ui.util.monthName
 import java.util.Calendar
 import java.util.concurrent.atomic.AtomicBoolean
+
+/** Aggregate queries for widget data (agent "perf"); kept beside the loader that uses them. */
+@EntryPoint
+@InstallIn(SingletonComponent::class)
+interface PulchiWidgetDataEntryPoint {
+    fun transactionAggregates(): TransactionAggregateRepository
+}
 
 /** Shown instead of amounts while privacy mode is on. */
 internal const val WIDGET_MASK = "•••"
@@ -106,25 +119,31 @@ internal suspend fun loadWidgetSnapshot(context: Context, recentCount: Int = 4):
     val privacy = prefs.privacyModeEnabled.first()
     val startDay = prefs.monthStartDay.first()
 
-    val cal = Calendar.getInstance()
-    val year = cal.get(Calendar.YEAR)
-    val month = cal.get(Calendar.MONTH) + 1
+    // Same cycle as Home: the one containing today (start day 25 on 5 Dec -> from 25 Nov).
+    val (year, month) = currentCycleYearMonth(startDay)
     val (cycleStart, cycleEnd) = getMonthRange(year, month, startDay)
-    // Totals are in the base currency: convert each tx from its wallet's currency.
+    // Totals are in the base currency: SQL sums per wallet, each converted once (no row scan).
     val fx = ep.baseCurrencyConverter().current()
-    val cycleTxs = fx.toBase(ep.transactionRepository().getByMonth(cycleStart, cycleEnd).first())
+    val aggregates = EntryPointAccessors.fromApplication(context.applicationContext, PulchiWidgetDataEntryPoint::class.java)
+        .transactionAggregates()
+    val cycleSums = aggregates.periodSumsOnce(cycleStart, cycleEnd)
     val limits = ep.budgetRepository().getAllLimits().first()
-    val totalBudgetMinor = limits.sumOf { it.monthlyLimitMinor }
-    val incomeMinor = cycleTxs.filter { it.type == TransactionType.INCOME }.sumOf { it.amountMinor }
-    val expenseMinor = cycleTxs.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amountMinor }
+    // Overall monthly budget when set, else the sum of category limits (same as the Budgets screen).
+    val totalBudgetMinor = uz.angrykitten.pulchi.ui.screens.budgets.OverallBudget.effectiveTotal(
+        prefs.overallBudgetMinor.first(),
+        limits.sumOf { it.monthlyLimitMinor }
+    )
+    val incomeMinor = fx.sumBaseMinor(cycleSums, TransactionType.INCOME)
+    val expenseMinor = fx.sumBaseMinor(cycleSums, TransactionType.EXPENSE)
 
     val todayStart = Calendar.getInstance().apply {
         set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
         set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
     }.timeInMillis
-    val todaySpentMinor = cycleTxs
-        .filter { it.type == TransactionType.EXPENSE && it.date >= todayStart }
-        .sumOf { it.amountMinor }
+    val todaySpentMinor = fx.sumBaseMinor(
+        aggregates.periodSumsOnce(maxOf(todayStart, cycleStart), cycleEnd),
+        TransactionType.EXPENSE
+    )
 
     val daysLeft = daysRemainingInCycle(year, month, startDay)
     val safe = ep.calculateSafeToSpend().invoke(totalBudgetMinor, incomeMinor, expenseMinor, daysLeft)
@@ -137,13 +156,13 @@ internal suspend fun loadWidgetSnapshot(context: Context, recentCount: Int = 4):
         TransactionType.INCOME to context.getString(R.string.main_type_income),
         TransactionType.TRANSFER to context.getString(R.string.main_type_transfer)
     )
-    val recent = ep.transactionRepository().getRecent().first().take(recentCount).map { tx ->
+    val recent = aggregates.latestOnce(recentCount).map { tx ->
         val cat = categories[tx.categoryId]
         val catName = cat?.let { c ->
             (if (c.isDefault) defaultNameRes(c.name) else null)?.let { context.getString(it) } ?: c.name
         } ?: typeLabels[tx.type].orEmpty()
         val color = cat?.colorHex
-            ?.let { runCatching { Color(android.graphics.Color.parseColor(it)) }.getOrNull() }
+            ?.let { runCatching { Color(it.toColorInt()) }.getOrNull() }
             ?: Color(0xFF8B78FF)
         WidgetTx(
             title = tx.note.ifBlank { tx.payee }.ifBlank { catName },
@@ -177,7 +196,7 @@ internal fun quickAddIntent(context: Context, type: TransactionType = Transactio
         action = "uz.angrykitten.pulchi.ACTION_QUICK_ADD"
         putExtra("extra_quick_add_type", type.name)
         // Distinct data keeps expense/income PendingIntents from collapsing into one.
-        data = Uri.parse("pulchi://widget/quick-add/${type.name.lowercase()}")
+        data = "pulchi://widget/quick-add/${type.name.lowercase()}".toUri()
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
     }
 
@@ -264,7 +283,7 @@ object PulchiWidgets {
 
     /**
      * Keeps widgets in sync for as long as [scope] lives: any change to transactions, budgets,
-     * categories, currency, cycle start or privacy mode triggers a (debounced) refresh.
+     * categories, wallets, exchange rates, currency, cycle start or privacy mode triggers a (debounced) refresh.
      * Safe to call more than once; only the first call starts observing.
      */
     @OptIn(FlowPreview::class)
@@ -280,7 +299,11 @@ object PulchiWidgets {
                 ep.categoryTagRepository().getAllCategories().map { },
                 ep.userPreferences().privacyModeEnabled.map { },
                 ep.userPreferences().currencySymbol.map { },
-                ep.userPreferences().monthStartDay.map { }
+                ep.userPreferences().monthStartDay.map { },
+                ep.userPreferences().overallBudgetMinor.map { },
+                // Wallets (currency, rate, balance) + the exchange-rate table: the snapshot
+                // re-emits on any wallet write, base-currency change or rate refresh.
+                ep.baseCurrencyConverter().snapshot.map { }
             )
                 .debounce(600L)
                 .collectLatest { refreshAll(app) }

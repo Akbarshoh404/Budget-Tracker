@@ -1,10 +1,14 @@
 package uz.angrykitten.pulchi.data.local
 
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import androidx.room.migration.AutoMigrationSpec
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import uz.angrykitten.pulchi.capture.CapturedPayment
+import uz.angrykitten.pulchi.capture.CapturedPaymentDao
 import uz.angrykitten.pulchi.domain.model.BudgetLimit
 import uz.angrykitten.pulchi.domain.model.Category
 import uz.angrykitten.pulchi.domain.model.CategoryGroup
@@ -18,6 +22,7 @@ import uz.angrykitten.pulchi.domain.model.SavingsGoal
 import uz.angrykitten.pulchi.domain.model.Tag
 import uz.angrykitten.pulchi.domain.model.Transaction
 import uz.angrykitten.pulchi.domain.model.TransactionTag
+import uz.angrykitten.pulchi.domain.model.TransactionSearchKey
 import uz.angrykitten.pulchi.domain.model.TransactionTemplate
 import uz.angrykitten.pulchi.domain.model.Wallet
 
@@ -36,10 +41,14 @@ import uz.angrykitten.pulchi.domain.model.Wallet
         TransactionTag::class,
         SavedSearch::class,
         LoanContact::class,
-        LoanEvent::class
+        LoanEvent::class,
+        CapturedPayment::class
     ],
-    version = 5,
-    exportSchema = true
+    version = 8,
+    exportSchema = true,
+    // 7 → 8 is an AutoMigration (adds transactions.searchKey) so every builder — app and tests —
+    // picks it up without listing it; the spec backfills existing rows in Kotlin.
+    autoMigrations = [AutoMigration(from = 7, to = 8, spec = AppDatabase.SearchKeyMigrationSpec::class)]
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
@@ -56,6 +65,15 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun savedSearchDao(): SavedSearchDao
     abstract fun loanContactDao(): LoanContactDao
     abstract fun loanEventDao(): LoanEventDao
+    abstract fun capturedPaymentDao(): CapturedPaymentDao
+
+    /**
+     * v8: `transactions.searchKey` — lowercased payee + note (Kotlin lowercase, so Cyrillic folds
+     * too) for case-insensitive Search. Room adds the column; existing rows are backfilled here.
+     */
+    class SearchKeyMigrationSpec : AutoMigrationSpec {
+        override fun onPostMigrate(db: SupportSQLiteDatabase) = backfillSearchKeys(db)
+    }
 
     companion object {
         const val DATABASE_NAME = "flo_database"
@@ -306,6 +324,104 @@ abstract class AppDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE transactions ADD COLUMN originalAmountMinor INTEGER")
                 db.execSQL("ALTER TABLE transactions ADD COLUMN originalCurrency TEXT")
             }
+        }
+
+        /**
+         * v6:
+         *  - split expenses lose their full-amount parent row (it was counted on top of its parts):
+         *    the parent's tags are copied to every part, the parent is deleted, parentId is cleared;
+         *  - transactions.transferTargetAmountMinor (credited amount in the target wallet currency);
+         *  - lookup indices on transactions / transaction_tags;
+         *  - currency on debts / savings_goals / loan_events (NULL = legacy = base currency, filled
+         *    in at startup by [LegacyCurrencyFiller]); savings_goals.linkedWalletId;
+         *    loan_events.walletId.
+         */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                migrateSplitParents(db)
+
+                db.execSQL("ALTER TABLE transactions ADD COLUMN transferTargetAmountMinor INTEGER")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_date` ON `transactions` (`date`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_walletId` ON `transactions` (`walletId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_categoryId` ON `transactions` (`categoryId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_transferTargetWalletId` ON `transactions` (`transferTargetWalletId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_splitGroupId` ON `transactions` (`splitGroupId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_transaction_tags_transactionId` ON `transaction_tags` (`transactionId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_transaction_tags_tagId` ON `transaction_tags` (`tagId`)")
+
+                db.execSQL("ALTER TABLE debts ADD COLUMN currency TEXT")
+                db.execSQL("ALTER TABLE savings_goals ADD COLUMN currency TEXT")
+                db.execSQL("ALTER TABLE savings_goals ADD COLUMN linkedWalletId INTEGER")
+                db.execSQL("ALTER TABLE loan_events ADD COLUMN currency TEXT")
+                db.execSQL("ALTER TABLE loan_events ADD COLUMN walletId INTEGER")
+
+                // Tag links pointing at rows that no longer exist.
+                db.execSQL(
+                    "DELETE FROM transaction_tags WHERE transactionId NOT IN (SELECT id FROM transactions) " +
+                        "OR tagId NOT IN (SELECT id FROM tags)"
+                )
+            }
+        }
+
+        /** v7: "Private auto-capture" inbox (parsed payment fields only, never notification text). */
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `captured_payments` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`amountMinor` INTEGER NOT NULL, " +
+                        "`currency` TEXT NOT NULL, " +
+                        "`merchant` TEXT NOT NULL, " +
+                        "`cardLast4` TEXT, " +
+                        "`direction` TEXT NOT NULL, " +
+                        "`sourcePackage` TEXT NOT NULL, " +
+                        "`postedAt` INTEGER NOT NULL, " +
+                        "`capturedAt` INTEGER NOT NULL, " +
+                        "`dedupeHash` TEXT NOT NULL, " +
+                        "`status` TEXT NOT NULL, " +
+                        "`transactionId` INTEGER)"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_captured_payments_status` ON `captured_payments` (`status`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_captured_payments_dedupeHash` ON `captured_payments` (`dedupeHash`)")
+            }
+        }
+
+        /** Every manual migration, oldest first (7 → 8 is automatic, see [SearchKeyMigrationSpec]). */
+        val ALL_MIGRATIONS: Array<Migration>
+            get() = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+
+        /** Recomputes `searchKey` for every transaction row (cursor + per-row update). */
+        internal fun backfillSearchKeys(db: SupportSQLiteDatabase) {
+            val updates = ArrayList<Pair<Long, String>>()
+            db.query("SELECT id, payee, note FROM transactions").use { c ->
+                while (c.moveToNext()) {
+                    val payee = if (c.isNull(1)) "" else c.getString(1)
+                    val note = if (c.isNull(2)) "" else c.getString(2)
+                    updates += c.getLong(0) to TransactionSearchKey.of(payee, note)
+                }
+            }
+            updates.forEach { (id, key) ->
+                db.execSQL("UPDATE transactions SET searchKey = ? WHERE id = ?", arrayOf<Any>(key, id))
+            }
+        }
+
+        /** Split parents = rows referenced by another row's parentId. Shared with tests. */
+        internal fun migrateSplitParents(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "INSERT OR IGNORE INTO transaction_tags (transactionId, tagId) " +
+                    "SELECT c.id, tt.tagId FROM transactions c " +
+                    "JOIN transaction_tags tt ON tt.transactionId = c.parentId " +
+                    "WHERE c.parentId IS NOT NULL"
+            )
+            db.execSQL(
+                "DELETE FROM transaction_tags WHERE transactionId IN " +
+                    "(SELECT DISTINCT parentId FROM transactions WHERE parentId IS NOT NULL)"
+            )
+            db.execSQL(
+                "DELETE FROM transactions WHERE id IN " +
+                    "(SELECT DISTINCT parentId FROM transactions WHERE parentId IS NOT NULL)"
+            )
+            db.execSQL("UPDATE transactions SET parentId = NULL WHERE parentId IS NOT NULL")
         }
 
         /** v4: loan people + loan interaction history, backfilled from existing debts. */

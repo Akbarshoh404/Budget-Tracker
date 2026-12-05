@@ -101,14 +101,21 @@ class LoanRepository @Inject constructor(
         }
     }
 
-    /** Records a new loan (lent if [direction] is OWED_TO_ME, borrowed if I_OWE). Returns the debt id. */
+    /**
+     * Records a new loan (lent if [direction] is OWED_TO_ME, borrowed if I_OWE). Returns the debt id.
+     *
+     * [currency] = currency of [amountMinor] (null = base). With [walletId] the money moved through
+     * that wallet: lending takes it out, borrowing puts it in (balance only — never income/expense).
+     */
     suspend fun recordLoan(
         personName: String,
         direction: DebtDirection,
         amountMinor: Long,
         date: Long,
         dueDate: Long?,
-        note: String
+        note: String,
+        currency: String? = null,
+        walletId: Long? = null
     ): Long = db.withTransaction {
         val contact = ensureContact(personName)
         val debtId = debtDao.insert(
@@ -117,7 +124,8 @@ class LoanRepository @Inject constructor(
                 totalAmountMinor = amountMinor,
                 remainingAmountMinor = amountMinor,
                 dueDate = dueDate,
-                direction = direction
+                direction = direction,
+                currency = currency
             )
         )
         eventDao.insert(
@@ -127,7 +135,9 @@ class LoanRepository @Inject constructor(
                 kind = originEventKind(direction),
                 amountMinor = amountMinor,
                 date = date,
-                note = note.trim()
+                note = note.trim(),
+                currency = currency,
+                walletId = walletId
             )
         )
         debtId
@@ -137,18 +147,25 @@ class LoanRepository @Inject constructor(
      * Applies a repayment to the person's open debts in [direction], oldest first, and logs one
      * event (RECEIVED for OWED_TO_ME, PAID for I_OWE). Returns the amount actually applied
      * (capped at what is open); nothing is logged when that is 0.
+     *
+     * With [currency] only loans in that currency (or legacy loans without one) are paid down;
+     * null keeps the legacy behaviour (all loans). With [walletId] the money moved through that
+     * wallet (received → in, paid → out).
      */
     suspend fun recordRepayment(
         personName: String,
         direction: DebtDirection,
         amountMinor: Long,
         date: Long,
-        note: String
+        note: String,
+        currency: String? = null,
+        walletId: Long? = null
     ): Long = db.withTransaction {
         if (amountMinor <= 0L) return@withTransaction 0L
         val key = loanPersonKey(personName)
         val open = debtDao.getAllOnce()
             .filter { loanPersonKey(it.name) == key && it.direction == direction && it.remainingAmountMinor > 0L }
+            .filter { currency == null || it.currency == null || it.currency == currency }
             .sortedBy { it.id }
         var left = amountMinor
         val touched = mutableListOf<Long>()
@@ -169,7 +186,9 @@ class LoanRepository @Inject constructor(
                     kind = repaymentEventKind(direction),
                     amountMinor = applied,
                     date = date,
-                    note = note.trim()
+                    note = note.trim(),
+                    currency = currency ?: open.firstOrNull { it.id in touched }?.currency,
+                    walletId = walletId
                 )
             )
         }
@@ -181,7 +200,8 @@ class LoanRepository @Inject constructor(
         debtId: Long,
         amountMinor: Long,
         date: Long = System.currentTimeMillis(),
-        note: String = ""
+        note: String = "",
+        walletId: Long? = null
     ): Long = db.withTransaction {
         val debt = debtDao.getById(debtId) ?: return@withTransaction 0L
         val applied = amountMinor.coerceIn(0L, debt.remainingAmountMinor.coerceAtLeast(0L))
@@ -195,10 +215,95 @@ class LoanRepository @Inject constructor(
                 kind = repaymentEventKind(debt.direction),
                 amountMinor = applied,
                 date = date,
-                note = note.trim()
+                note = note.trim(),
+                currency = debt.currency,
+                walletId = walletId
             )
         )
         applied
+    }
+
+    /**
+     * Edits one history entry and keeps balances consistent. Returns the saved entry (null when
+     * it no longer exists).
+     *  - Origin (lent / borrowed): the loan's total follows [amountMinor] (what was already repaid
+     *    stays repaid); its currency and [dueDate] follow too, and the loan's repayments are
+     *    relabelled to the new currency (the user is correcting the loan's currency).
+     *  - Repayment: the change in amount is paid down / given back on the same loan(s) in the
+     *    entry's currency, capped at what is open; its currency always stays the loan's, so
+     *    [currency] and [dueDate] are ignored.
+     * [walletId], [date] and [note] are always taken as given.
+     */
+    suspend fun updateEvent(
+        eventId: Long,
+        amountMinor: Long,
+        date: Long,
+        note: String,
+        currency: String?,
+        walletId: Long?,
+        dueDate: Long?
+    ): LoanEvent? = db.withTransaction {
+        val old = eventDao.getById(eventId) ?: return@withTransaction null
+        if (amountMinor <= 0L) return@withTransaction old
+        val isOrigin = old.kind == LoanEventKind.LENT || old.kind == LoanEventKind.BORROWED
+        val saved = if (isOrigin) {
+            val debt = old.debtId?.let { debtDao.getById(it) }
+            if (debt != null) {
+                val repaid = (debt.totalAmountMinor - debt.remainingAmountMinor).coerceAtLeast(0L)
+                debtDao.update(
+                    debt.copy(
+                        totalAmountMinor = amountMinor,
+                        remainingAmountMinor = (amountMinor - repaid).coerceAtLeast(0L),
+                        currency = currency,
+                        dueDate = dueDate
+                    )
+                )
+                if (currency != debt.currency) {
+                    val relabel = eventDao.getAll()
+                        .filter { it.debtId == debt.id && it.id != old.id && it.currency != currency }
+                        .map { it.copy(currency = currency) }
+                    if (relabel.isNotEmpty()) eventDao.updateAll(relabel)
+                }
+            }
+            old.copy(amountMinor = amountMinor, date = date, note = note.trim(), currency = currency, walletId = walletId)
+        } else {
+            val direction = if (old.kind == LoanEventKind.RECEIVED) DebtDirection.OWED_TO_ME else DebtDirection.I_OWE
+            val single = old.debtId?.let { debtDao.getById(it) }
+            val cur = single?.currency ?: old.currency
+            val candidates = single?.let { listOf(it) } ?: debtDao.getAllOnce().filter {
+                loanPersonKey(it.name) == old.personKey && it.direction == direction &&
+                    (cur == null || it.currency == null || it.currency == cur)
+            }
+            var applied = old.amountMinor
+            val delta = amountMinor - old.amountMinor
+            if (delta > 0L) {
+                var left = delta
+                for (d in candidates.sortedBy { it.id }) {
+                    if (left <= 0L) break
+                    val pay = minOf(left, d.remainingAmountMinor.coerceAtLeast(0L))
+                    if (pay > 0L) {
+                        debtDao.updateRemaining(d.id, d.remainingAmountMinor - pay)
+                        left -= pay
+                        applied += pay
+                    }
+                }
+            } else if (delta < 0L) {
+                var left = -delta
+                for (d in candidates.sortedByDescending { it.id }) {
+                    if (left <= 0L) break
+                    val room = (d.totalAmountMinor - d.remainingAmountMinor).coerceAtLeast(0L)
+                    val give = minOf(room, left)
+                    if (give > 0L) {
+                        debtDao.updateRemaining(d.id, d.remainingAmountMinor + give)
+                        left -= give
+                        applied -= give
+                    }
+                }
+            }
+            old.copy(amountMinor = applied, date = date, note = note.trim(), currency = cur, walletId = walletId)
+        }
+        eventDao.updateAll(listOf(saved))
+        saved
     }
 
     // ---- Hooks for the legacy Debt CRUD paths (GoalsRepository / BudgetRepository) ----

@@ -15,4 +15,13 @@
     <string name="default_name_freelance">Фриланс</string>
     <string name="default_name_gift">Подарок</string>
     <string name="default_name_cash">Наличные</string>
+
+    <!-- Suggested local categories (DefaultData.suggestedCategories) -->
+    <string name="nav_default_groceries">Продукты</string>
+    <string name="nav_default_mobile">Связь и интернет</string>
+    <string name="nav_default_utilities">Коммунальные</string>
+    <string name="nav_default_rent">Аренда</string>
+    <string name="nav_default_kids">Дети</string>
+    <string name="nav_default_celebrations">Торжества</string>
+    <string name="nav_default_charity">Благотворительность</string>
 </resources>

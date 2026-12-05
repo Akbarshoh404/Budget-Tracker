@@ -9,7 +9,12 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import uz.angrykitten.pulchi.data.datastore.UserPreferences
+import uz.angrykitten.pulchi.security.PinAttemptGuard
+import uz.angrykitten.pulchi.security.PinAttemptState
+import uz.angrykitten.pulchi.security.PinCheckResult
 import uz.angrykitten.pulchi.security.PinCrypto
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 data class SecurityUiState(
@@ -25,8 +30,23 @@ data class SecurityUiState(
 
 @HiltViewModel
 class SecurityViewModel @Inject constructor(
-    private val prefs: UserPreferences
+    private val prefs: UserPreferences,
+    private val guard: PinAttemptGuard
 ) : ViewModel() {
+
+    /** Persisted passcode attempts, shared with the lock screen. */
+    val attempts: StateFlow<PinAttemptState> =
+        guard.attempts.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), PinAttemptState())
+
+    suspend fun lockoutRemainingMs(): Long = guard.lockoutRemainingMs()
+
+    /** "Enter current passcode" step: same brute-force guard as the lock screen, off the main thread. */
+    suspend fun verifyCurrentPin(pin: String): PinCheckResult {
+        val state = uiState.value
+        val hash = state.pinHash ?: return PinCheckResult.LockedOut(0L)
+        val salt = state.pinSalt ?: return PinCheckResult.LockedOut(0L)
+        return guard.check(pin, hash, salt)
+    }
 
     val uiState: StateFlow<SecurityUiState> = combine(
         prefs.biometricEnabled,
@@ -50,13 +70,17 @@ class SecurityViewModel @Inject constructor(
     }
 
     fun setPin(pin: String) = viewModelScope.launch {
-        val salt = PinCrypto.generateSalt()
-        val hash = PinCrypto.hashPin(pin, salt)
+        val (hash, salt) = withContext(Dispatchers.Default) {
+            val salt = PinCrypto.generateSalt()
+            PinCrypto.hashPin(pin, salt) to salt
+        }
         prefs.setPin(hash, salt, pin.length)
+        guard.reset()
     }
 
     fun clearPin() = viewModelScope.launch {
         prefs.setPin(null, null)
+        guard.reset()
     }
 
     fun setAutoLockMinutes(minutes: Int) = viewModelScope.launch {

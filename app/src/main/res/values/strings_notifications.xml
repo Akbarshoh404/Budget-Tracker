@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Daily reminder and budget alerts -->
+    <string name="main_notif_channel_reminder">Daily reminder</string>
+    <string name="main_notif_reminder_title">Daily check-in</string>
+    <string name="main_notif_reminder_body">No transactions today yet. Tap to add one.</string>
+    <string name="main_notif_channel_budget">Budget alerts</string>
+    <string name="nav_notif_action_add_expense">Add expense</string>
+    <string name="workers_budget_80_title">%1$s: 80%% of budget used</string>
+    <string name="workers_budget_100_title">%1$s: budget exceeded</string>
+    <string name="workers_budget_body">Spent %1$s of %2$s this cycle</string>
+    <string name="rem_budget_overall_name">Monthly budget</string>
+
+    <!-- Notification channels -->
+    <string name="rem_channel_bills">Bills and recurring payments</string>
+    <string name="rem_channel_loans">Loan reminders</string>
+
+    <!-- Bills: confirm before posting -->
+    <string name="rem_bill_fallback">Recurring payment</string>
+    <string name="rem_bill_due_title">%1$s %2$s due today</string>
+    <string name="rem_bill_overdue_title">%1$s %2$s was due %3$s</string>
+    <string name="rem_bill_due_body">Paid records it, Skip moves to the next date</string>
+    <string name="rem_bill_tomorrow_title">%1$s %2$s due tomorrow</string>
+    <string name="rem_bill_tomorrow_body">We\'ll ask you to confirm it tomorrow</string>
+    <string name="rem_action_paid">Paid</string>
+    <string name="rem_action_skip">Skip</string>
+    <string name="rem_action_later">Later</string>
+    <string name="rem_ask_before_posting">Ask before posting</string>
+    <string name="rem_ask_before_posting_sub">Notify me on the due day instead of recording it automatically</string>
+    <string name="rem_ask_before_posting_all_on">On for all recurring payments in Settings</string>
+
+    <!-- Reminder settings rows -->
+    <string name="rem_setting_ask_all">Ask me before recording recurring payments</string>
+    <string name="rem_setting_ask_all_sub">Paid / Skip / Later notification on the due day</string>
+    <string name="rem_setting_loans">Loan reminders</string>
+    <string name="rem_setting_loans_sub">When a loan is due tomorrow or overdue</string>
+
+    <!-- Loan reminders -->
+    <string name="rem_loan_someone">Someone</string>
+    <string name="rem_loan_you_owe">You owe %1$s %2$s</string>
+    <string name="rem_loan_owes_you">%1$s owes you %2$s</string>
+    <string name="rem_loan_due_tomorrow">Due tomorrow</string>
+    <string name="rem_loan_due_today">Due today</string>
+    <plurals name="rem_loan_overdue_days">
+        <item quantity="one">Overdue by %d day</item>
+        <item quantity="other">Overdue by %d days</item>
+    </plurals>
+</resources>

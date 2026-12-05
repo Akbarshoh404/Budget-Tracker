@@ -15,4 +15,13 @@
     <string name="default_name_freelance">Frilans</string>
     <string name="default_name_gift">Sovg‘a</string>
     <string name="default_name_cash">Naqd pul</string>
+
+    <!-- Suggested local categories (DefaultData.suggestedCategories) -->
+    <string name="nav_default_groceries">Bozor</string>
+    <string name="nav_default_mobile">Aloqa va internet</string>
+    <string name="nav_default_utilities">Kommunal</string>
+    <string name="nav_default_rent">Ijara</string>
+    <string name="nav_default_kids">Bolalar</string>
+    <string name="nav_default_celebrations">To‘ylar</string>
+    <string name="nav_default_charity">Sadaqa</string>
 </resources>

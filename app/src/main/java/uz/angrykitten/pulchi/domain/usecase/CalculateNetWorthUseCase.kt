@@ -35,9 +35,16 @@ class CalculateNetWorthUseCase @Inject constructor() {
             }
         }
 
-        val goalsSaved = savingsGoals.sumOf { it.savedAmountMinor }
-        val owedToMe = debts.filter { it.direction == DebtDirection.OWED_TO_ME }.sumOf { it.remainingAmountMinor }
-        val iOwe = debts.filter { it.direction == DebtDirection.I_OWE }.sumOf { it.remainingAmountMinor }
+        // Goals linked to a wallet ARE that wallet's balance — already counted above.
+        val goalsSaved = if (fx != null) {
+            savingsGoals.filter { !fx.isGoalLinked(it) }
+                .sumOf { fx.goalSavedBaseMinor(it, transactions) }
+        } else {
+            savingsGoals.filter { it.linkedWalletId == null }.sumOf { it.savedAmountMinor }
+        }
+        fun debtBase(d: Debt): Long = fx?.debtRemainingBaseMinor(d) ?: d.remainingAmountMinor
+        val owedToMe = debts.filter { it.direction == DebtDirection.OWED_TO_ME }.sumOf(::debtBase)
+        val iOwe = debts.filter { it.direction == DebtDirection.I_OWE }.sumOf(::debtBase)
 
         val totalAssets = walletAssets + goalsSaved + owedToMe
         return NetWorthResult(

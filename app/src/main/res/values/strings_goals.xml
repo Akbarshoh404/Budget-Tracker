@@ -1,5 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Goals -->
+    <plurals name="goals_count">
+        <item quantity="one">%d goal</item>
+        <item quantity="other">%d goals</item>
+    </plurals>
+    <string name="list_add_money">Add</string>
+    <string name="hint_goal_name">e.g. New laptop</string>
+    <string name="hint_goal_target">e.g. 5,000,000</string>
+    <string name="hint_deposit">e.g. 200,000</string>
     <string name="goals_tab_loans">Loans</string>
     <string name="goals_manage_recurring">Manage recurring payments</string>
     <string name="goals_active">Active</string>
@@ -8,7 +17,176 @@
     <string name="goals_of_total">of %1$s</string>
     <string name="goals_progress">%1$s of %2$s</string>
     <string name="goals_milestone">%1$d%% reached</string>
-    <string name="goals_left">%1$s left</string>
-    <string name="goals_recorded">%1$s recorded</string>
-    <string name="goals_deleted">%1$s deleted</string>
+    <string name="set_savings_title">Savings</string>
+    <string name="set_goal_add_cd">Add goal</string>
+    <string name="set_goal_empty_title">No goals yet</string>
+    <string name="set_goal_empty_sub">Start saving for something you want</string>
+    <string name="set_goal_add_to">Add to %1$s</string>
+    <string name="set_goal_due">By %1$s</string>
+    <string name="set_goal_done">Done</string>
+    <string name="set_goal_deposit">Deposit</string>
+    <string name="set_edit">Edit</string>
+    <string name="set_goal_new">New goal</string>
+    <string name="set_goal_edit">Edit goal</string>
+    <string name="set_goal_target">Target amount</string>
+    <string name="set_icon">Icon</string>
+    <string name="set_color">Color</string>
+    <string name="set_goal_deadline">Target date</string>
+
+    <!-- Multi-currency goals, loans and recurring -->
+    <string name="goals2_approx">≈ %1$s</string>
+    <string name="goals2_currency">Currency</string>
+    <string name="goals2_linked_wallet">Linked wallet</string>
+    <string name="goals2_linked_wallet_none">None</string>
+    <string name="goals2_linked_wallet_sub">Optional. Link a savings wallet and its balance becomes this goal\'s saved amount.</string>
+    <string name="goals2_linked_wallet_on">Saved = this wallet\'s balance. Add money by transferring into it.</string>
+    <string name="goals2_linked_deposit_msg">This goal tracks %1$s. Add money by transferring into %1$s.</string>
+    <string name="goals2_linked_badge">Linked to %1$s</string>
+    <string name="goals2_got_it">Got it</string>
+    <string name="goals2_how_to_add">Add money</string>
+    <string name="goals2_wallet_optional">Wallet (optional)</string>
+    <string name="goals2_wallet_none">No wallet</string>
+    <string name="goals2_wallet_hint_in">The money goes into this wallet. It is not counted as income.</string>
+    <string name="goals2_wallet_hint_out">The money comes out of this wallet. It is not counted as an expense.</string>
+    <string name="goals2_overdue">Overdue</string>
+    <string name="goals2_due_soon">Due soon</string>
+    <string name="goals2_repay_which">Which balance</string>
+    <string name="goals2_they_owe_amount">They owe %1$s</string>
+    <string name="goals2_you_owe_amount">You owe %1$s</string>
+    <string name="goals2_edit_entry">Edit entry</string>
+    <string name="goals2_entry_date">Date</string>
+    <string name="goals2_note_hint">e.g. For the car repair</string>
+    <string name="goals2_also_you_owe">You also owe %1$s</string>
+    <string name="goals2_also_owes_you">Also owes you %1$s</string>
+    <string name="goals2_net_in_base">Net ≈ %1$s</string>
+
+    <!-- Loans -->
+    <string name="loan_kind_repaid">Repayment</string>
+    <string name="loan_new_person">New person</string>
+    <string name="loan_no_due">No due date</string>
+    <string name="loan_repay_none">No open loans with this person</string>
+    <string name="loan_repay_they">%1$s pays you back</string>
+    <string name="loan_repay_me">You pay back %1$s</string>
+    <string name="loan_pick_person">Choose a person</string>
+    <string name="loan_add_person">Add person</string>
+    <string name="loan_edit_person">Edit person</string>
+    <string name="loan_phone">Phone</string>
+    <string name="loan_delete_person">Delete person</string>
+    <string name="loan_tab_loans">Loans</string>
+    <string name="loan_ev_lent">You lent</string>
+    <string name="loan_ev_borrowed">You borrowed</string>
+    <string name="loan_ev_received">Paid you back</string>
+    <string name="loan_ev_paid">You paid back</string>
+    <string name="loan_history_empty">No interactions yet</string>
+    <string name="loan_no_loans_yet">No loans yet. Lend or borrow to start.</string>
+    <string name="loan_tab_history">History</string>
+    <string name="loan_action_repay">Repay</string>
+    <string name="list_loan_deleted">Loan deleted</string>
+    <string name="list_entry_deleted">Entry deleted</string>
+    <string name="hint_person">e.g. Aziz</string>
+    <string name="hint_phone">e.g. +998 90 123 45 67</string>
+    <string name="hint_person_note">e.g. Colleague from work</string>
+    <string name="hint_loan_amount">e.g. 300,000</string>
+    <string name="loan_you_owe">You owe</string>
+    <string name="loan_owed_to_you">Owed to you</string>
+    <string name="loan_filter_all">All</string>
+    <string name="loan_filter_owe_me">Owe me</string>
+    <string name="loan_filter_i_owe">I owe</string>
+    <string name="loan_owes_you_amount">Owes you %1$s</string>
+    <string name="loan_you_owe_amount">You owe %1$s</string>
+    <string name="loan_settled">Settled</string>
+    <string name="loan_all_square">All settled</string>
+    <string name="loan_empty_title">No loans yet</string>
+    <string name="loan_empty_sub">Keep track of money you lend or borrow</string>
+    <string name="loan_new">New loan</string>
+    <string name="loan_edit_title">Edit loan</string>
+    <string name="loan_lend">Lend</string>
+    <string name="loan_borrow">Borrow</string>
+    <string name="loan_i_borrowed">I borrowed</string>
+    <string name="loan_i_lent">I lent</string>
+    <string name="loan_borrowed_from">Borrowed from</string>
+    <string name="loan_lent_to">Lent to</string>
+    <string name="loan_amount">Amount</string>
+    <string name="loan_due_date">Due date</string>
+    <string name="loan_due">Due %1$s</string>
+    <string name="loan_left_of">%1$s left of %2$s</string>
+    <string name="loan_record">Record</string>
+    <string name="loan_repay_title">Repay %1$s</string>
+    <string name="loan_paid_back_title">%1$s paid back</string>
+    <plurals name="loan_count">
+        <item quantity="one">%d loan</item>
+        <item quantity="other">%d loans</item>
+    </plurals>
+
+    <!-- Loan reminders shared to the other person -->
+    <string name="share_remind">Remind</string>
+    <string name="share_remind_title">Remind %1$s</string>
+    <string name="share_remind_preview_hint">Edit the message if you like. Nothing is sent until you send it yourself.</string>
+    <string name="share_remind_telegram">Send via Telegram</string>
+    <string name="share_remind_other_apps">Other apps</string>
+    <string name="share_remind_chooser">Send reminder</string>
+    <string name="share_remind_with_due">Hi, %1$s! Just a friendly reminder: %2$s loan, due %3$s. Thank you!</string>
+    <string name="share_remind_overdue">Hi, %1$s! Just a friendly reminder: %2$s loan, it was due %3$s. Thank you!</string>
+    <string name="share_remind_no_due">Hi, %1$s! Just a friendly reminder about the %2$s loan. Thank you!</string>
+    <string name="share_split_remind">Hi, %1$s! Your share of «%3$s» is %2$s. Thank you!</string>
+    <string name="share_date_format">%2$s %1$d</string>
+    <string-array name="share_months">
+        <item>January</item>
+        <item>February</item>
+        <item>March</item>
+        <item>April</item>
+        <item>May</item>
+        <item>June</item>
+        <item>July</item>
+        <item>August</item>
+        <item>September</item>
+        <item>October</item>
+        <item>November</item>
+        <item>December</item>
+    </string-array>
+
+    <!-- Recurring -->
+    <string name="rec_next_date">Next payment</string>
+    <string name="rec_active">Active</string>
+    <string name="rec_active_sub">Paused items don\'t create transactions</string>
+    <string name="rec_default_wallet">Default</string>
+    <string name="hint_recurring_amount">e.g. 50,000</string>
+    <string name="hint_recurring_note">e.g. Netflix, rent, gym</string>
+    <string name="set_recurring_title">Recurring</string>
+    <string name="set_recurring_add_cd">Add recurring payment</string>
+    <string name="set_recurring_empty_title">No recurring payments</string>
+    <string name="set_recurring_empty_sub">Automate rent, salary and subscriptions</string>
+    <string name="set_saved">Saved</string>
+    <string name="set_freq_daily">Daily</string>
+    <string name="set_freq_weekly">Weekly</string>
+    <string name="set_freq_monthly">Monthly</string>
+    <string name="set_freq_yearly">Yearly</string>
+    <string name="set_recurring_paused_meta">Paused · %1$s</string>
+    <string name="set_recurring_meta">%1$s · %2$s</string>
+    <string name="set_recurring_resume">Resume</string>
+    <string name="set_recurring_pause">Pause</string>
+    <string name="set_recurring_skip">Skip</string>
+    <string name="set_recurring_new">New recurring</string>
+    <string name="set_recurring_edit">Edit recurring</string>
+    <string name="set_amount">Amount</string>
+    <string name="set_category">Category</string>
+    <string name="set_note">Note</string>
+    <string name="set_recurring_repeats">Repeats</string>
+    <string name="set_recurring_starts">Starts</string>
+
+    <!-- Subscriptions -->
+    <string name="rem_subs_title">Subscriptions</string>
+    <plurals name="rem_subs_summary">
+        <item quantity="one">You pay %1$d subscription · %2$s/month</item>
+        <item quantity="other">You pay %1$d subscriptions · %2$s/month</item>
+    </plurals>
+    <string name="rem_subs_hint">Found in your history: the same amount charged on a regular schedule</string>
+    <string name="rem_subs_row_meta">%1$s %2$s · last %3$s</string>
+    <string name="rem_subs_per_month">%1$s/mo</string>
+    <string name="rem_subs_weekly">weekly</string>
+    <string name="rem_subs_monthly">monthly</string>
+    <string name="rem_subs_yearly">yearly</string>
+    <string name="rem_subs_make_recurring">Make recurring</string>
+    <string name="rem_subs_has_rule">Recurring</string>
+    <string name="rem_subs_rule_created">Recurring payment created</string>
 </resources>

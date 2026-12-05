@@ -64,7 +64,11 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import uz.angrykitten.pulchi.R
-import uz.angrykitten.pulchi.security.PinCrypto
+import uz.angrykitten.pulchi.security.PinAttemptState
+import uz.angrykitten.pulchi.security.PinCheckResult
+import uz.angrykitten.pulchi.ui.screens.security.formatLockout
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.ui.platform.LocalContext
 import uz.angrykitten.pulchi.ui.glass.PulchiBackdrop
 import uz.angrykitten.pulchi.ui.glass.glass
 import uz.angrykitten.pulchi.ui.motion.LocalPulchiHaptics
@@ -93,7 +97,10 @@ fun PinSetupFlow(
     onSave: (String) -> Unit,
     onRemove: () -> Unit,
     onDismiss: () -> Unit,
-    currentLength: Int? = null
+    currentLength: Int? = null,
+    verifyCurrent: suspend (String) -> PinCheckResult = { PinCheckResult.LockedOut(0L) },
+    lockoutRemainingMs: suspend () -> Long = { 0L },
+    attempts: PinAttemptState = PinAttemptState()
 ) {
     // Full-screen in-app page (host animates it in). Back = Cancel; swallow taps
     // so nothing underneath is reachable.
@@ -106,7 +113,10 @@ fun PinSetupFlow(
                 indication = null
             ) {}
     ) {
-        PinFlowContent(mode, currentHash, currentSalt, currentLength, onSave, onRemove, onDismiss)
+        PinFlowContent(
+            mode, currentHash, currentSalt, currentLength, onSave, onRemove, onDismiss,
+            verifyCurrent, lockoutRemainingMs, attempts
+        )
     }
 }
 
@@ -118,7 +128,10 @@ private fun PinFlowContent(
     currentLength: Int?,
     onSave: (String) -> Unit,
     onRemove: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    verifyCurrent: suspend (String) -> PinCheckResult,
+    lockoutRemainingMs: suspend () -> Long,
+    attempts: PinAttemptState
 ) {
     val colors = PulchiTheme.colors
     val haptics = LocalPulchiHaptics.current
@@ -134,6 +147,17 @@ private fun PinFlowContent(
     var errorRes by remember { mutableStateOf<Int?>(null) }
     var busy by remember { mutableStateOf(false) }
     val shake = remember { Animatable(0f) }
+    var lockoutMs by remember { mutableLongStateOf(0L) }
+    var errorText by remember { mutableStateOf<String?>(null) }
+    val res = LocalContext.current.resources
+
+    // Shares the lock screen's persisted brute-force counter; tick while locked out.
+    LaunchedEffect(attempts) {
+        do {
+            lockoutMs = lockoutRemainingMs()
+            if (lockoutMs > 0L) delay(lockoutMs.coerceAtMost(500L))
+        } while (lockoutMs > 0L)
+    }
 
     fun fail(messageRes: Int, restartTo: PinStep) {
         busy = true
@@ -166,11 +190,32 @@ private fun PinFlowContent(
     fun onEntryComplete() {
         when (step) {
             PinStep.VERIFY -> {
-                val ok = PinCrypto.verifyPin(entry, currentHash.orEmpty(), currentSalt.orEmpty())
-                when {
-                    ok && mode == PinFlowMode.REMOVE -> { onRemove(); finish() }
-                    ok -> { busy = true; scope.launch { delay(140); entry = ""; errorRes = null; step = PinStep.CREATE; busy = false } }
-                    entry.length >= (currentLength ?: 6) -> fail(R.string.pin_wrong, PinStep.VERIFY)
+                // PBKDF2 runs off the main thread inside verifyCurrent; keypad is disabled meanwhile.
+                val attempt = entry
+                busy = true
+                scope.launch {
+                    when (val r = verifyCurrent(attempt)) {
+                        PinCheckResult.Success -> {
+                            if (mode == PinFlowMode.REMOVE) { busy = false; onRemove(); finish() }
+                            else { delay(140); entry = ""; errorRes = null; errorText = null; step = PinStep.CREATE; busy = false }
+                        }
+                        is PinCheckResult.LockedOut -> {
+                            entry = ""; lockoutMs = r.remainingMs; busy = false
+                        }
+                        is PinCheckResult.Wrong -> {
+                            val mayContinue = currentLength == null && attempt.length == 4 && r.lockoutRemainingMs == 0L
+                            busy = false
+                            if (!mayContinue) {
+                                errorText = if (r.attemptsBeforeLockout in 1..2) {
+                                    res.getQuantityString(R.plurals.sec2_attempts_left, r.attemptsBeforeLockout, r.attemptsBeforeLockout)
+                                } else null
+                                if (r.lockoutRemainingMs > 0L) lockoutMs = r.lockoutRemainingMs
+                                fail(R.string.pin_wrong, PinStep.VERIFY)
+                            } else if (r.lockoutRemainingMs > 0L) {
+                                entry = ""; lockoutMs = r.lockoutRemainingMs
+                            }
+                        }
+                    }
                 }
             }
             PinStep.CREATE -> {
@@ -257,8 +302,11 @@ private fun PinFlowContent(
                     )
                     Spacer(Modifier.height(6.dp))
                     // Fixed-height line: the error replaces the hint so nothing below moves.
+                    val lockoutText = if (s == PinStep.VERIFY && lockoutMs > 0L)
+                        stringResource(R.string.sec2_lockout_wait, formatLockout(lockoutMs)) else null
                     Text(
-                        text = errorRes?.let { stringResource(it) } ?: stringResource(
+                        text = lockoutText ?: (if (s == PinStep.VERIFY) errorText else null)
+                            ?: errorRes?.let { stringResource(it) } ?: stringResource(
                             when (s) {
                                 PinStep.VERIFY -> R.string.pin_enter_current_sub
                                 PinStep.CREATE -> R.string.pin_create_sub
@@ -266,7 +314,7 @@ private fun PinFlowContent(
                             }
                         ),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = if (errorRes != null) colors.negative else colors.contentSecondary,
+                        color = if (errorRes != null || lockoutText != null) colors.negative else colors.contentSecondary,
                         textAlign = TextAlign.Center,
                         maxLines = 1,
                         modifier = Modifier.heightIn(min = 22.dp)
@@ -293,10 +341,13 @@ private fun PinFlowContent(
         Spacer(Modifier.weight(0.25f))
 
         PulchiPinPad(
-            enabled = step != PinStep.DONE && !busy,
+            enabled = step != PinStep.DONE && !busy && !(step == PinStep.VERIFY && lockoutMs > 0L),
             onDigit = { d ->
-                if (!busy && step != PinStep.DONE && entry.length < slots) {
+                if (!busy && step != PinStep.DONE && entry.length < slots &&
+                    !(step == PinStep.VERIFY && lockoutMs > 0L)
+                ) {
                     errorRes = null
+                    errorText = null
                     entry += d
                     val complete = when (step) {
                         PinStep.VERIFY -> if (currentLength != null) entry.length == currentLength
@@ -306,7 +357,7 @@ private fun PinFlowContent(
                     if (complete) onEntryComplete()
                 }
             },
-            onDelete = { if (entry.isNotEmpty()) entry = entry.dropLast(1) },
+            onDelete = { if (!busy && entry.isNotEmpty()) entry = entry.dropLast(1) },
             modifier = Modifier.padding(bottom = 12.dp)
         )
         // Lifts the pad off the bottom edge so the thumb reaches every key comfortably.

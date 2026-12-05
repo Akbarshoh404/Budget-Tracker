@@ -11,5 +11,10 @@
 -keepclassmembers class * {
     @javax.inject.Inject <init>(...);
 }
--keep class uz.angrykitten.pulchi.worker.** { *; }
--keep class uz.angrykitten.pulchi.domain.model.** { *; }
+# Workers: WorkManager persists the worker CLASS NAME and HiltWorkerFactory looks it up by that
+# name, so names must survive (members are reached through Hilt's generated factories, and
+# WorkManager's own consumer rules only cover (Context, WorkerParameters) constructors).
+-keepnames class * extends androidx.work.ListenableWorker
+
+# Domain models need no blanket keep: Room accesses entities / projections through generated
+# code, backups are written field-by-field with org.json, and enum names are stable.

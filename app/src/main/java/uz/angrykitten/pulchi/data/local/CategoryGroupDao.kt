@@ -9,6 +9,9 @@ interface CategoryGroupDao {
     @Query("SELECT * FROM category_groups ORDER BY sortOrder ASC, name ASC")
     fun getAll(): Flow<List<CategoryGroup>>
 
+    @Query("SELECT * FROM category_groups ORDER BY id ASC")
+    suspend fun getAllOnce(): List<CategoryGroup>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(group: CategoryGroup): Long
 

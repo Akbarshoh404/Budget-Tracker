@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Categories, groups and tags -->
+    <string name="nav_add_suggested_categories">Tavsiya etilgan kategoriyalarni qo‘shish</string>
+    <plurals name="nav_suggested_added">
+        <item quantity="one">%d ta kategoriya qo‘shildi</item>
+        <item quantity="other">%d ta kategoriya qo‘shildi</item>
+    </plurals>
+    <string name="set_cat_title">Toifalar</string>
+    <string name="set_cat_tab_categories">Toifalar</string>
+    <string name="set_cat_tab_tags">Teglar</string>
+    <string name="set_cat_add">Toifa qo‘shish</string>
+    <string name="set_tag_add">Teg qo‘shish</string>
+    <string name="set_cat_groups">Guruhlar</string>
+    <string name="set_cat_new">Yangi</string>
+    <string name="set_cat_groups_hint">O‘xshash toifalarni birlashtiring</string>
+    <string name="set_filter_all">Barchasi</string>
+    <string name="set_type_expense">Xarajat</string>
+    <string name="set_type_income">Daromad</string>
+    <string name="set_cat_empty_title">Toifalar yo‘q</string>
+    <string name="set_cat_empty_sub">Qo‘shish uchun + tugmasini bosing</string>
+    <string name="set_cat_meta">%1$s · %2$s</string>
+    <string name="set_cat_delete_cd">Toifani o‘chirish</string>
+    <string name="set_tag_empty_title">Teglar yo‘q</string>
+    <string name="set_tag_empty_sub">Teglar turli toifalardagi xarajatlarni birlashtiradi</string>
+    <string name="set_tag_create">Teg yaratish</string>
+    <string name="set_tag_delete_cd">Tegni o‘chirish</string>
+    <string name="set_group_new">Yangi guruh</string>
+    <string name="set_tag_new">Yangi teg</string>
+    <string name="set_group_delete_cd">Guruhni o‘chirish</string>
+    <string name="set_cat_new_title">Yangi toifa</string>
+    <string name="set_cat_edit_title">Toifani tahrirlash</string>
+
+    <!-- Category manager: edit + safe delete -->
+    <string name="cat_delete_title">“%1$s” o‘chirilsinmi?</string>
+    <string name="cat_delete_unused">Bu kategoriya hech qayerda ishlatilmagan, uni darhol o‘chirish mumkin.</string>
+    <string name="cat_delete_used_by">Ishlatilgan: %1$s.</string>
+    <string name="cat_delete_move_to">Qayerga ko‘chirilsin</string>
+    <string name="cat_delete_other_new">Boshqa (yangi)</string>
+    <string name="cat_delete_budget_note">Agar tanlangan kategoriyada byudjet bo‘lmasa, byudjet ham ko‘chiriladi. Aks holda u o‘chiriladi.</string>
+    <string name="cat_delete_action">Kategoriyani o‘chirish</string>
+    <string name="cat_delete_and_move">Ko‘chirish va o‘chirish</string>
+    <string name="cat_group_label">Guruh</string>
+    <string name="cat_group_none">Guruhsiz</string>
+    <plurals name="cat_usage_transactions">
+        <item quantity="one">%d ta tranzaksiya</item>
+        <item quantity="other">%d ta tranzaksiya</item>
+    </plurals>
+    <plurals name="cat_usage_budgets">
+        <item quantity="one">%d ta byudjet</item>
+        <item quantity="other">%d ta byudjet</item>
+    </plurals>
+    <plurals name="cat_usage_recurring">
+        <item quantity="one">%d ta takroriy to‘lov</item>
+        <item quantity="other">%d ta takroriy to‘lov</item>
+    </plurals>
+    <plurals name="cat_usage_templates">
+        <item quantity="one">%d ta shablon</item>
+        <item quantity="other">%d ta shablon</item>
+    </plurals>
+</resources>

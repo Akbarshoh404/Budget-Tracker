@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Transactions list, detail and editor -->
+    <string name="main_filter_all">Все</string>
+    <string name="main_filter_expenses">Расходы</string>
+    <string name="main_filter_income">Доходы</string>
+    <string name="main_filter_transfers">Переводы</string>
+    <string name="main_transactions_title">Операции</string>
+    <string name="main_cd_add_transaction">Добавить операцию</string>
+    <string name="main_cd_prev_month">Предыдущий месяц</string>
+    <string name="main_cd_next_month">Следующий месяц</string>
+    <string name="main_selected_count">Выбрано: %1$d</string>
+    <string name="main_cd_delete_selected">Удалить выбранные</string>
+    <string name="main_cd_clear_selection">Снять выделение</string>
+    <string name="main_cd_sort">Сортировка: %1$s</string>
+    <string name="main_sort_newest">Сначала новые</string>
+    <string name="main_sort_oldest">Сначала старые</string>
+    <string name="main_sort_highest">Сначала крупные</string>
+    <string name="main_sort_lowest">Сначала мелкие</string>
+    <string name="main_tx_empty_title">Нет операций</string>
+    <string name="main_tx_empty_subtitle">%1$s: операций нет</string>
+    <string name="main_tx_deleted">Операция удалена</string>
+    <string name="main_tx_duplicated">Копия добавлена на сегодня</string>
+    <string name="main_tx_saved">Операция сохранена</string>
+    <string name="main_tx_edit_title">Изменить операцию</string>
+    <string name="main_tx_new_title">Новая операция</string>
+    <string name="main_cd_save_template">Сохранить как шаблон</string>
+    <string name="main_template_fallback">Шаблон</string>
+    <string name="main_type_expense">Расход</string>
+    <string name="main_type_income">Доход</string>
+    <string name="main_type_transfer">Перевод</string>
+    <string name="main_cd_clear_amount">Очистить сумму</string>
+    <string name="main_from">Откуда</string>
+    <string name="main_to">Куда</string>
+    <string name="main_chip_new">Новая</string>
+    <string name="main_save_changes">Сохранить изменения</string>
+    <string name="main_delete_tx_title">Удалить операцию?</string>
+    <string name="main_cant_undo">Это действие нельзя отменить.</string>
+    <string name="main_new_category">Новая категория</string>
+    <string name="main_new_tag">Новый тег</string>
+    <string name="main_tx_detail_title">Операция</string>
+    <string name="main_cd_duplicate">Дублировать</string>
+    <string name="main_tx_gone">Возможно, эту операцию удалили</string>
+    <string name="main_search_title">Поиск</string>
+    <string name="main_cd_save_search">Сохранить поиск</string>
+    <string name="main_cd_remove_saved_search">Удалить сохранённый поиск</string>
+    <string name="main_no_matches">Ничего не найдено</string>
+    <string name="main_try_broader">Попробуйте другие фильтры</string>
+    <string name="main_all_wallets">Все кошельки</string>
+    <string name="main_range_all">За всё время</string>
+    <string name="main_range_7d">7 дн.</string>
+    <string name="main_range_30d">30 дн.</string>
+    <string name="main_range_90d">90 дн.</string>
+    <string name="main_type_loan">Долг</string>
+
+    <!-- Add / edit sheet -->
+    <string name="entry_no_wallet">Без кошелька</string>
+    <string name="entry_last_amount">Прошлый раз: %1$s</string>
+    <string name="entry_repeat_last">Повторить: %1$s</string>
+    <string name="entry_rate_line">1 %1$s = %2$s %3$s</string>
+    <string name="entry_received">Получено</string>
+    <string name="entry_received_cd">Полученная сумма. Нажмите, чтобы ввести её на клавиатуре</string>
+    <string name="entry_loan_from_wallet">С кошелька</string>
+    <string name="entry_loan_to_wallet">На кошелёк</string>
+    <string name="entry_loan_currency_hint">Долг будет вестись в выбранной здесь валюте.</string>
+    <string name="entry_split_title">Разделить по категориям</string>
+    <string name="entry_split_rest">Остаток</string>
+    <string name="entry_split_add_part">Добавить часть</string>
+    <string name="entry_split_invalid">У каждой части должна быть своя категория и сумма; вместе они должны быть меньше общей суммы.</string>
+    <string name="entry_split_pick_category">Выберите категорию</string>
+    <string name="entry_split_amount_cd">Сумма части %1$s. Нажмите, чтобы ввести её на клавиатуре</string>
+    <string name="entry_split_remove_cd">Удалить часть</string>
+    <string name="entry_saved">Сохранено</string>
+    <string name="entry_template_saved">Шаблон сохранён</string>
+    <string name="entry_save_add_another">Ещё одну</string>
+    <string name="entry_save_add_another_cd">Сохранить и добавить ещё</string>
+    <string name="sheet_date">Дата</string>
+    <string name="sheet_tags">Теги</string>
+    <string name="sheet_none">Нет</string>
+    <string name="sheet_swap">Поменять местами</string>
+    <string name="sheet_choose_wallet">Выберите кошелёк</string>
+    <string name="tx_name_hint">Название, напр. Кофе в Bon</string>
+    <string name="tx_note_hint">Заметка, напр. Обед с командой</string>
+    <string name="tx_clear_form_cd">Очистить сумму, название, заметку, теги и разделение</string>
+    <string name="tx_date_pick">Выбрать дату…</string>
+    <string name="tx_person_hint">напр. Азиз</string>
+    <string name="tx_category_hint">напр. Продукты</string>
+    <string name="tx_tag_hint">напр. отпуск</string>
+
+    <!-- Search -->
+    <string name="search_placeholder">Поиск, напр. кофе, такси, 50,000</string>
+    <string name="search_start_title">Найдите любую операцию</string>
+    <string name="search_start_body">Введите заметку, получателя, категорию или сумму. Попробуйте &gt;50, &lt;100 или #тег.</string>
+    <string name="search_saved_title">Сохранённые поиски</string>
+    <plurals name="search_results_count">
+        <item quantity="one">%d результат</item>
+        <item quantity="few">%d результата</item>
+        <item quantity="many">%d результатов</item>
+        <item quantity="other">%d результата</item>
+    </plurals>
+
+    <!-- Receipts -->
+    <string name="share_receipts_title">Чеки</string>
+    <string name="share_receipt_add_camera">Сфотографировать чек</string>
+    <string name="share_receipt_add_gallery">Добавить чек из галереи</string>
+    <string name="share_receipt_cd_open">Фото чека %1$d</string>
+    <string name="share_receipt_counter">%1$d / %2$d</string>
+    <string name="share_receipt_delete_title">Удалить это фото?</string>
+    <string name="share_receipt_delete_msg">Фото будет удалено из этой операции.</string>
+    <string name="share_receipt_no_camera">Не найдено приложение камеры</string>
+    <string name="share_receipt_cd_has">Есть фото чека</string>
+
+    <!-- Split with friends -->
+    <string name="share_split_toggle">Разделить с друзьями</string>
+    <string name="share_split_toggle_sub">Ваша доля — расход, доли друзей — их долг вам</string>
+    <string name="share_split_equal">Поровну</string>
+    <string name="share_split_custom">Вручную</string>
+    <string name="share_split_your_share">Ваша доля</string>
+    <string name="share_split_invalid">Доли друзей должны быть больше нуля и оставлять часть счёта вам.</string>
+    <string name="share_split_explain">Весь счёт списывается с кошелька; доли друзей записываются как долг вам.</string>
+    <string name="share_split_remove">Убрать: %1$s</string>
+    <string name="share_split_new_friend_hint">напр. Азиз</string>
+    <string name="share_split_add">Добавить</string>
+    <string name="share_split_title">Разделить с друзьями</string>
+    <string name="share_split_total">Счёт: %1$s</string>
+    <string name="share_split_confirm">Разделить</string>
+    <string name="share_split_action">Разделить с друзьями…</string>
+    <string name="share_split_saved_title">Счёт разделён</string>
+    <string name="share_split_saved_sub">Напомнить друзьям об их доле?</string>
+    <string name="share_split_loan_note">Раздел · %1$s</string>
+</resources>

@@ -23,6 +23,9 @@ import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Backup
+import uz.angrykitten.pulchi.security.AutoBackupError
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Restore
@@ -42,7 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import uz.angrykitten.pulchi.R
 import uz.angrykitten.pulchi.ui.components.PulchiDialog
@@ -70,6 +73,8 @@ fun BackupRestoreScreen(
     var showExportPassphraseDialog by remember { mutableStateOf(false) }
     var exportPassphrase by remember { mutableStateOf("") }
     var restorePassphrase by remember { mutableStateOf("") }
+    var showAutoPassDialog by remember { mutableStateOf(false) }
+    var pickFolderAfterPassphrase by remember { mutableStateOf(false) }
     val shareReportTitle = stringResource(R.string.set_backup_share_report)
 
     val exportLauncher = rememberLauncherForActivityResult(
@@ -210,6 +215,15 @@ fun BackupRestoreScreen(
                 onClick = { showExportPassphraseDialog = true },
                 modifier = Modifier.fillMaxWidth()
             )
+            // Receipt photos are included; say so when they make the file big.
+            val receiptsBytes by viewModel.receiptsBytes.collectAsStateWithLifecycle()
+            if (receiptsBytes > uz.angrykitten.pulchi.data.backup.PulchiBackupManager.RECEIPTS_WARN_BYTES) {
+                Text(
+                    stringResource(R.string.share_backup_receipts_large, receiptsBytes / (1024 * 1024)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = PulchiTheme.colors.warning
+                )
+            }
         }
 
         PulchiSurfaceCard(contentPadding = PaddingValues(vertical = 4.dp)) {
@@ -236,20 +250,48 @@ fun BackupRestoreScreen(
             )
         }
 
+        // Spreadsheet export (CSV / XLSX) of transactions.
+        ExportTransactionsSection()
+
         PulchiSurfaceCard(contentPadding = PaddingValues(vertical = 4.dp)) {
             val autoOn = uiState.autoBackupUri != null
+            val status = uiState.autoBackupStatus
             PulchiSettingsRow(
                 title = stringResource(R.string.set_backup_auto),
                 subtitle = when {
                     !autoOn -> stringResource(R.string.set_backup_auto_off_sub)
-                    uiState.lastAutoBackupMs > 0L -> stringResource(R.string.set_backup_auto_last, formatShortDate(uiState.lastAutoBackupMs))
-                    else -> stringResource(R.string.set_backup_auto_on)
+                    !uiState.autoBackupHasPassphrase || status.lastError == AutoBackupError.NO_PASSPHRASE ->
+                        stringResource(R.string.sec2_auto_failed_no_pass)
+                    status.lastError == AutoBackupError.FOLDER_UNAVAILABLE -> stringResource(R.string.sec2_auto_failed_folder)
+                    status.lastError == AutoBackupError.WRITE_FAILED ->
+                        stringResource(R.string.sec2_auto_failed_write, formatShortDate(status.lastAttemptMs))
+                    status.lastSuccessMs > 0L -> stringResource(R.string.sec2_auto_last_ok, formatShortDate(status.lastSuccessMs))
+                    else -> stringResource(R.string.sec2_auto_pending)
                 },
                 valueText = if (autoOn) stringResource(R.string.set_backup_change) else null,
                 icon = Icons.Rounded.FolderOpen,
-                onClick = { autoBackupFolderLauncher.launch(null) }
+                onClick = {
+                    // Auto-backups are always encrypted: ask for the passphrase first.
+                    if (uiState.autoBackupHasPassphrase) autoBackupFolderLauncher.launch(null)
+                    else { pickFolderAfterPassphrase = true; showAutoPassDialog = true }
+                }
             )
             if (autoOn) {
+                PulchiSettingsRow(
+                    title = stringResource(R.string.sec2_auto_pass_change),
+                    subtitle = stringResource(R.string.sec2_auto_pass_change_sub),
+                    icon = Icons.Rounded.Key,
+                    onClick = { pickFolderAfterPassphrase = false; showAutoPassDialog = true }
+                )
+                if (uiState.autoBackupHasPassphrase) {
+                    PulchiSettingsRow(
+                        title = stringResource(R.string.sec2_auto_run_now),
+                        subtitle = stringResource(R.string.sec2_auto_run_now_sub),
+                        icon = Icons.Rounded.Backup,
+                        showChevron = false,
+                        onClick = { viewModel.runAutoBackupNow() }
+                    )
+                }
                 PulchiSettingsRow(
                     title = stringResource(R.string.set_backup_turn_off),
                     icon = Icons.Rounded.CloudOff,
@@ -260,6 +302,19 @@ fun BackupRestoreScreen(
                 )
             }
         }
+    }
+
+    if (showAutoPassDialog) {
+        AutoBackupPassphraseDialog(
+            onDismiss = { showAutoPassDialog = false },
+            onConfirm = { pass ->
+                showAutoPassDialog = false
+                val pick = pickFolderAfterPassphrase && uiState.autoBackupUri == null
+                viewModel.setAutoBackupPassphrase(pass) {
+                    if (pick) autoBackupFolderLauncher.launch(null)
+                }
+            }
+        )
     }
 
     if (showExportPassphraseDialog) {
@@ -288,6 +343,56 @@ fun BackupRestoreScreen(
         }
     }
 }
+
+/**
+ * Passphrase (twice) for automatic backups, with a clear warning that it is required to
+ * restore them on another phone and cannot be recovered.
+ */
+@Composable
+private fun AutoBackupPassphraseDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+    var pass by remember { mutableStateOf("") }
+    var repeat by remember { mutableStateOf("") }
+    val tooShort = pass.isNotEmpty() && pass.length < AUTO_PASS_MIN
+    val mismatch = repeat.isNotEmpty() && repeat != pass
+    PulchiDialog(
+        title = stringResource(R.string.sec2_auto_pass_title),
+        onDismissRequest = onDismiss,
+        icon = Icons.Rounded.Lock,
+        message = stringResource(R.string.sec2_auto_pass_msg),
+        confirmLabel = stringResource(R.string.set_continue),
+        confirmEnabled = pass.length >= AUTO_PASS_MIN && repeat == pass,
+        onConfirm = { onConfirm(pass) }
+    ) {
+        PulchiTextField(
+            value = pass,
+            onValueChange = { pass = it },
+            label = stringResource(R.string.sec2_auto_pass_label),
+            placeholder = stringResource(R.string.sec2_auto_pass_placeholder),
+            leadingIcon = Icons.Rounded.Lock,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            isError = tooShort,
+            supportingText = if (tooShort) stringResource(R.string.sec2_auto_pass_too_short) else null,
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(10.dp))
+        PulchiTextField(
+            value = repeat,
+            onValueChange = { repeat = it },
+            label = stringResource(R.string.sec2_auto_pass_repeat),
+            leadingIcon = Icons.Rounded.Lock,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            isError = mismatch,
+            supportingText = if (mismatch) stringResource(R.string.sec2_auto_pass_mismatch) else null,
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+private const val AUTO_PASS_MIN = 6
 
 @Composable
 private fun PreviewStat(value: Int, label: String) {

@@ -15,4 +15,13 @@
     <string name="default_name_freelance">Freelance</string>
     <string name="default_name_gift">Gift</string>
     <string name="default_name_cash">Cash</string>
+
+    <!-- Suggested local categories (DefaultData.suggestedCategories) -->
+    <string name="nav_default_groceries">Groceries</string>
+    <string name="nav_default_mobile">Mobile &amp; internet</string>
+    <string name="nav_default_utilities">Utilities</string>
+    <string name="nav_default_rent">Rent</string>
+    <string name="nav_default_kids">Kids</string>
+    <string name="nav_default_celebrations">Celebrations</string>
+    <string name="nav_default_charity">Charity</string>
 </resources>

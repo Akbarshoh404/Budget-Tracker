@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Home-screen widgets -->
+    <string name="widget_description">Today\'s spending, what\'s safe to spend, and quick add</string>
+    <string name="main_widget_today_spend">Spent today</string>
+    <string name="main_widget_budget_used">%1$d%% of monthly budget used</string>
+    <string name="main_widget_today_amount">Today: %1$s</string>
+    <string name="w_today">Today</string>
+    <string name="w_yesterday">Yesterday</string>
+    <string name="w_this_month">This month</string>
+    <string name="w_add_cd">Add transaction</string>
+    <string name="w_spent">spent</string>
+    <string name="w_safe_today">Safe to spend</string>
+    <string name="w_month_spent">Spent this month</string>
+    <string name="w_balance">Balance</string>
+    <string name="w_budget_pct">%1$d%% of budget used</string>
+    <string name="w_no_budget">No budget set</string>
+    <string name="w_recent">Recent</string>
+    <string name="w_recent_empty">No transactions yet. Tap + to add one.</string>
+    <string name="w_desc_today">What you spent today and what\'s safe to spend, with a quick add button</string>
+    <string name="w_desc_month">This month\'s balance, income, expenses and budget</string>
+    <string name="w_desc_recent">Your latest transactions, with a quick add button</string>
+    <string name="w_desc_quick">One tap to add an expense or income</string>
+    <plurals name="w_days_left">
+        <item quantity="one">%d day left</item>
+        <item quantity="other">%d days left</item>
+    </plurals>
+</resources>

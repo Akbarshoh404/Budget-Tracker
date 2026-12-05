@@ -30,6 +30,15 @@ import androidx.annotation.StringRes
 import uz.angrykitten.pulchi.R
 import java.util.Calendar
 import javax.inject.Inject
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import uz.angrykitten.pulchi.security.AutoBackupStatus
+import uz.angrykitten.pulchi.security.SecretCipher
+import uz.angrykitten.pulchi.security.SecurityStateStore
+import uz.angrykitten.pulchi.worker.AutoBackupWorker
+
+private const val AUTO_BACKUP_NOW_WORK = "pulchi_auto_backup_now"
 
 /** Localizable message produced outside composition; resolve with [SetUiText.asString]. */
 sealed interface SetUiText {
@@ -43,7 +52,10 @@ data class BackupRestoreUiState(
     val pendingRestoreBytes: ByteArray? = null,
     val pendingPreview: BackupPreview? = null,
     val statusMessage: SetUiText? = null,
-    val isBusy: Boolean = false
+    val isBusy: Boolean = false,
+    /** Auto-backups are always encrypted with this user passphrase (stored Keystore-wrapped). */
+    val autoBackupHasPassphrase: Boolean = false,
+    val autoBackupStatus: AutoBackupStatus = AutoBackupStatus()
 )
 
 @HiltViewModel
@@ -54,7 +66,9 @@ class BackupRestoreViewModel @Inject constructor(
     private val categoryTagRepository: CategoryTagRepository,
     private val prefs: UserPreferences,
     private val workScheduler: WorkScheduler,
-    private val baseConverter: uz.angrykitten.pulchi.data.fx.BaseCurrencyConverter
+    private val baseConverter: uz.angrykitten.pulchi.data.fx.BaseCurrencyConverter,
+    private val securityStore: SecurityStateStore,
+    private val secretCipher: SecretCipher
 ) : ViewModel() {
 
     private val pendingBytes = MutableStateFlow<ByteArray?>(null)
@@ -62,21 +76,47 @@ class BackupRestoreViewModel @Inject constructor(
     private val statusMsg = MutableStateFlow<SetUiText?>(null)
     private val busy = MutableStateFlow(false)
 
-    val uiState: StateFlow<BackupRestoreUiState> = combine(
+    /** Size of receipt photos a backup includes (agent "share": warning above 50 MB). */
+    val receiptsBytes: StateFlow<Long> = kotlinx.coroutines.flow.flow { emit(backupManager.receiptsBytes()) }
+        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5000), 0L)
+
+    /** Auto-backup settings and their health, from preferences + the secure store. */
+    private data class AutoBackupState(
+        val uri: String?,
+        val lastMs: Long,
+        val hasPassphrase: Boolean,
+        val status: AutoBackupStatus
+    )
+
+    /** In-progress restore / status line driven by this screen. */
+    private class SessionState(
+        val pendingBytes: ByteArray?,
+        val preview: BackupPreview?,
+        val status: SetUiText?,
+        val busy: Boolean
+    )
+
+    private val autoBackupState = combine(
         prefs.autoBackupUri,
         prefs.lastAutoBackupMs,
-        pendingBytes,
-        pendingPreview,
-        statusMsg,
-        busy
-    ) { values ->
+        securityStore.hasAutoBackupPassphrase,
+        securityStore.autoBackupStatus
+    ) { uri, lastMs, hasPassphrase, status -> AutoBackupState(uri, lastMs, hasPassphrase, status) }
+
+    private val sessionState = combine(pendingBytes, pendingPreview, statusMsg, busy) { bytes, preview, status, isBusy ->
+        SessionState(bytes, preview, status, isBusy)
+    }
+
+    val uiState: StateFlow<BackupRestoreUiState> = combine(autoBackupState, sessionState) { auto, session ->
         BackupRestoreUiState(
-            autoBackupUri = values[0] as String?,
-            lastAutoBackupMs = values[1] as Long,
-            pendingRestoreBytes = values[2] as ByteArray?,
-            pendingPreview = values[3] as BackupPreview?,
-            statusMessage = values[4] as SetUiText?,
-            isBusy = values[5] as Boolean
+            autoBackupUri = auto.uri,
+            lastAutoBackupMs = auto.lastMs,
+            pendingRestoreBytes = session.pendingBytes,
+            pendingPreview = session.preview,
+            statusMessage = session.status,
+            isBusy = session.busy,
+            autoBackupHasPassphrase = auto.hasPassphrase,
+            autoBackupStatus = auto.status
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), BackupRestoreUiState())
 
@@ -160,13 +200,38 @@ class BackupRestoreViewModel @Inject constructor(
         }
         prefs.setAutoBackupUri(uri.toString())
         workScheduler.scheduleDailyAutoBackup()
+        runAutoBackupNow(announce = false)
         statusMsg.value = SetUiText.Res(R.string.set_backup_auto_enabled)
     }
 
     fun disableAutoBackup() = viewModelScope.launch {
         prefs.setAutoBackupUri(null)
         workScheduler.cancelDailyAutoBackup()
+        securityStore.setWrappedAutoBackupPassphrase(null)
+        securityStore.clearAutoBackupStatus()
         statusMsg.value = SetUiText.Res(R.string.set_backup_auto_disabled)
+    }
+
+    /** Wraps the passphrase with the Keystore key; it never touches disk in plain text. */
+    fun setAutoBackupPassphrase(passphrase: String, onSaved: () -> Unit = {}) = viewModelScope.launch {
+        runCatching {
+            val wrapped = withContext(Dispatchers.Default) { secretCipher.encrypt(passphrase) }
+            securityStore.setWrappedAutoBackupPassphrase(wrapped)
+        }.onSuccess {
+            statusMsg.value = SetUiText.Res(R.string.sec2_auto_pass_saved)
+            // A backup paused for lack of a passphrase can run right away.
+            if (prefs.autoBackupUri.first() != null) runAutoBackupNow(announce = false)
+            onSaved()
+        }.onFailure { err ->
+            statusMsg.value = SetUiText.Res(R.string.set_backup_export_failed, listOf(err.message.orEmpty()))
+        }
+    }
+
+    /** One-off run of the same worker (encrypted, rotated), e.g. right after enabling. */
+    fun runAutoBackupNow(announce: Boolean = true) {
+        val request = OneTimeWorkRequestBuilder<AutoBackupWorker>().build()
+        WorkManager.getInstance(context).enqueueUniqueWork(AUTO_BACKUP_NOW_WORK, ExistingWorkPolicy.REPLACE, request)
+        if (announce) statusMsg.value = SetUiText.Res(R.string.sec2_auto_run_started)
     }
 
     fun generateMonthlyPdfReport(onUriReady: (Uri) -> Unit) = viewModelScope.launch {

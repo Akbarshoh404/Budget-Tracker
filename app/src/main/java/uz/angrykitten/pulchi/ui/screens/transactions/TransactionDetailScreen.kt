@@ -1,5 +1,6 @@
 package uz.angrykitten.pulchi.ui.screens.transactions
 
+import androidx.core.graphics.toColorInt
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Spacer
@@ -30,6 +31,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -37,7 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.first
 import uz.angrykitten.pulchi.R
@@ -64,6 +66,15 @@ import uz.angrykitten.pulchi.ui.motion.rememberPulchiIntro
 import uz.angrykitten.pulchi.ui.theme.PulchiTheme
 import uz.angrykitten.pulchi.ui.util.displayName
 import uz.angrykitten.pulchi.ui.util.formatShortDate
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.ui.platform.LocalContext
+import uz.angrykitten.pulchi.ui.screens.split.FriendSplitOutcome
+import uz.angrykitten.pulchi.ui.screens.split.SplitRemindDialog
+import uz.angrykitten.pulchi.ui.screens.split.SplitWithFriendsSheet
+import uz.angrykitten.pulchi.ui.screens.split.SplitWithFriendsViewModel
+import uz.angrykitten.pulchi.ui.screens.transactions.entry.ReceiptTarget
+import uz.angrykitten.pulchi.ui.screens.transactions.entry.ReceiptsBlock
+import uz.angrykitten.pulchi.ui.screens.transactions.entry.ReceiptsViewModel
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -72,6 +83,7 @@ fun TransactionDetailScreen(
     onBack: () -> Unit,
     viewModel: TransactionsViewModel = hiltViewModel()
 ) {
+    val pulchiRes = androidx.compose.ui.platform.LocalResources.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = PulchiTheme.colors
 
@@ -81,8 +93,20 @@ fun TransactionDetailScreen(
     var showDeleteDialog by remember { mutableStateOf(false) }
     // Don't flash "not found" during the first lookup.
     var loaded by remember { mutableStateOf(false) }
+    val context = LocalContext.current
 
-    LaunchedEffect(transactionId, showEditSheet) {
+    // Receipt photos + "Split with friends…"
+    val receiptsVm: ReceiptsViewModel = hiltViewModel(key = "receipts_detail")
+    val splitVm: SplitWithFriendsViewModel = hiltViewModel(key = "split_detail")
+    val splitContacts by splitVm.contactNames.collectAsStateWithLifecycle()
+    var showSplitSheet by remember { mutableStateOf(false) }
+    var splitOutcome by remember { mutableStateOf<FriendSplitOutcome?>(null) }
+    var splitVersion by remember { mutableIntStateOf(0) }
+    LaunchedEffect(transactionId) { receiptsVm.bind(ReceiptTarget.Saved(transactionId)) }
+    // The edit sheet may have added / removed photos.
+    LaunchedEffect(showEditSheet) { if (!showEditSheet) receiptsVm.reload() }
+
+    LaunchedEffect(transactionId, showEditSheet, splitVersion) {
         transaction = viewModel.getTransactionById(transactionId)
         loaded = true
         tags = viewModel.getTagsForTransaction(transactionId).first()
@@ -99,7 +123,7 @@ fun TransactionDetailScreen(
     val targetWallet = uiState.wallets.find { it.id == tx?.transferTargetWalletId }
     val categoryColor = remember(category?.colorHex, colors.accentPrimary) {
         category?.let {
-            runCatching { Color(android.graphics.Color.parseColor(it.colorHex)) }.getOrNull()
+            runCatching { Color(it.colorHex.toColorInt()) }.getOrNull()
         } ?: colors.accentPrimary
     }
 
@@ -259,6 +283,23 @@ fun TransactionDetailScreen(
                             }
                         }
                     }
+
+                    // -- Receipts --
+                    PulchiSurfaceCard(
+                        modifier = Modifier.pulchiStaggerIn(2, playIntro),
+                        contentPadding = PaddingValues(16.dp)
+                    ) {
+                        ReceiptsBlock(receiptsVm)
+                    }
+
+                    if (tx.type == TransactionType.EXPENSE) {
+                        PulchiSecondaryButton(
+                            text = stringResource(R.string.share_split_action),
+                            icon = Icons.Rounded.Groups,
+                            onClick = { showSplitSheet = true },
+                            modifier = Modifier.fillMaxWidth().pulchiStaggerIn(3, playIntro)
+                        )
+                    }
                 }
 
                 Row(
@@ -292,6 +333,27 @@ fun TransactionDetailScreen(
             onSaved = { showEditSheet = false },
             viewModel = viewModel
         )
+    }
+
+    if (showSplitSheet && tx != null) {
+        val currency = wallet?.currency ?: uiState.currencySymbol
+        val label = tx.payee.ifBlank { tx.note.ifBlank { category?.let { displayName(it) } ?: pulchiRes.getString(R.string.main_unknown) } }
+        SplitWithFriendsSheet(
+            totalMinor = tx.amountMinor,
+            currency = currency,
+            contacts = splitContacts,
+            onDismiss = { showSplitSheet = false },
+            onConfirm = { result ->
+                showSplitSheet = false
+                splitVm.splitExisting(tx.id, result, currency, label, pulchiRes.getString(R.string.share_split_loan_note, label)) { outcome ->
+                    splitVersion++
+                    splitOutcome = outcome
+                }
+            }
+        )
+    }
+    splitOutcome?.let { outcome ->
+        SplitRemindDialog(outcome = outcome, onDismiss = { splitOutcome = null })
     }
 
     if (showDeleteDialog && tx != null) {

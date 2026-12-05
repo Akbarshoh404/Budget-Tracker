@@ -1,9 +1,6 @@
 package uz.angrykitten.pulchi.worker
 
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.content.Context
-import androidx.core.app.NotificationCompat
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
@@ -41,23 +38,32 @@ class DailyReminderWorker @AssistedInject constructor(
     }
 
     private fun showNotification(context: Context) {
-        val channelId = "flo_reminder"
-        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-
-        val channel = NotificationChannel(
-            channelId,
-            context.getString(R.string.main_notif_channel_reminder),
-            NotificationManager.IMPORTANCE_DEFAULT
-        )
-        nm.createNotificationChannel(channel)
-
-        val notification = NotificationCompat.Builder(context, channelId)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+        val builder = PulchiNotifications.builder(context, PulchiNotifications.CHANNEL_REMINDER)
             .setContentTitle(context.getString(R.string.main_notif_reminder_title))
             .setContentText(context.getString(R.string.main_notif_reminder_body))
-            .setAutoCancel(true)
-            .build()
+            .addAction(0, context.getString(R.string.nav_notif_action_add_expense), addExpenseIntent(context))
+        PulchiNotifications.notify(context, PulchiNotifications.ID_DAILY_REMINDER, builder)
+    }
 
-        nm.notify(1001, notification)
+    /** "Add expense" action: opens the add sheet (after unlock) and clears this reminder. */
+    private fun addExpenseIntent(context: Context): android.app.PendingIntent {
+        val intent = android.content.Intent(context, uz.angrykitten.pulchi.MainActivity::class.java).apply {
+            action = "uz.angrykitten.pulchi.ACTION_QUICK_ADD"
+            flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
+                android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(uz.angrykitten.pulchi.ui.navigation.LaunchRequest.EXTRA_QUICK_ADD_TYPE, "EXPENSE")
+            putExtra(uz.angrykitten.pulchi.ui.navigation.LaunchRequest.EXTRA_DISMISS_NOTIFICATION_ID, PulchiNotifications.ID_DAILY_REMINDER)
+        }
+        return android.app.PendingIntent.getActivity(
+            context,
+            REQUEST_ADD_EXPENSE,
+            intent,
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
+    private companion object {
+        const val REQUEST_ADD_EXPENSE = 1101
     }
 }

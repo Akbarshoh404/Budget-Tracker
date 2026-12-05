@@ -16,8 +16,8 @@ interface CategoryDao {
     @Query("SELECT * FROM categories WHERE id = :id")
     suspend fun getById(id: Long): Category?
 
-    @Query("SELECT COUNT(*) FROM categories")
-    suspend fun count(): Int
+    @Query("SELECT * FROM categories ORDER BY id ASC")
+    suspend fun getAllOnce(): List<Category>
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(category: Category): Long
@@ -30,9 +30,6 @@ interface CategoryDao {
 
     @Delete
     suspend fun delete(category: Category)
-
-    @Query("DELETE FROM categories")
-    suspend fun deleteAll()
 
     // ---- Usage + safe delete (reassigns every reference so nothing is orphaned) ----
 

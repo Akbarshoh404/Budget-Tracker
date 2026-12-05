@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Home -->
+    <string name="safe_to_spend_today">Safe to spend today</string>
+    <string name="total_balance">Total balance</string>
+    <string name="see_all">See all</string>
+    <string name="wallets_title">Wallets</string>
+    <string name="main_greeting_night">Up late</string>
+    <string name="main_greeting_morning">Good morning</string>
+    <string name="main_greeting_afternoon">Good afternoon</string>
+    <string name="main_greeting_evening">Good evening</string>
+    <string name="main_home_greeting_line">%1$s · %2$s</string>
+    <string name="main_home_overview">Overview</string>
+    <string name="main_cd_show_amounts">Show amounts</string>
+    <string name="main_cd_hide_amounts">Hide amounts</string>
+    <string name="main_cd_search">Search</string>
+    <string name="main_balance_this_month">Balance this month</string>
+    <string name="main_flow_in">In</string>
+    <string name="main_flow_out">Out</string>
+    <string name="main_safe_formula">(Budget − spent) ÷ days left</string>
+    <string name="main_recent">Recent</string>
+    <string name="main_home_empty_title">Nothing here yet</string>
+    <string name="main_home_empty_body">Tap + to add your first expense</string>
+    <string name="main_budget_over">Over · %1$d%%</string>
+    <string name="main_budget_close">Near · %1$d%%</string>
+    <string name="main_budget_on_track">On track · %1$d%%</string>
+    <plurals name="main_days_left_in_cycle">
+        <item quantity="one">%d day left in cycle</item>
+        <item quantity="other">%d days left in cycle</item>
+    </plurals>
+    <string name="nav_all_transactions">All transactions</string>
+    <string name="nav_open_budgets">Open budgets</string>
+    <string name="nav_set_budget">Budget</string>
+    <string name="nav_manage_wallets">Manage wallets</string>
+</resources>

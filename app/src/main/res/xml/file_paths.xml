@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
     <cache-path name="flo_exports" path="." />
+    <!-- Camera writes receipt photos here (TakePicture); they are compressed into files/receipts. -->
+    <cache-path name="receipt_capture" path="receipt_capture/" />
 </paths>

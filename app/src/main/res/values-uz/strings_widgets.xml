@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Home-screen widgets -->
+    <string name="widget_description">Bugungi xarajat, sarflash mumkin bo‘lgan summa va tezkor qo‘shish</string>
+    <string name="main_widget_today_spend">Bugungi xarajat</string>
+    <string name="main_widget_budget_used">Byudjetning %1$d%% qismi sarflandi</string>
+    <string name="main_widget_today_amount">Bugun: %1$s</string>
+    <string name="w_today">Bugun</string>
+    <string name="w_yesterday">Kecha</string>
+    <string name="w_this_month">Shu oy</string>
+    <string name="w_add_cd">Tranzaksiya qo‘shish</string>
+    <string name="w_spent">sarflandi</string>
+    <string name="w_safe_today">Sarflash mumkin</string>
+    <string name="w_month_spent">Shu oy sarflandi</string>
+    <string name="w_balance">Balans</string>
+    <string name="w_budget_pct">Byudjetning %1$d%% qismi ishlatildi</string>
+    <string name="w_no_budget">Byudjet belgilanmagan</string>
+    <string name="w_recent">So‘nggilar</string>
+    <string name="w_recent_empty">Hali tranzaksiyalar yo‘q. Qo‘shish uchun + ni bosing.</string>
+    <string name="w_desc_today">Bugungi xarajat va sarflash mumkin bo‘lgan summa, tezkor qo‘shish tugmasi bilan</string>
+    <string name="w_desc_month">Shu oydagi balans, daromad, xarajat va byudjet</string>
+    <string name="w_desc_recent">So‘nggi tranzaksiyalar va tezkor qo‘shish tugmasi</string>
+    <string name="w_desc_quick">Xarajat yoki daromadni bir bosishda qo‘shing</string>
+    <plurals name="w_days_left">
+        <item quantity="one">%d kun qoldi</item>
+        <item quantity="other">%d kun qoldi</item>
+    </plurals>
+</resources>

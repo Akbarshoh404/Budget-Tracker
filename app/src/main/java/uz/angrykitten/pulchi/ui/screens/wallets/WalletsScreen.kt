@@ -5,6 +5,10 @@
 
 package uz.angrykitten.pulchi.ui.screens.wallets
 
+import androidx.core.graphics.toColorInt
+import uz.angrykitten.pulchi.ui.util.cleanSignedAmountInput
+import uz.angrykitten.pulchi.ui.util.parseSignedAmountMinor
+import uz.angrykitten.pulchi.ui.util.signedPlainAmount
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -73,7 +77,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import uz.angrykitten.pulchi.R
@@ -105,12 +109,9 @@ import uz.angrykitten.pulchi.ui.components.PulchiSwipeActions
 import uz.angrykitten.pulchi.ui.components.PulchiSwitch
 import uz.angrykitten.pulchi.ui.components.PulchiTextField
 import uz.angrykitten.pulchi.ui.components.PulchiToastHost
-import uz.angrykitten.pulchi.ui.components.cleanAmountInput
-import uz.angrykitten.pulchi.ui.components.parseAmountMinor
 import uz.angrykitten.pulchi.ui.components.privacyRedact
 import uz.angrykitten.pulchi.ui.components.swipeDeleteAction
 import uz.angrykitten.pulchi.ui.components.swipeEditAction
-import uz.angrykitten.pulchi.ui.components.toInputString
 import uz.angrykitten.pulchi.ui.glass.GlassShapes
 import uz.angrykitten.pulchi.ui.glass.glass
 import uz.angrykitten.pulchi.ui.motion.LocalPulchiHaptics
@@ -135,7 +136,7 @@ private fun walletIconKey(wallet: Wallet?): String {
 }
 
 private fun walletColor(wallet: Wallet, fallback: Color): Color =
-    runCatching { Color(android.graphics.Color.parseColor(wallet.colorHex)) }.getOrDefault(fallback)
+    runCatching { Color(wallet.colorHex.toColorInt()) }.getOrDefault(fallback)
 
 @StringRes
 private fun WalletType.labelRes(): Int = when (this) {
@@ -143,23 +144,6 @@ private fun WalletType.labelRes(): Int = when (this) {
     WalletType.CARD -> R.string.set_wallet_type_card
     WalletType.SAVINGS -> R.string.set_wallet_type_savings
     WalletType.CUSTOM -> R.string.set_wallet_type_custom
-}
-
-/** Raw amount text that may be negative (balances can be overdrawn): "-1250000.5". */
-private fun cleanSignedAmount(raw: String): String {
-    val negative = raw.trimStart().startsWith("-")
-    val body = cleanAmountInput(raw)
-    return if (negative) "-$body" else body
-}
-
-/** Pre-fill text for a (possibly negative) minor amount; blank for zero so the placeholder shows. */
-private fun signedInputString(minor: Long): String =
-    if (minor < 0) "-" + Money(-minor).toInputString() else Money(minor).toInputString()
-
-private fun parseSignedMinor(raw: String): Long {
-    val t = raw.trim()
-    if (t == "-" || t.isEmpty()) return 0L
-    return parseAmountMinor(t)
 }
 
 @Composable
@@ -378,9 +362,9 @@ fun WalletsScreen(
         var icon by remember(target) { mutableStateOf(walletIconKey(target)) }
         var type by remember(target) { mutableStateOf(target?.type ?: WalletType.CARD) }
         var currency by remember(target) { mutableStateOf(target?.currency ?: uiState.baseCurrency) }
-        var startText by remember(target) { mutableStateOf(signedInputString(target?.startingBalanceMinor ?: 0L)) }
+        var startText by remember(target) { mutableStateOf(signedPlainAmount(target?.startingBalanceMinor ?: 0L)) }
         var currentText by remember(target) {
-            mutableStateOf(signedInputString((target?.startingBalanceMinor ?: 0L) + movementsMinor))
+            mutableStateOf(signedPlainAmount((target?.startingBalanceMinor ?: 0L) + movementsMinor))
         }
         var rateText by remember(target) { mutableStateOf(target?.exchangeRateToBase?.let { FxFormat.rateInput(it) } ?: "") }
         var autoRate by remember(target) { mutableStateOf(target == null || target.id !in uiState.manualRateWalletIds) }
@@ -437,8 +421,8 @@ fun WalletsScreen(
                         BalanceField(
                             value = currentText,
                             onValueChange = { v ->
-                                currentText = cleanSignedAmount(v)
-                                startText = signedInputString(parseSignedMinor(currentText) - movementsMinor)
+                                currentText = cleanSignedAmountInput(v)
+                                startText = signedPlainAmount(parseSignedAmountMinor(currentText) - movementsMinor)
                             },
                             label = stringResource(R.string.wallets2_current_balance, currency),
                             note = stringResource(R.string.wallets2_current_balance_note)
@@ -447,8 +431,8 @@ fun WalletsScreen(
                     BalanceField(
                         value = startText,
                         onValueChange = { v ->
-                            startText = cleanSignedAmount(v)
-                            currentText = signedInputString(parseSignedMinor(startText) + movementsMinor)
+                            startText = cleanSignedAmountInput(v)
+                            currentText = signedPlainAmount(parseSignedAmountMinor(startText) + movementsMinor)
                         },
                         label = stringResource(R.string.set_wallet_starting_balance, currency),
                         note = stringResource(R.string.wallets2_starting_balance_note)
@@ -506,12 +490,12 @@ fun WalletsScreen(
                                 } else {
                                     name.trim()
                                 }
-                                val startMinor = parseSignedMinor(startText)
+                                val startMinor = parseSignedAmountMinor(startText)
                                 val liveRate = viewModel.liveRate(currency, uiState.baseCurrency)
                                 val useAuto = autoRate && liveRate != null
                                 val rate = when {
                                     currency == uiState.baseCurrency -> 1.0
-                                    useAuto -> liveRate!!
+                                    useAuto -> liveRate
                                     else -> rateText.toDoubleOrNull()?.takeIf { it > 0.0 } ?: liveRate ?: 1.0
                                 }
                                 val iconKey = icon.ifBlank { DEFAULT_WALLET_ICON }
@@ -581,7 +565,7 @@ fun WalletsScreen(
             return@let
         }
         val w = item.wallet
-        var text by remember(id) { mutableStateOf(signedInputString(item.balanceMinor)) }
+        var text by remember(id) { mutableStateOf(signedPlainAmount(item.balanceMinor)) }
         PulchiBottomSheet(onDismissRequest = { adjustingWalletId = null }) {
             SheetFadeIn {
                 Column(
@@ -605,14 +589,14 @@ fun WalletsScreen(
                     }
                     BalanceField(
                         value = text,
-                        onValueChange = { text = cleanSignedAmount(it) },
+                        onValueChange = { text = cleanSignedAmountInput(it) },
                         label = stringResource(R.string.wallets2_current_balance, w.currency),
                         note = stringResource(R.string.wallets2_current_balance_note)
                     )
                     PulchiPrimaryButton(
                         text = stringResource(R.string.action_save),
                         onClick = {
-                            val targetMinor = parseSignedMinor(text)
+                            val targetMinor = parseSignedAmountMinor(text)
                             if (targetMinor != item.balanceMinor) {
                                 viewModel.setCurrentBalance(id, targetMinor)
                                 toast(balanceUpdatedMsg)

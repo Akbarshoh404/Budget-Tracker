@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Transactions list, detail and editor -->
+    <string name="main_filter_all">Barchasi</string>
+    <string name="main_filter_expenses">Xarajatlar</string>
+    <string name="main_filter_income">Daromadlar</string>
+    <string name="main_filter_transfers">O‘tkazmalar</string>
+    <string name="main_transactions_title">Amallar</string>
+    <string name="main_cd_add_transaction">Amal qo‘shish</string>
+    <string name="main_cd_prev_month">Oldingi oy</string>
+    <string name="main_cd_next_month">Keyingi oy</string>
+    <string name="main_selected_count">%1$d ta tanlandi</string>
+    <string name="main_cd_delete_selected">Tanlanganlarni o‘chirish</string>
+    <string name="main_cd_clear_selection">Tanlovni bekor qilish</string>
+    <string name="main_cd_sort">Saralash: %1$s</string>
+    <string name="main_sort_newest">Avval yangilari</string>
+    <string name="main_sort_oldest">Avval eskilari</string>
+    <string name="main_sort_highest">Avval kattalari</string>
+    <string name="main_sort_lowest">Avval kichiklari</string>
+    <string name="main_tx_empty_title">Amallar yo‘q</string>
+    <string name="main_tx_empty_subtitle">%1$s: amallar yo‘q</string>
+    <string name="main_tx_deleted">Amal o‘chirildi</string>
+    <string name="main_tx_duplicated">Nusxasi bugunga qo‘shildi</string>
+    <string name="main_tx_saved">Amal saqlandi</string>
+    <string name="main_tx_edit_title">Amalni tahrirlash</string>
+    <string name="main_tx_new_title">Yangi amal</string>
+    <string name="main_cd_save_template">Shablon sifatida saqlash</string>
+    <string name="main_template_fallback">Shablon</string>
+    <string name="main_type_expense">Xarajat</string>
+    <string name="main_type_income">Daromad</string>
+    <string name="main_type_transfer">O‘tkazma</string>
+    <string name="main_cd_clear_amount">Summani tozalash</string>
+    <string name="main_from">Qayerdan</string>
+    <string name="main_to">Qayerga</string>
+    <string name="main_chip_new">Yangi</string>
+    <string name="main_save_changes">O‘zgarishlarni saqlash</string>
+    <string name="main_delete_tx_title">Amal o‘chirilsinmi?</string>
+    <string name="main_cant_undo">Buni bekor qilib bo‘lmaydi.</string>
+    <string name="main_new_category">Yangi toifa</string>
+    <string name="main_new_tag">Yangi teg</string>
+    <string name="main_tx_detail_title">Amal</string>
+    <string name="main_cd_duplicate">Nusxalash</string>
+    <string name="main_tx_gone">Bu amal o‘chirilgan bo‘lishi mumkin</string>
+    <string name="main_search_title">Qidiruv</string>
+    <string name="main_cd_save_search">Qidiruvni saqlash</string>
+    <string name="main_cd_remove_saved_search">Saqlangan qidiruvni o‘chirish</string>
+    <string name="main_no_matches">Hech narsa topilmadi</string>
+    <string name="main_try_broader">Boshqa filtrlarni sinab ko‘ring</string>
+    <string name="main_all_wallets">Barcha hamyonlar</string>
+    <string name="main_range_all">Butun davr</string>
+    <string name="main_range_7d">7 kun</string>
+    <string name="main_range_30d">30 kun</string>
+    <string name="main_range_90d">90 kun</string>
+    <string name="main_type_loan">Qarz</string>
+
+    <!-- Add / edit sheet -->
+    <string name="entry_no_wallet">Hamyonsiz</string>
+    <string name="entry_last_amount">Oxirgi: %1$s</string>
+    <string name="entry_repeat_last">Takrorlash: %1$s</string>
+    <string name="entry_rate_line">1 %1$s = %2$s %3$s</string>
+    <string name="entry_received">Qabul qilindi</string>
+    <string name="entry_received_cd">Qabul qilingan summa. Klaviaturada kiritish uchun bosing</string>
+    <string name="entry_loan_from_wallet">Hamyondan</string>
+    <string name="entry_loan_to_wallet">Hamyonga</string>
+    <string name="entry_loan_currency_hint">Qarz shu yerda tanlangan valyutada yuritiladi.</string>
+    <string name="entry_split_title">Toifalarga bo\'lish</string>
+    <string name="entry_split_rest">Qoldiq</string>
+    <string name="entry_split_add_part">Qism qo\'shish</string>
+    <string name="entry_split_invalid">Har bir qismning o\'z toifasi va summasi bo\'lishi kerak; birgalikda ular umumiy summadan kam bo\'lishi kerak.</string>
+    <string name="entry_split_pick_category">Toifani tanlang</string>
+    <string name="entry_split_amount_cd">Qism summasi %1$s. Klaviaturada kiritish uchun bosing</string>
+    <string name="entry_split_remove_cd">Qismni o\'chirish</string>
+    <string name="entry_saved">Saqlandi</string>
+    <string name="entry_template_saved">Shablon saqlandi</string>
+    <string name="entry_save_add_another">Yana biri</string>
+    <string name="entry_save_add_another_cd">Saqlash va yana qo\'shish</string>
+    <string name="sheet_date">Sana</string>
+    <string name="sheet_tags">Teglar</string>
+    <string name="sheet_none">Yo‘q</string>
+    <string name="sheet_swap">Hamyonlarni almashtirish</string>
+    <string name="sheet_choose_wallet">Hamyonni tanlang</string>
+    <string name="tx_name_hint">Nomi, masalan: Bon’da qahva</string>
+    <string name="tx_note_hint">Izoh, masalan: Jamoa bilan tushlik</string>
+    <string name="tx_clear_form_cd">Summa, nom, izoh, teglar va bo‘lishni tozalash</string>
+    <string name="tx_date_pick">Sanani tanlash…</string>
+    <string name="tx_person_hint">masalan: Aziz</string>
+    <string name="tx_category_hint">masalan: Oziq-ovqat</string>
+    <string name="tx_tag_hint">masalan: ta’til</string>
+
+    <!-- Search -->
+    <string name="search_placeholder">Qidirish, masalan: kofe, taksi, 50,000</string>
+    <string name="search_start_title">Istalgan amalni toping</string>
+    <string name="search_start_body">Izoh, oluvchi, kategoriya yoki summani kiriting. &gt;50, &lt;100 yoki #teg ni sinab ko‘ring.</string>
+    <string name="search_saved_title">Saqlangan qidiruvlar</string>
+    <plurals name="search_results_count">
+        <item quantity="one">%d ta natija</item>
+        <item quantity="other">%d ta natija</item>
+    </plurals>
+
+    <!-- Receipts -->
+    <string name="share_receipts_title">Cheklar</string>
+    <string name="share_receipt_add_camera">Chekni suratga olish</string>
+    <string name="share_receipt_add_gallery">Galereyadan chek qo‘shish</string>
+    <string name="share_receipt_cd_open">Chek surati %1$d</string>
+    <string name="share_receipt_counter">%1$d / %2$d</string>
+    <string name="share_receipt_delete_title">Bu surat o‘chirilsinmi?</string>
+    <string name="share_receipt_delete_msg">Surat bu amaliyotdan olib tashlanadi.</string>
+    <string name="share_receipt_no_camera">Kamera ilovasi topilmadi</string>
+    <string name="share_receipt_cd_has">Chek surati bor</string>
+
+    <!-- Split with friends -->
+    <string name="share_split_toggle">Do‘stlar bilan bo‘lish</string>
+    <string name="share_split_toggle_sub">Sizning ulushingiz xarajat, do‘stlarniki sizga qarz bo‘ladi</string>
+    <string name="share_split_equal">Teng</string>
+    <string name="share_split_custom">Qo‘lda</string>
+    <string name="share_split_your_share">Sizning ulushingiz</string>
+    <string name="share_split_invalid">Do‘stlar ulushi noldan katta bo‘lishi va hisobning bir qismi sizga qolishi kerak.</string>
+    <string name="share_split_explain">Butun hisob hamyondan chiqadi; do‘stlar ulushi sizga qarz sifatida yoziladi.</string>
+    <string name="share_split_remove">Olib tashlash: %1$s</string>
+    <string name="share_split_new_friend_hint">masalan, Aziz</string>
+    <string name="share_split_add">Qo‘shish</string>
+    <string name="share_split_title">Do‘stlar bilan bo‘lish</string>
+    <string name="share_split_total">Hisob: %1$s</string>
+    <string name="share_split_confirm">Bo‘lish</string>
+    <string name="share_split_action">Do‘stlar bilan bo‘lish…</string>
+    <string name="share_split_saved_title">Hisob bo‘lindi</string>
+    <string name="share_split_saved_sub">Do‘stlaringizga ulushini eslatasizmi?</string>
+    <string name="share_split_loan_note">Bo‘lish · %1$s</string>
+</resources>

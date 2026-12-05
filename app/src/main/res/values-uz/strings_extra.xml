@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- Chart legend label (nominative), separate from st_last_week used inside "%1$d%% vs …". -->
-    <string name="st_last_week_legend">O‘tgan hafta</string>
-</resources>

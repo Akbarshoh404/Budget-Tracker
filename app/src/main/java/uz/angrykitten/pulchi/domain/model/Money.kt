@@ -1,5 +1,6 @@
 package uz.angrykitten.pulchi.domain.model
 
+import uz.angrykitten.pulchi.data.fx.FxCurrencies
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.DecimalFormat
@@ -50,14 +51,19 @@ data class CurrencySpec(
 
 object MoneyFormatter {
 
-    fun specFor(currencySymbol: String): CurrencySpec = when (currencySymbol.uppercase(Locale.ROOT)) {
-        "UZS" -> CurrencySpec("UZS", decimals = 0, prefixSymbol = false, groupingSeparator = ',')
-        "₸" -> CurrencySpec("₸", decimals = 0, prefixSymbol = false, groupingSeparator = ',')
-        "₩" -> CurrencySpec("₩", decimals = 0, prefixSymbol = true, groupingSeparator = ',')
-        "¥" -> CurrencySpec("¥", decimals = 0, prefixSymbol = true, groupingSeparator = ',')
-        "€" -> CurrencySpec("€", decimals = 2, prefixSymbol = true, groupingSeparator = ',')
-        "£" -> CurrencySpec("£", decimals = 2, prefixSymbol = true, groupingSeparator = ',')
-        else -> CurrencySpec(currencySymbol, decimals = 2, prefixSymbol = true, groupingSeparator = ',')
+    /**
+     * Display rules for a stored currency symbol, from the single registry ([FxCurrencies]).
+     * Unknown symbols get 2 decimals with the symbol in front. Grouping is always a comma.
+     */
+    fun specFor(currencySymbol: String): CurrencySpec {
+        val entry = FxCurrencies.find(currencySymbol)
+        val symbol = if (entry != null && entry.symbol.equals(currencySymbol.trim(), ignoreCase = true)) entry.symbol else currencySymbol
+        return CurrencySpec(
+            symbol = symbol,
+            decimals = entry?.decimals ?: 2,
+            prefixSymbol = entry?.prefixSymbol ?: true,
+            groupingSeparator = ','
+        )
     }
 
     fun format(money: Money, currencySymbol: String, showPlus: Boolean = false): String {

@@ -1,5 +1,6 @@
 package uz.angrykitten.pulchi.ui.screens.goals
 
+import androidx.core.graphics.toColorInt
 import uz.angrykitten.pulchi.ui.motion.pulchiAnimateItem
 import uz.angrykitten.pulchi.ui.motion.pulchiStaggerIn
 import uz.angrykitten.pulchi.ui.motion.rememberPulchiIntro
@@ -54,7 +55,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import uz.angrykitten.pulchi.domain.model.Category
@@ -79,13 +80,13 @@ import uz.angrykitten.pulchi.ui.components.PulchiSurfaceCard
 import uz.angrykitten.pulchi.ui.components.PulchiSwipeAction
 import uz.angrykitten.pulchi.ui.components.PulchiSwipeActions
 import uz.angrykitten.pulchi.ui.components.PulchiToastHost
-import uz.angrykitten.pulchi.ui.components.cleanAmountInput
-import uz.angrykitten.pulchi.ui.components.parseAmountMinor
+import uz.angrykitten.pulchi.ui.util.cleanAmountInput
+import uz.angrykitten.pulchi.ui.util.parseAmountMinor
 import uz.angrykitten.pulchi.ui.components.privacyRedact
 import uz.angrykitten.pulchi.ui.components.showUndoToast
 import uz.angrykitten.pulchi.ui.components.swipeDeleteAction
 import uz.angrykitten.pulchi.ui.components.swipeEditAction
-import uz.angrykitten.pulchi.ui.components.toInputString
+import uz.angrykitten.pulchi.ui.util.toInputString
 import uz.angrykitten.pulchi.ui.screens.recurring.AddEditRecurringSheet
 import uz.angrykitten.pulchi.ui.screens.recurring.RecurringItemCard
 import uz.angrykitten.pulchi.ui.util.ThousandsSeparatorTransformation
@@ -104,6 +105,9 @@ import uz.angrykitten.pulchi.ui.screens.goals.debt.personKey
 import uz.angrykitten.pulchi.ui.screens.goals.debt.groupLoanPeople
 import uz.angrykitten.pulchi.ui.screens.goals.debt.lendBorrowItems
 import uz.angrykitten.pulchi.ui.screens.goals.savings.AddEditSavingsGoalSheet
+import uz.angrykitten.pulchi.ui.screens.goals.debt.LoanEntryEditorSheet
+import uz.angrykitten.pulchi.ui.screens.goals.debt.RecordLoanPaymentDialog
+import uz.angrykitten.pulchi.ui.screens.goals.debt.RepayPersonDialog
 import uz.angrykitten.pulchi.ui.theme.PulchiTheme
 import uz.angrykitten.pulchi.ui.theme.pulchiOutlinedTextFieldColors
 import uz.angrykitten.pulchi.ui.util.formatShortDate
@@ -112,17 +116,22 @@ import kotlin.math.sin
 
 @Composable
 fun GoalsScreen(
-    onNavigateSavings: () -> Unit = {},
-    onNavigateDebt: () -> Unit = {},
     onNavigateRecurring: () -> Unit = {},
+    /** Deep-link tab (e.g. Loans from a loan reminder); [onRequestedTabShown] clears it. */
+    requestedTab: GoalsTab? = null,
+    onRequestedTabShown: () -> Unit = {},
     viewModel: GoalsViewModel = hiltViewModel()
 ) {
+    val pulchiRes = androidx.compose.ui.platform.LocalResources.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val playIntro = rememberPulchiIntro()
     val colors = PulchiTheme.colors
     val haptics = LocalPulchiHaptics.current
 
     var selectedTab by remember { mutableStateOf(GoalsTab.SAVINGS) }
+    androidx.compose.runtime.LaunchedEffect(requestedTab) {
+        requestedTab?.let { selectedTab = it; onRequestedTabShown() }
+    }
     var editingGoal by remember { mutableStateOf<SavingsGoal?>(null) }
     var showAddGoal by remember { mutableStateOf(false) }
     var depositTarget by remember { mutableStateOf<SavingsGoal?>(null) }
@@ -137,9 +146,11 @@ fun GoalsScreen(
     var personEditor by remember { mutableStateOf<LoanPerson?>(null) }
     var showNewPerson by remember { mutableStateOf(false) }
     var repayPerson by remember { mutableStateOf<LoanPerson?>(null) }
-    val loanPeople = remember(uiState.debts, uiState.contacts, uiState.loanEvents) {
-        groupLoanPeople(uiState.debts, uiState.contacts, uiState.loanEvents)
-    }
+    var editingEntry by remember { mutableStateOf<uz.angrykitten.pulchi.domain.model.LoanEvent?>(null) }
+    var remindPerson by remember { mutableStateOf<LoanPerson?>(null) }
+    // Per-currency balances, base totals and overdue flags come from the ViewModel.
+    val loanPeople = uiState.loanPeople
+    val base = uiState.currencySymbol
 
     var activeMilestone by remember { mutableStateOf<MilestoneEvent?>(null) }
     var editingRecurring by remember { mutableStateOf<RecurringTransaction?>(null) }
@@ -151,14 +162,14 @@ fun GoalsScreen(
 
     fun deleteGoalWithUndo(goal: SavingsGoal) {
         viewModel.deleteGoal(goal) {
-            scope.showUndoToast(snackbarHostState, context.getString(R.string.list_item_deleted, goal.name), undoLabel) {
+            scope.showUndoToast(snackbarHostState, pulchiRes.getString(R.string.list_item_deleted, goal.name), undoLabel) {
                 viewModel.restoreGoal(goal)
             }
         }
     }
     fun deleteRecurringWithUndo(r: RecurringTransaction) {
         viewModel.deleteRecurring(r) {
-            scope.showUndoToast(snackbarHostState, context.getString(R.string.list_deleted), undoLabel) {
+            scope.showUndoToast(snackbarHostState, pulchiRes.getString(R.string.list_deleted), undoLabel) {
                 viewModel.restoreRecurring(r)
             }
         }
@@ -167,11 +178,11 @@ fun GoalsScreen(
         scope.showUndoToast(snackbarHostState, message, undoLabel) { viewModel.restoreLoans(snapshot) }
     }
     fun deleteDebtWithUndo(debt: Debt) {
-        viewModel.deleteDebtUndoable(debt, undoLoans(context.getString(R.string.list_loan_deleted)))
+        viewModel.deleteDebtUndoable(debt, undoLoans(pulchiRes.getString(R.string.list_loan_deleted)))
     }
     fun deletePersonWithUndo(person: LoanPerson) {
         if (openPersonKey == person.key) openPersonKey = null
-        viewModel.deleteContactUndoable(person.key, undoLoans(context.getString(R.string.list_item_deleted, person.name)))
+        viewModel.deleteContactUndoable(person.key, undoLoans(pulchiRes.getString(R.string.list_item_deleted, person.name)))
     }
 
     LaunchedEffect(Unit) {
@@ -186,7 +197,7 @@ fun GoalsScreen(
     Scaffold(
         containerColor = Color.Transparent,
         // Lifted above the floating tab bar.
-        snackbarHost = { PulchiToastHost(snackbarHostState, modifier = Modifier.padding(bottom = 92.dp)) }
+        snackbarHost = { PulchiToastHost(snackbarHostState, modifier = Modifier.padding(bottom = uz.angrykitten.pulchi.ui.components.PulchiInsets.ToastAboveTabBar)) }
     ) { padding ->
         Box(
             modifier = Modifier
@@ -195,7 +206,7 @@ fun GoalsScreen(
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 112.dp),
+                contentPadding = PaddingValues(start = uz.angrykitten.pulchi.ui.components.PulchiInsets.ScreenHorizontal, end = uz.angrykitten.pulchi.ui.components.PulchiInsets.ScreenHorizontal, top = uz.angrykitten.pulchi.ui.components.PulchiInsets.TabScreenTop, bottom = uz.angrykitten.pulchi.ui.components.PulchiInsets.TabScreenBottom),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 item(key = "goals_header") {
@@ -245,13 +256,10 @@ fun GoalsScreen(
 
                 when (selectedTab) {
                     GoalsTab.SAVINGS -> {
-                        val totalSaved = uiState.savingsGoals.sumOf { it.savedAmountMinor }
-                        val totalTarget = uiState.savingsGoals.sumOf { it.targetAmountMinor }
-                        val overallProgress = if (totalTarget > 0L) {
-                            (totalSaved.toFloat() / totalTarget.toFloat()).coerceIn(0f, 1f)
-                        } else 0f
+                        // Totals in the base currency (each goal converted from its own currency).
+                        val totals = uiState.savingsTotals
 
-                        if (uiState.savingsGoals.isEmpty()) {
+                        if (uiState.goalViews.isEmpty()) {
                             item(key = "goals_empty") {
                                 Box(pulchiAnimateItem().pulchiStaggerIn(2, playIntro)) {
                                     PulchiEmptyState(
@@ -270,19 +278,21 @@ fun GoalsScreen(
                             item(key = "goals_summary") {
                                 Box(pulchiAnimateItem().pulchiStaggerIn(3, playIntro)) {
                                     SavingsSummaryCard(
-                                        totalSavedMinor = totalSaved,
-                                        totalTargetMinor = totalTarget,
-                                        goalCount = uiState.savingsGoals.size,
-                                        progress = overallProgress,
-                                        currencySymbol = uiState.currencySymbol
+                                        totalSavedMinor = totals.savedBaseMinor,
+                                        totalTargetMinor = totals.targetBaseMinor,
+                                        goalCount = totals.count,
+                                        progress = totals.progress,
+                                        currencySymbol = base,
+                                        privacyMasked = uiState.privacyMasked
                                     )
                                 }
                             }
-                            items(uiState.savingsGoals, key = { "goal_${it.id}" }) { goal ->
-                                Box(pulchiAnimateItem().pulchiStaggerIn(4 + uiState.savingsGoals.indexOf(goal), playIntro)) {
+                            items(uiState.goalViews, key = { "goal_${it.goal.id}" }) { view ->
+                                val goal = view.goal
+                                Box(pulchiAnimateItem().pulchiStaggerIn(4 + uiState.goalViews.indexOf(view), playIntro)) {
                                     SavingsGoalCard(
-                                        goal = goal,
-                                        currencySymbol = uiState.currencySymbol,
+                                        view = view,
+                                        baseCurrency = base,
                                         privacyMasked = uiState.privacyMasked,
                                         onDeposit = { depositTarget = goal },
                                         onEdit = {
@@ -307,7 +317,9 @@ fun GoalsScreen(
                             onAddLoan = { editingDebt = null; prefillName = ""; prefillDirection = null; showAddDebt = true },
                             privacyMasked = uiState.privacyMasked,
                             onEditPerson = { personEditor = it },
-                            onDeletePerson = { deletePersonWithUndo(it) }
+                            onDeletePerson = { deletePersonWithUndo(it) },
+                            totals = uiState.loanTotals,
+                            onRemindPerson = { remindPerson = it }
                         )
                     }
 
@@ -349,10 +361,14 @@ fun GoalsScreen(
                             items(uiState.recurring, key = { "rec_${it.id}" }) { r ->
                                 Box(pulchiAnimateItem().pulchiStaggerIn(4 + uiState.recurring.indexOf(r), playIntro)) {
                                     val cat = uiState.categories.find { it.id == r.categoryId }
+                                    val fx = uiState.fx
+                                    // Each item in its wallet's currency; "≈ base" when that differs.
+                                    val itemCurrency = fx?.let { recurringCurrency(r, it) } ?: base
                                     RecurringItemCard(
                                         item = r,
                                         category = cat,
-                                        currencySymbol = uiState.currencySymbol,
+                                        currencySymbol = itemCurrency,
+                                        approxBase = fx?.let { approxInBase(r.amountMinor, itemCurrency, base, it.toBaseMinor(r.amountMinor, r.walletId)) },
                                         privacyMasked = uiState.privacyMasked,
                                         onPauseToggle = { viewModel.togglePauseRecurring(r) },
                                         onSkipNext = { viewModel.skipNextOccurrence(r) },
@@ -384,7 +400,9 @@ fun GoalsScreen(
                 showAddGoal = false
             },
             onDelete = editingGoal?.let { g -> { deleteGoalWithUndo(g); showAddGoal = false } },
-            onDismiss = { showAddGoal = false }
+            onDismiss = { showAddGoal = false },
+            baseCurrency = base,
+            wallets = uiState.wallets
         )
     }
 
@@ -399,7 +417,21 @@ fun GoalsScreen(
             onDismiss = { showAddDebt = false },
             initialName = prefillName,
             initialDirection = prefillDirection,
-            knownPeople = loanPeople.map { it.name }
+            knownPeople = loanPeople.map { it.name },
+            baseCurrency = base,
+            wallets = uiState.wallets,
+            onRecordNew = { input ->
+                viewModel.recordLoan(
+                    personName = input.name,
+                    direction = input.direction,
+                    amountMinor = input.amountMinor,
+                    dueDate = input.dueDate,
+                    note = input.note,
+                    currency = input.currency,
+                    walletId = input.walletId
+                )
+                showAddDebt = false
+            }
         )
     }
 
@@ -416,16 +448,25 @@ fun GoalsScreen(
                 prefillDirection = dir
                 showAddDebt = true
             },
-            onRepay = if (person.netMinor != 0L) ({ repayPerson = person }) else null,
+            onRepay = if (!person.settled) ({ repayPerson = person }) else null,
             onEditPerson = { personEditor = person },
             onDismiss = { openPersonKey = null },
             privacyMasked = uiState.privacyMasked,
             onDeleteLoan = { deleteDebtWithUndo(it) },
             onDeleteEvent = { ev ->
-                viewModel.deleteLoanEventUndoable(ev, undoLoans(context.getString(R.string.list_entry_deleted)))
+                viewModel.deleteLoanEventUndoable(ev, undoLoans(pulchiRes.getString(R.string.list_entry_deleted)))
             },
-            toastHost = snackbarHostState
+            toastHost = snackbarHostState,
+            onEditEvent = { editingEntry = it },
+            wallets = uiState.wallets,
+            onRemind = { remindPerson = person }
         )
+    }
+
+    // "Remind": editable message, sent only from Telegram / the app the user picks.
+    remindPerson?.let { stale ->
+        val person = loanPeople.firstOrNull { it.key == stale.key } ?: stale
+        uz.angrykitten.pulchi.ui.screens.goals.debt.PersonRemindDialog(person = person, onDismiss = { remindPerson = null })
     }
 
     if (showNewPerson || personEditor != null) {
@@ -471,45 +512,73 @@ fun GoalsScreen(
         )
     }
 
-    repayPerson?.let { person ->
-        val direction = if (person.netMinor > 0L) DebtDirection.OWED_TO_ME else DebtDirection.I_OWE
-        AmountPromptDialog(
-            title = stringResource(if (direction == DebtDirection.I_OWE) R.string.loan_repay_title else R.string.loan_paid_back_title, person.name),
-            currencySymbol = uiState.currencySymbol,
-            confirmLabel = stringResource(R.string.loan_record),
-            maxMinor = kotlin.math.abs(person.netMinor),
-            onDismiss = { repayPerson = null },
-            onConfirmMinor = { amountMinor ->
-                viewModel.recordRepayment(person.name, direction, amountMinor)
-                repayPerson = null
-            }
-        )
+    // Use the fresh row (balances change while the dialog is open).
+    repayPerson?.let { stale -> loanPeople.firstOrNull { it.key == stale.key } ?: stale }?.let { person ->
+        LaunchedEffect(person.settled) { if (person.settled) repayPerson = null }
+        if (!person.settled) {
+            RepayPersonDialog(
+                person = person,
+                wallets = uiState.wallets,
+                onDismiss = { repayPerson = null },
+                onConfirm = { direction, currency, amountMinor, walletId ->
+                    viewModel.recordRepayment(person.name, direction, amountMinor, currency = currency, walletId = walletId)
+                    repayPerson = null
+                }
+            )
+        }
     }
 
     depositTarget?.let { goal ->
-        AmountPromptDialog(
-            title = stringResource(R.string.set_goal_add_to, goal.name),
-            currencySymbol = uiState.currencySymbol,
-            confirmLabel = stringResource(R.string.action_add),
-            placeholder = stringResource(R.string.hint_deposit),
-            onDismiss = { depositTarget = null },
-            onConfirmMinor = { amountMinor ->
-                viewModel.addToSaved(goal, amountMinor)
-                depositTarget = null
+        val linked = uiState.goalViews.firstOrNull { it.goal.id == goal.id }?.linkedWallet
+        if (linked != null) {
+            // A linked goal IS its wallet's balance: money goes in by transferring into the wallet.
+            PulchiDialog(
+                title = stringResource(R.string.set_goal_add_to, goal.name),
+                icon = Icons.Rounded.Savings,
+                message = stringResource(R.string.goals2_linked_deposit_msg, displayName(linked)),
+                onDismissRequest = { depositTarget = null },
+                confirmLabel = stringResource(R.string.goals2_got_it),
+                onConfirm = { depositTarget = null }
+            )
+        } else {
+            val goalCurrency = uiState.goalViews.firstOrNull { it.goal.id == goal.id }?.currency ?: goal.currency ?: base
+            AmountPromptDialog(
+                title = stringResource(R.string.set_goal_add_to, goal.name),
+                currencySymbol = goalCurrency,
+                confirmLabel = stringResource(R.string.action_add),
+                placeholder = stringResource(R.string.hint_deposit),
+                onDismiss = { depositTarget = null },
+                onConfirmMinor = { amountMinor ->
+                    viewModel.addToSaved(goal, amountMinor)
+                    depositTarget = null
+                }
+            )
+        }
+    }
+
+    paymentTarget?.let { debt ->
+        RecordLoanPaymentDialog(
+            debt = debt,
+            baseCurrency = base,
+            wallets = uiState.wallets,
+            onDismiss = { paymentTarget = null },
+            onConfirm = { amountMinor, walletId ->
+                viewModel.recordRepaymentOnDebt(debt.id, amountMinor.coerceAtMost(debt.remainingAmountMinor), walletId = walletId)
+                paymentTarget = null
             }
         )
     }
 
-    paymentTarget?.let { debt ->
-        AmountPromptDialog(
-            title = stringResource(if (debt.direction == DebtDirection.I_OWE) R.string.loan_repay_title else R.string.loan_paid_back_title, debt.name),
-            currencySymbol = uiState.currencySymbol,
-            confirmLabel = stringResource(R.string.loan_record),
-            onDismiss = { paymentTarget = null },
-            maxMinor = debt.remainingAmountMinor,
-            onConfirmMinor = { amountMinor ->
-                viewModel.recordRepaymentOnDebt(debt.id, amountMinor.coerceAtMost(debt.remainingAmountMinor))
-                paymentTarget = null
+    editingEntry?.let { entry ->
+        LoanEntryEditorSheet(
+            event = entry,
+            debt = entry.debtId?.let { id -> uiState.debts.firstOrNull { it.id == id } },
+            baseCurrency = base,
+            wallets = uiState.wallets,
+            onDismiss = { editingEntry = null },
+            onSave = { amountMinor, date, note, currency, walletId, dueDate ->
+                viewModel.updateLoanEntry(entry, amountMinor, date, note, currency, walletId, dueDate)
+                editingEntry = null
             }
         )
     }
@@ -521,7 +590,8 @@ private fun SavingsSummaryCard(
     totalTargetMinor: Long,
     goalCount: Int,
     progress: Float,
-    currencySymbol: String
+    currencySymbol: String,
+    privacyMasked: Boolean = false
 ) {
     val colors = PulchiTheme.colors
     PulchiSurfaceCard(
@@ -546,7 +616,8 @@ private fun SavingsSummaryCard(
                     style = MaterialTheme.typography.headlineMedium,
                     color = colors.contentPrimary,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.privacyRedact(privacyMasked)
                 )
                 Text(
                     stringResource(R.string.goals_of_total, MoneyFormatter.format(Money(totalTargetMinor), currencySymbol)) +
@@ -599,20 +670,20 @@ private fun StatTile(
 
 @Composable
 private fun SavingsGoalCard(
-    goal: SavingsGoal,
-    currencySymbol: String,
+    view: GoalView,
+    baseCurrency: String,
     privacyMasked: Boolean,
     onDeposit: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
     val colors = PulchiTheme.colors
-    val accent = runCatching { Color(android.graphics.Color.parseColor(goal.colorHex)) }
+    val goal = view.goal
+    val accent = runCatching { Color(goal.colorHex.toColorInt()) }
         .getOrDefault(colors.accentPrimary)
-    val progress = if (goal.targetAmountMinor > 0L) {
-        (goal.savedAmountMinor.toFloat() / goal.targetAmountMinor.toFloat()).coerceIn(0f, 1f)
-    } else 0f
-    val done = goal.targetAmountMinor > 0L && goal.savedAmountMinor >= goal.targetAmountMinor
+    val progress = view.progress
+    val done = view.done
+    val currencySymbol = view.currency
 
     PulchiSwipeActions(
         leadingActions = listOf(
@@ -654,11 +725,12 @@ private fun SavingsGoalCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    // Amounts in the goal's own currency (linked goals: the wallet's balance).
                     Text(
                         stringResource(
                             R.string.goals_progress,
-                            MoneyFormatter.format(goal.savedMoney, currencySymbol),
-                            MoneyFormatter.format(goal.targetMoney, currencySymbol)
+                            MoneyFormatter.format(Money(view.savedMinor), currencySymbol),
+                            MoneyFormatter.format(Money(view.targetMinor), currencySymbol)
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.contentSecondary,
@@ -666,6 +738,29 @@ private fun SavingsGoalCard(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.privacyRedact(privacyMasked)
                     )
+                    approxInBase(view.targetMinor, currencySymbol, baseCurrency, view.targetBaseMinor)?.let {
+                        Text(
+                            stringResource(
+                                R.string.goals_progress,
+                                stringResource(R.string.goals2_approx, MoneyFormatter.format(Money(view.savedBaseMinor), baseCurrency)),
+                                MoneyFormatter.format(Money(view.targetBaseMinor), baseCurrency)
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.contentTertiary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.privacyRedact(privacyMasked)
+                        )
+                    }
+                    view.linkedWallet?.let { w ->
+                        Text(
+                            stringResource(R.string.goals2_linked_badge, displayName(w)),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = accent,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                     if (goal.deadline != null && !done) {
                         Text(
                             stringResource(R.string.set_goal_due, formatShortDate(goal.deadline)),
@@ -686,7 +781,8 @@ private fun SavingsGoalCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 PulchiSecondaryButton(
-                    text = stringResource(R.string.set_goal_deposit),
+                    // Linked goals fill by transfers into their wallet; the button explains how.
+                    text = stringResource(if (view.isLinked) R.string.goals2_how_to_add else R.string.set_goal_deposit),
                     icon = Icons.Rounded.Add,
                     onClick = onDeposit,
                     height = 40.dp,

@@ -1,9 +1,8 @@
 package uz.angrykitten.pulchi.worker
 
-import android.app.NotificationChannel
-import android.app.NotificationManager
+import androidx.core.content.edit
 import android.content.Context
-import androidx.core.app.NotificationCompat
+import android.content.SharedPreferences
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
@@ -11,11 +10,21 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.flow.first
 import uz.angrykitten.pulchi.R
+import uz.angrykitten.pulchi.data.datastore.UserPreferences
 import uz.angrykitten.pulchi.data.fx.BaseCurrencyConverter
 import uz.angrykitten.pulchi.data.repository.BudgetRepository
+import uz.angrykitten.pulchi.domain.model.BudgetLimit
+import uz.angrykitten.pulchi.domain.model.Money
+import uz.angrykitten.pulchi.domain.model.MoneyFormatter
+import uz.angrykitten.pulchi.domain.model.Transaction
 import uz.angrykitten.pulchi.domain.model.TransactionType
+import uz.angrykitten.pulchi.ui.screens.budgets.OverallBudget
+import uz.angrykitten.pulchi.ui.util.currentCycleYearMonth
+import uz.angrykitten.pulchi.ui.util.defaultNameRes
+import uz.angrykitten.pulchi.ui.util.getMonthRange
 import java.util.Calendar
 
+/** Ordered: a higher ordinal is a more severe level. */
 enum class BudgetAlertLevel {
     WARNING_80,
     EXCEEDED_100
@@ -27,9 +36,103 @@ object BudgetAlertEvaluator {
         val ratio = spent / limit
         return when {
             ratio >= 1.0 -> BudgetAlertLevel.EXCEEDED_100
-            ratio > 0.8 -> BudgetAlertLevel.WARNING_80
+            ratio >= 0.8 -> BudgetAlertLevel.WARNING_80
             else -> null
         }
+    }
+
+    fun evaluate(spentMinor: Long, limitMinor: Long): BudgetAlertLevel? =
+        evaluate(spentMinor.toDouble(), limitMinor.toDouble())
+}
+
+/** Spending vs the effective limit of one category in the current cycle (base-currency minor units). */
+data class CategorySpend(val categoryId: Long, val spentMinor: Long, val limitMinor: Long)
+
+data class BudgetAlert(val categoryId: Long, val level: BudgetAlertLevel, val spentMinor: Long, val limitMinor: Long)
+
+object BudgetAlertPlanner {
+
+    /**
+     * Per-category spend for a cycle. Same rules as the Budgets screen: expenses only, in the
+     * base currency; a rollover limit adds whatever was left unspent in the previous cycle.
+     */
+    fun spends(
+        limits: List<BudgetLimit>,
+        currentBaseTxs: List<Transaction>,
+        previousBaseTxs: List<Transaction>
+    ): List<CategorySpend> {
+        val spent = currentBaseTxs.filter { it.type == TransactionType.EXPENSE }
+            .groupBy { it.categoryId }.mapValues { (_, l) -> l.sumOf { it.amountMinor } }
+        val prevSpent = previousBaseTxs.filter { it.type == TransactionType.EXPENSE }
+            .groupBy { it.categoryId }.mapValues { (_, l) -> l.sumOf { it.amountMinor } }
+        return limits.filter { it.monthlyLimitMinor > 0L }.map { l ->
+            val rollover = if (l.rolloverEnabled) {
+                (l.monthlyLimitMinor - (prevSpent[l.categoryId] ?: 0L)).coerceAtLeast(0L)
+            } else 0L
+            CategorySpend(l.categoryId, spent[l.categoryId] ?: 0L, l.monthlyLimitMinor + rollover)
+        }
+    }
+
+    /** Pseudo category id of the overall (whole-month) budget in alerts and the alert store. */
+    const val OVERALL_ID = -1L
+
+    /**
+     * Spending vs the overall monthly budget, or null when none is set. The total comes from
+     * [OverallBudget.effectiveTotal] — the same number the Budgets screen and widgets show.
+     */
+    fun overallSpend(overallMinor: Long, categorySpends: List<CategorySpend>, currentBaseTxs: List<Transaction>): CategorySpend? {
+        if (overallMinor <= 0L) return null
+        val total = OverallBudget.effectiveTotal(overallMinor, categorySpends.sumOf { it.limitMinor })
+        val spent = currentBaseTxs.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amountMinor }
+        return CategorySpend(OVERALL_ID, spent, total)
+    }
+
+    /**
+     * Alerts to post now: each level fires at most once per category per cycle, and only the
+     * most severe newly reached level is posted (jumping straight past 100% skips the 80% one).
+     */
+    fun plan(spends: List<CategorySpend>, alreadyAlerted: Map<Long, BudgetAlertLevel>): List<BudgetAlert> =
+        spends.mapNotNull { s ->
+            val level = BudgetAlertEvaluator.evaluate(s.spentMinor, s.limitMinor) ?: return@mapNotNull null
+            val prev = alreadyAlerted[s.categoryId]
+            if (prev != null && prev.ordinal >= level.ordinal) null
+            else BudgetAlert(s.categoryId, level, s.spentMinor, s.limitMinor)
+        }
+}
+
+/**
+ * Remembers which level was already announced per category for one cycle. A new cycle key
+ * (different cycle start) wipes the state, so every cycle can alert again.
+ */
+class BudgetAlertStore(private val prefs: SharedPreferences) {
+
+    fun alerted(cycleKey: String): Map<Long, BudgetAlertLevel> {
+        if (prefs.getString(KEY_CYCLE, null) != cycleKey) return emptyMap()
+        return prefs.all.mapNotNull { (k, v) ->
+            if (!k.startsWith(PREFIX)) return@mapNotNull null
+            val id = k.removePrefix(PREFIX).toLongOrNull() ?: return@mapNotNull null
+            val level = (v as? String)?.let { n -> BudgetAlertLevel.entries.firstOrNull { it.name == n } }
+                ?: return@mapNotNull null
+            id to level
+        }.toMap()
+    }
+
+    fun markAlerted(cycleKey: String, alerts: List<BudgetAlert>) {
+        prefs.edit(commit = true) {
+            if (prefs.getString(KEY_CYCLE, null) != cycleKey) {
+                prefs.all.keys.filter { it.startsWith(PREFIX) }.forEach { remove(it) }
+                putString(KEY_CYCLE, cycleKey)
+            }
+            alerts.forEach { putString(PREFIX + it.categoryId, it.level.name) }
+        }
+    }
+
+    companion object {
+        const val PREFS_NAME = "pulchi_budget_alerts"
+        private const val KEY_CYCLE = "cycle"
+        private const val PREFIX = "cat_"
+
+        fun from(context: Context) = BudgetAlertStore(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE))
     }
 }
 
@@ -38,7 +141,8 @@ class MonthlyBudgetAlertWorker @AssistedInject constructor(
     @Assisted context: Context,
     @Assisted params: WorkerParameters,
     private val repository: BudgetRepository,
-    private val baseConverter: BaseCurrencyConverter
+    private val baseConverter: BaseCurrencyConverter,
+    private val prefs: UserPreferences
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
@@ -46,69 +150,60 @@ class MonthlyBudgetAlertWorker @AssistedInject constructor(
             return Result.success()
         }
 
-        val now = Calendar.getInstance()
-        val year = now.get(Calendar.YEAR)
-        val month = now.get(Calendar.MONTH)
-
-        val monthStart = Calendar.getInstance().apply {
-            set(year, month, 1, 0, 0, 0)
-            set(Calendar.MILLISECOND, 0)
-        }.timeInMillis
-
-        val monthEnd = Calendar.getInstance().apply {
-            set(year, month + 1, 1, 0, 0, 0)
-            set(Calendar.MILLISECOND, 0)
-        }.timeInMillis
+        val startDay = prefs.monthStartDay.first()
+        val (year, month) = currentCycleYearMonth(startDay)
+        val (cycleStart, cycleEnd) = getMonthRange(year, month, startDay)
+        val prevCal = Calendar.getInstance().apply {
+            clear()
+            set(year, month - 1, 1)
+            add(Calendar.MONTH, -1)
+        }
+        val (prevStart, prevEnd) = getMonthRange(prevCal.get(Calendar.YEAR), prevCal.get(Calendar.MONTH) + 1, startDay)
 
         // Limits are in the base currency; convert each tx from its wallet's currency.
         val fx = baseConverter.current()
-        val transactions = fx.toBase(repository.getTransactionsByMonth(monthStart, monthEnd).first())
-        val totalExpenses = transactions
-            .filter { it.type == TransactionType.EXPENSE }
-            .sumOf { it.amountMinor } / 100.0
-
+        val current = fx.toBase(repository.getTransactionsByMonth(cycleStart, cycleEnd).first())
+        val previous = fx.toBase(repository.getTransactionsByMonth(prevStart, prevEnd).first())
         val limits = repository.getAllLimits().first()
-        val totalLimit = limits.sumOf { it.monthlyLimitMinor } / 100.0
 
-        val level = BudgetAlertEvaluator.evaluate(totalExpenses, totalLimit)
-        if (level != null) {
-            showNotification(applicationContext, level)
+        val cycleKey = cycleStart.toString()
+        val store = BudgetAlertStore.from(applicationContext)
+        val categorySpends = BudgetAlertPlanner.spends(limits, current, previous)
+        val overall = BudgetAlertPlanner.overallSpend(prefs.overallBudgetMinor.first(), categorySpends, current)
+        val alerts = BudgetAlertPlanner.plan(listOfNotNull(overall) + categorySpends, store.alerted(cycleKey))
+        if (alerts.isEmpty()) return Result.success()
+
+        val categories = repository.getAllCategories().first().associateBy { it.id }
+        alerts.forEach { alert ->
+            if (alert.categoryId == BudgetAlertPlanner.OVERALL_ID) {
+                showNotification(applicationContext, alert, applicationContext.getString(R.string.rem_budget_overall_name), fx.baseCurrency)
+                return@forEach
+            }
+            val cat = categories[alert.categoryId]
+            val name = cat?.let { c ->
+                (if (c.isDefault) defaultNameRes(c.name) else null)?.let { applicationContext.getString(it) } ?: c.name
+            } ?: applicationContext.getString(R.string.main_notif_channel_budget)
+            showNotification(applicationContext, alert, name, fx.baseCurrency)
         }
-
+        store.markAlerted(cycleKey, alerts)
         return Result.success()
     }
 
-    private fun showNotification(context: Context, level: BudgetAlertLevel) {
-        val channelId = "flo_budget"
-        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-
-        val channel = NotificationChannel(
-            channelId,
-            context.getString(R.string.main_notif_channel_budget),
-            NotificationManager.IMPORTANCE_DEFAULT
-        )
-        nm.createNotificationChannel(channel)
-
-        val (title, body, notificationId) = when (level) {
-            BudgetAlertLevel.WARNING_80 -> Triple(
-                context.getString(R.string.main_notif_budget_80_title),
-                context.getString(R.string.main_notif_budget_80_body, 80),
-                1002
-            )
-            BudgetAlertLevel.EXCEEDED_100 -> Triple(
-                context.getString(R.string.main_notif_budget_100_title),
-                context.getString(R.string.main_notif_budget_100_body, 100),
-                1003
-            )
+    private fun showNotification(context: Context, alert: BudgetAlert, categoryName: String, currency: String) {
+        val title = when (alert.level) {
+            BudgetAlertLevel.WARNING_80 -> context.getString(R.string.workers_budget_80_title, categoryName)
+            BudgetAlertLevel.EXCEEDED_100 -> context.getString(R.string.workers_budget_100_title, categoryName)
         }
-
-        val notification = NotificationCompat.Builder(context, channelId)
-            .setSmallIcon(android.R.drawable.ic_dialog_alert)
+        val body = context.getString(
+            R.string.workers_budget_body,
+            MoneyFormatter.format(Money(alert.spentMinor), currency),
+            MoneyFormatter.format(Money(alert.limitMinor), currency)
+        )
+        val builder = PulchiNotifications.builder(context, PulchiNotifications.CHANNEL_BUDGET, PulchiNotifications.Target.BUDGETS)
             .setContentTitle(title)
             .setContentText(body)
-            .setAutoCancel(true)
-            .build()
-
-        nm.notify(notificationId, notification)
+        val id = if (alert.categoryId == BudgetAlertPlanner.OVERALL_ID) PulchiNotifications.ID_BUDGET_OVERALL
+        else PulchiNotifications.budgetNotificationId(alert.categoryId)
+        PulchiNotifications.notify(context, id, builder)
     }
 }

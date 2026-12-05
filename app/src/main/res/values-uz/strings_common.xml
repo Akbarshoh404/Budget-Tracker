@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App, launcher shortcuts and tab bar -->
+    <string name="app_name">Pulchi</string>
+    <string name="shortcut_add_expense">Xarajat qo‘shish</string>
+    <string name="shortcut_add_income">Daromad qo‘shish</string>
+    <string name="qs_tile_label">Pulchi +</string>
+    <string name="nav_home">Asosiy</string>
+    <string name="nav_stats">Statistika</string>
+    <string name="nav_goals">Maqsadlar</string>
+    <string name="nav_profile">Profil</string>
+
+    <!-- Shared actions -->
+    <string name="action_save">Saqlash</string>
+    <string name="action_cancel">Bekor qilish</string>
+    <string name="action_delete">O‘chirish</string>
+    <string name="action_add">Qo‘shish</string>
+    <string name="action_back">Orqaga</string>
+    <string name="main_undo">Qaytarish</string>
+    <string name="main_cd_close">Yopish</string>
+    <string name="main_note">Izoh</string>
+    <string name="main_name">Nomi</string>
+    <string name="main_category">Toifa</string>
+    <string name="main_wallet">Hamyon</string>
+    <string name="main_edit">Tahrirlash</string>
+    <string name="main_cd_clear">Tozalash</string>
+    <string name="list_remove">Olib tashlash</string>
+
+    <!-- Shared labels and accessibility -->
+    <string name="main_today">Bugun</string>
+    <string name="main_yesterday">Kecha</string>
+    <string name="main_cd_selected">Tanlangan</string>
+    <string name="main_cd_not_selected">Tanlanmagan</string>
+    <string name="main_not_found">Topilmadi</string>
+    <string name="main_unknown">Noma’lum</string>
+    <string name="main_dot_pair">%1$s · %2$s</string>
+    <string name="main_amount_hidden">Summa yashirilgan</string>
+    <plurals name="main_deleted_count">
+        <item quantity="one">%d ta amal o‘chirildi</item>
+        <item quantity="other">%d ta amal o‘chirildi</item>
+    </plurals>
+    <string name="ui_prev_month">Oldingi oy</string>
+    <string name="ui_next_month">Keyingi oy</string>
+    <string name="ui_no_date">Sanasiz</string>
+    <string name="list_deleted">O‘chirildi</string>
+    <string name="list_item_deleted">%1$s o‘chirildi</string>
+
+    <!-- Calculator keypad -->
+    <string name="main_key_backspace">O‘chirish</string>
+    <string name="main_key_equals">Teng</string>
+    <string name="main_key_divide">Bo‘lish</string>
+    <string name="main_key_multiply">Ko‘paytirish</string>
+    <string name="main_key_minus">Ayirish</string>
+    <string name="main_key_plus">Qo‘shish</string>
+</resources>

@@ -22,8 +22,6 @@ import org.json.JSONObject
 import uz.angrykitten.pulchi.data.datastore.UserPreferences
 import uz.angrykitten.pulchi.data.local.WalletDao
 import uz.angrykitten.pulchi.di.ApplicationScope
-import java.net.HttpURLConnection
-import java.net.URL
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.abs
@@ -33,8 +31,16 @@ data class FxStatus(
     val fetchedAtMs: Long = 0L,
     val refreshing: Boolean = false,
     /** True when the last refresh attempt could not reach the network / API. */
-    val lastAttemptFailed: Boolean = false
-)
+    val lastAttemptFailed: Boolean = false,
+    /** Provider of the current table (CBU when the official UZS rate is in use). */
+    val source: FxSource = FxSource.BUNDLED,
+    /** Publisher's rate date, "dd.MM.yyyy", or null for the bundled table. */
+    val sourceDate: String? = null
+) {
+    /** "CBU · 05.12.2026" — non-localized; see [FxFormat.sourceLabel] for the localized one. */
+    val sourceLabel: String
+        get() = sourceDate?.let { "${source.shortName} · $it" } ?: source.shortName
+}
 
 enum class FxRefreshResult { UPDATED, FRESH, OFFLINE, FAILED }
 
@@ -74,8 +80,10 @@ class ExchangeRateRepository @Inject constructor(
             runCatching { prefs.fxRatesJson.first()?.let(::parseCache) }
                 .getOrNull()
                 ?.let { cached ->
-                    _table.value = cached
-                    _status.update { it.copy(fetchedAtMs = cached.fetchedAtMs) }
+                    _table.value = cached.table
+                    _status.update {
+                        it.copy(fetchedAtMs = cached.table.fetchedAtMs, source = cached.source, sourceDate = cached.sourceDate)
+                    }
                 }
             loaded.complete(Unit)
             watchConnectivity()
@@ -114,7 +122,10 @@ class ExchangeRateRepository @Inject constructor(
         return if (isStale()) refresh() else FxRefreshResult.FRESH
     }
 
-    /** Downloads a fresh table if a network is available. Never throws. */
+    /**
+     * Downloads fresh rates if a network is available: CBU (official UZS) + open.er-api.com
+     * (everything else), sanity-checked against the current table and merged. Never throws.
+     */
     suspend fun refresh(): FxRefreshResult = refreshMutex.withLock {
         loaded.await()
         if (!isOnline()) {
@@ -122,15 +133,34 @@ class ExchangeRateRepository @Inject constructor(
             return@withLock FxRefreshResult.OFFLINE
         }
         _status.update { it.copy(refreshing = true) }
-        val fetched = withContext(Dispatchers.IO) { runCatching { download() }.getOrNull() }
+        val reference = _table.value
+        val fetched = withContext(Dispatchers.IO) {
+            runCatching {
+                val now = System.currentTimeMillis()
+                val cbu = FxRateSources.httpsGet(FxRateSources.CBU_ENDPOINT)
+                    ?.let(FxRateSources::parseCbu)
+                    ?.let { FxRateSources.sanitize(it, reference, now) }
+                val er = FxRateSources.httpsGet(FxRateSources.ER_API_ENDPOINT)
+                    ?.let(FxRateSources::parseErApi)
+                    ?.let { FxRateSources.sanitize(it, reference, now) }
+                FxRateSources.merge(er, cbu, reference)
+            }.getOrNull()
+        }
         if (fetched == null) {
             _status.update { it.copy(refreshing = false, lastAttemptFailed = true) }
             return@withLock FxRefreshResult.FAILED
         }
-        _table.value = fetched
-        runCatching { prefs.setFxRatesJson(toCache(fetched)) }
-        _status.value = FxStatus(fetchedAtMs = fetched.fetchedAtMs, refreshing = false, lastAttemptFailed = false)
-        syncWalletRates()
+        val table = RateTable(fetched.usdRates, fetchedAtMs = System.currentTimeMillis())
+        _table.value = table
+        runCatching { prefs.setFxRatesJson(toCache(table, fetched.source, fetched.sourceDate)) }
+        _status.value = FxStatus(
+            fetchedAtMs = table.fetchedAtMs,
+            refreshing = false,
+            lastAttemptFailed = false,
+            source = fetched.source,
+            sourceDate = fetched.sourceDate
+        )
+        syncWalletRatesLocked()
         FxRefreshResult.UPDATED
     }
 
@@ -139,20 +169,24 @@ class ExchangeRateRepository @Inject constructor(
      * (approximate) table is known, a wallet's existing rate is left alone unless it is the
      * meaningless default 1.0 on a foreign-currency wallet — so rates typed before this
      * feature existed survive until a real download replaces them.
+     *
+     * Runs under the refresh mutex and writes ONLY the rate column, so it can never race a
+     * refresh or clobber a concurrent edit of a wallet's name / balance / currency.
      */
-    suspend fun syncWalletRates() {
+    suspend fun syncWalletRates() = refreshMutex.withLock { syncWalletRatesLocked() }
+
+    private suspend fun syncWalletRatesLocked() {
         runCatching {
             val bundled = _table.value.isBundled
             val base = prefs.currencySymbol.first()
             val manual = prefs.fxManualWalletIds.first()
             val wallets = walletDao.getAll().first()
-            val changed = wallets.mapNotNull { w ->
-                if (w.id in manual) return@mapNotNull null
-                if (bundled && w.currency != base && w.exchangeRateToBase != 1.0) return@mapNotNull null
-                val target = if (w.currency == base) 1.0 else rate(w.currency, base) ?: return@mapNotNull null
-                if (abs(w.exchangeRateToBase - target) < 1e-9) null else w.copy(exchangeRateToBase = target)
+            wallets.forEach { w ->
+                if (w.id in manual) return@forEach
+                if (bundled && w.currency != base && w.exchangeRateToBase != 1.0) return@forEach
+                val target = if (w.currency == base) 1.0 else rate(w.currency, base) ?: return@forEach
+                if (abs(w.exchangeRateToBase - target) >= 1e-9) walletDao.updateRate(w.id, target)
             }
-            if (changed.isNotEmpty()) walletDao.updateAll(changed)
         }
     }
 
@@ -179,50 +213,28 @@ class ExchangeRateRepository @Inject constructor(
         caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }.getOrDefault(false)
 
-    private fun download(): RateTable? {
-        val conn = (URL(ENDPOINT).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 10_000
-            readTimeout = 10_000
-            requestMethod = "GET"
-            setRequestProperty("Accept", "application/json")
-        }
-        try {
-            if (conn.responseCode != HttpURLConnection.HTTP_OK) return null
-            val body = conn.inputStream.bufferedReader().use { it.readText() }
-            val root = JSONObject(body)
-            if (root.optString("result") != "success") return null
-            val ratesJson = root.optJSONObject("rates") ?: return null
-            val rates = HashMap<String, Double>(ratesJson.length())
-            ratesJson.keys().forEach { k ->
-                val v = ratesJson.optDouble(k, Double.NaN)
-                if (!v.isNaN() && v > 0.0) rates[k] = v
-            }
-            if (rates.isEmpty()) return null
-            rates["USD"] = 1.0
-            // Keep bundled values for anything the API dropped, so conversion never breaks.
-            val merged = FxCurrencies.bundledUsdRates + rates
-            return RateTable(merged, fetchedAtMs = System.currentTimeMillis())
-        } finally {
-            conn.disconnect()
-        }
-    }
-
-    private fun toCache(t: RateTable): String = JSONObject().apply {
+    private fun toCache(t: RateTable, source: FxSource, sourceDate: String?): String = JSONObject().apply {
         put("fetchedAtMs", t.fetchedAtMs)
+        put("source", source.name)
+        sourceDate?.let { put("sourceDate", it) }
         put("rates", JSONObject().apply { t.usdRates.forEach { (k, v) -> put(k, v) } })
     }.toString()
 
-    private fun parseCache(json: String): RateTable? {
+    private class CachedRates(val table: RateTable, val source: FxSource, val sourceDate: String?)
+
+    private fun parseCache(json: String): CachedRates? {
         val root = JSONObject(json)
         val r = root.optJSONObject("rates") ?: return null
         val rates = HashMap<String, Double>()
         r.keys().forEach { k -> r.optDouble(k, Double.NaN).takeIf { !it.isNaN() && it > 0.0 }?.let { rates[k] = it } }
         if (rates.isEmpty()) return null
-        return RateTable(FxCurrencies.bundledUsdRates + rates, root.optLong("fetchedAtMs", 0L))
+        val source = FxSource.entries.firstOrNull { it.name == root.optString("source") } ?: FxSource.OPEN_ER_API
+        val date = root.optString("sourceDate").takeIf { it.isNotEmpty() }
+        return CachedRates(RateTable(FxCurrencies.bundledUsdRates + rates, root.optLong("fetchedAtMs", 0L)), source, date)
     }
 
     companion object {
-        const val ENDPOINT = "https://open.er-api.com/v6/latest/USD"
+        const val ENDPOINT = FxRateSources.ER_API_ENDPOINT
         const val STALE_AFTER_MS = 12L * 60 * 60 * 1000
     }
 }

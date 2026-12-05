@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Onboarding -->
+    <string name="nav_onb_wallets_title">Ваши кошельки</string>
+    <string name="nav_onb_wallets_line">Где лежат ваши деньги? Укажите, что есть сейчас, — потом можно изменить.</string>
+    <string name="nav_onb_starting_balance">Начальный баланс (необязательно)</string>
+    <string name="nav_onb_starting_balance_hint">напр. 500,000</string>
+    <string name="nav_onb_budget_line">Задайте один бюджет на весь месяц или пропустите этот шаг.</string>
+    <string name="nav_wallet_card">Карта</string>
+    <string name="nav_wallet_savings_usd">Сбережения в долларах</string>
+    <string name="set_onb_private_title">Приватность прежде всего</string>
+    <string name="set_onb_private_line">Без аккаунта. Работает без сети. Только вы.</string>
+    <string name="set_onb_currency_title">Ваша валюта</string>
+    <string name="set_onb_currency_line">И день, когда обновляется бюджет.</string>
+    <string name="set_onb_budget_title">Бюджет на месяц</string>
+    <string name="set_onb_skip">Пропустить</string>
+    <string name="set_onb_get_started">Начать</string>
+    <string name="set_onb_month_starts">Начало месяца</string>
+    <string name="set_onb_earlier_day">День раньше</string>
+    <string name="set_onb_later_day">День позже</string>
+</resources>

@@ -46,6 +46,7 @@ import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material.icons.rounded.Weekend
 import androidx.compose.material3.Icon
+import uz.angrykitten.pulchi.ui.components.PulchiInsets
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -85,7 +86,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import uz.angrykitten.pulchi.R
@@ -145,7 +146,13 @@ private fun AnalyticsUiState.isCurrent(now: Long = System.currentTimeMillis()) =
 private fun AnalyticsUiState.canGoNext(now: Long = System.currentTimeMillis()) = loaded && periodEndMs <= now
 
 @Composable
-fun AnalyticsScreen(viewModel: AnalyticsViewModel = hiltViewModel()) {
+fun AnalyticsScreen(
+    viewModel: AnalyticsViewModel = hiltViewModel(),
+    /** Drill-down: category id + period [from, to) in epoch ms. */
+    onOpenCategory: (categoryId: Long, from: Long, to: Long) -> Unit = { _, _, _ -> },
+    /** Drill-down: payee name + period [from, to) in epoch ms. */
+    onOpenPayee: (payee: String, from: Long, to: Long) -> Unit = { _, _, _ -> }
+) {
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
     val haptics = LocalPulchiHaptics.current
     val reduced = LocalPulchiReducedMotion.current
@@ -197,7 +204,13 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel = hiltViewModel()) {
                 .padding(padding)
         ) {
             // ── Pinned header ────────────────────────────────────────────────
-            Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp)) {
+            Column(
+                Modifier.padding(
+                    start = PulchiInsets.ScreenHorizontal,
+                    end = PulchiInsets.ScreenHorizontal,
+                    top = PulchiInsets.TabScreenTop
+                )
+            ) {
                 PulchiScreenHeader(title = stringResource(R.string.st_title)) {
                     Box(Modifier.height(48.dp), contentAlignment = Alignment.CenterEnd) {
                         androidx.compose.animation.AnimatedVisibility(
@@ -249,7 +262,11 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel = hiltViewModel()) {
                     snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
                         .collect { (i, o) -> listPos[0] = i; listPos[1] = o }
                 }
-                StatsContent(s, stagger, listState)
+                StatsContent(
+                    s, stagger, listState,
+                    onOpenCategory = { id -> onOpenCategory(id, s.periodStartMs, s.periodEndMs) },
+                    onOpenPayee = { name -> onOpenPayee(name, s.periodStartMs, s.periodEndMs) }
+                )
             }
         }
     }
@@ -496,12 +513,13 @@ private fun periodShortName(ui: AnalyticsUiState): String {
 /** Hero title: "Spent in December", "Spent 1 – 7 Dec", "Spent in 2026". */
 @Composable
 private fun spentTitle(ui: AnalyticsUiState): String {
+    val pulchiLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     val name = periodShortName(ui)
     return if (ui.period == AnalyticsPeriod.WEEK) {
         stringResource(R.string.st2_spent_range, name)
     } else {
         // Russian month names are lower-case mid-sentence ("Расходы за декабрь").
-        val inSentence = if (Locale.getDefault().language == "ru" && ui.period != AnalyticsPeriod.YEAR) name.lowercase(Locale.getDefault()) else name
+        val inSentence = if (pulchiLocale.language == "ru" && ui.period != AnalyticsPeriod.YEAR) name.lowercase(pulchiLocale) else name
         stringResource(R.string.st2_spent_in, inSentence)
     }
 }
@@ -671,12 +689,19 @@ private fun PickerCell(
 private fun StatsContent(
     ui: AnalyticsUiState,
     stagger: Boolean,
-    listState: androidx.compose.foundation.lazy.LazyListState
+    listState: androidx.compose.foundation.lazy.LazyListState,
+    onOpenCategory: (Long) -> Unit = {},
+    onOpenPayee: (String) -> Unit = {}
 ) {
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 112.dp),
+        contentPadding = PaddingValues(
+            start = PulchiInsets.ScreenHorizontal,
+            end = PulchiInsets.ScreenHorizontal,
+            top = 12.dp,
+            bottom = PulchiInsets.TabScreenBottom
+        ),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item(key = "hero") {
@@ -690,7 +715,7 @@ private fun StatsContent(
         }
 
         item(key = "categories") {
-            StaggerIn(index = 2, enabled = stagger) { CategoriesCard(ui) }
+            StaggerIn(index = 2, enabled = stagger) { CategoriesCard(ui, onOpenCategory) }
         }
 
         item(key = "trend") {
@@ -709,7 +734,7 @@ private fun StatsContent(
 
         if (ui.topPayees.isNotEmpty()) {
             item(key = "payees") {
-                StaggerIn(index = 6, enabled = stagger) { PayeesCard(ui) }
+                StaggerIn(index = 6, enabled = stagger) { PayeesCard(ui, onOpenPayee) }
             }
         }
     }
@@ -808,6 +833,7 @@ private fun bucketLabel(ui: AnalyticsUiState, index: Int): String {
 
 @Composable
 private fun SpendHeroCard(ui: AnalyticsUiState) {
+    val pulchiLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     val colors = PulchiTheme.colors
     val projected = projectedSpend(ui)
     val inProgress = ui.paceCumulativeMinor.size in MIN_PROJECTION_BUCKETS until ui.paceTotalBuckets
@@ -869,7 +895,7 @@ private fun SpendHeroCard(ui: AnalyticsUiState) {
                     LegendDot(colors.contentSecondary.copy(alpha = 0.6f))
                     Text(
                         " " + (if (ui.period == AnalyticsPeriod.WEEK) stringResource(R.string.st_last_week_legend)
-                            else ui.prevLabel.replaceFirstChar { it.titlecase(Locale.getDefault()) }),
+                            else ui.prevLabel.replaceFirstChar { it.titlecase(pulchiLocale) }),
                         style = MaterialTheme.typography.labelMedium,
                         color = colors.contentSecondary,
                         maxLines = 1
@@ -992,6 +1018,7 @@ private fun InsightsCard(insights: List<FinancialInsight>) {
 
 @Composable
 private fun insightContent(insight: FinancialInsight): Triple<ImageVector, Color, String> {
+    val pulchiLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     val colors = PulchiTheme.colors
     return when (insight.kind) {
         InsightKind.CATEGORY_SPIKE -> Triple(
@@ -1000,7 +1027,7 @@ private fun insightContent(insight: FinancialInsight): Triple<ImageVector, Color
         )
         InsightKind.WEEKEND_RATIO -> Triple(
             Icons.Rounded.Weekend, colors.accentPrimary,
-            stringResource(R.string.st_insight_weekend, String.format(Locale.getDefault(), "%.1f", insight.percentOrMultiplier / 10.0))
+            stringResource(R.string.st_insight_weekend, String.format(pulchiLocale, "%.1f", insight.percentOrMultiplier / 10.0))
         )
         InsightKind.SUBSCRIPTION_COUNT -> Triple(
             Icons.Rounded.Repeat, colors.accentPrimary,
@@ -1014,9 +1041,10 @@ private fun insightContent(insight: FinancialInsight): Triple<ImageVector, Color
 // ─────────────────────────────────────────────────────────────────────────────
 
 @Composable
-private fun CategoriesCard(ui: AnalyticsUiState) {
+private fun CategoriesCard(ui: AnalyticsUiState, onOpenCategory: (Long) -> Unit = {}) {
     val colors = PulchiTheme.colors
     val haptics = LocalPulchiHaptics.current
+    val showTxLabel = stringResource(R.string.nav_show_transactions)
     var selectedName by remember(ui.donutSegments) { mutableStateOf<String?>(null) }
     var showAll by rememberSaveable { mutableStateOf(false) }
     val spent = ui.categoryBreakdowns.filter { it.spentMinor > 0L }
@@ -1063,13 +1091,17 @@ private fun CategoriesCard(ui: AnalyticsUiState) {
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
                         .background(if (isSel) bd.color.copy(alpha = 0.10f) else Color.Transparent)
+                        // Row → that category's transactions in this period (the donut still
+                        // highlights on its own taps).
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
-                            role = Role.Button
+                            role = Role.Button,
+                            onClickLabel = showTxLabel
                         ) {
                             haptics.tick()
-                            selectedName = if (isSel) null else bd.category.name
+                            selectedName = bd.category.name
+                            onOpenCategory(bd.category.id)
                         }
                         .padding(horizontal = 6.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -1110,6 +1142,12 @@ private fun CategoriesCard(ui: AnalyticsUiState) {
                             )
                         }
                     }
+                    Icon(
+                        Icons.Rounded.ChevronRight,
+                        contentDescription = null,
+                        tint = colors.contentTertiary,
+                        modifier = Modifier.padding(start = 4.dp).size(18.dp)
+                    )
                 }
             }
         }
@@ -1170,8 +1208,9 @@ private fun TrendCard(ui: AnalyticsUiState) {
 
 @Composable
 private fun RhythmCard(ui: AnalyticsUiState) {
+    val pulchiLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     val colors = PulchiTheme.colors
-    val locale = Locale.getDefault()
+    val locale = pulchiLocale
     val symbols = remember(locale) { java.text.DateFormatSymbols.getInstance(locale) }
     // Monday-first; DateFormatSymbols arrays are indexed by Calendar.SUNDAY(1)..SATURDAY(7).
     val order = listOf(2, 3, 4, 5, 6, 7, 1)
@@ -1292,15 +1331,27 @@ private fun NetWorthCard(ui: AnalyticsUiState) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 @Composable
-private fun PayeesCard(ui: AnalyticsUiState) {
+private fun PayeesCard(ui: AnalyticsUiState, onOpenPayee: (String) -> Unit = {}) {
     val colors = PulchiTheme.colors
+    val haptics = LocalPulchiHaptics.current
+    val showTxLabel = stringResource(R.string.nav_show_transactions)
     val top = ui.topPayees.maxOfOrNull { it.totalMinor }?.coerceAtLeast(1L) ?: 1L
     PulchiSurfaceCard {
         CardTitle(stringResource(R.string.st_top_places), periodShortName(ui))
-        Spacer(Modifier.height(12.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Spacer(Modifier.height(8.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             ui.topPayees.forEachIndexed { i, p ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable(role = Role.Button, onClickLabel = showTxLabel) {
+                            haptics.tick()
+                            onOpenPayee(p.name)
+                        }
+                        .padding(horizontal = 6.dp, vertical = 6.dp)
+                ) {
                     Box(
                         modifier = Modifier
                             .size(30.dp)
@@ -1338,6 +1389,12 @@ private fun PayeesCard(ui: AnalyticsUiState) {
                             Text("${p.count}×", style = MaterialTheme.typography.labelSmall, color = colors.contentSecondary)
                         }
                     }
+                    Icon(
+                        Icons.Rounded.ChevronRight,
+                        contentDescription = null,
+                        tint = colors.contentTertiary,
+                        modifier = Modifier.padding(start = 4.dp).size(18.dp)
+                    )
                 }
             }
         }

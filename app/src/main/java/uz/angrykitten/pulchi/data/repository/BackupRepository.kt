@@ -3,10 +3,12 @@ package uz.angrykitten.pulchi.data.repository
 import uz.angrykitten.pulchi.data.local.AppDatabase
 import uz.angrykitten.pulchi.data.local.BudgetLimitDao
 import uz.angrykitten.pulchi.data.local.CategoryDao
+import uz.angrykitten.pulchi.data.local.CategoryGroupDao
 import uz.angrykitten.pulchi.data.local.DebtDao
 import uz.angrykitten.pulchi.data.local.LoanContactDao
 import uz.angrykitten.pulchi.data.local.LoanEventDao
 import uz.angrykitten.pulchi.data.local.RecurringTransactionDao
+import uz.angrykitten.pulchi.data.local.SavedSearchDao
 import uz.angrykitten.pulchi.data.local.SavingsGoalDao
 import uz.angrykitten.pulchi.data.local.TagDao
 import uz.angrykitten.pulchi.data.local.TransactionDao
@@ -28,5 +30,16 @@ class BackupRepository @Inject constructor(
     val templateDao: TransactionTemplateDao,
     val tagDao: TagDao,
     val loanContactDao: LoanContactDao,
-    val loanEventDao: LoanEventDao
-)
+    val loanEventDao: LoanEventDao,
+    val categoryGroupDao: CategoryGroupDao,
+    val savedSearchDao: SavedSearchDao
+) {
+    companion object {
+        /** Builds the repository straight from a database (tests, workers without Hilt). */
+        fun from(db: AppDatabase): BackupRepository = BackupRepository(
+            db, db.transactionDao(), db.categoryDao(), db.budgetLimitDao(), db.walletDao(),
+            db.recurringTransactionDao(), db.savingsGoalDao(), db.debtDao(), db.transactionTemplateDao(),
+            db.tagDao(), db.loanContactDao(), db.loanEventDao(), db.categoryGroupDao(), db.savedSearchDao()
+        )
+    }
+}

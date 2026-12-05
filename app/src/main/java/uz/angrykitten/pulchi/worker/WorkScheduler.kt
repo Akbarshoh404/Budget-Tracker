@@ -3,7 +3,6 @@ package uz.angrykitten.pulchi.worker
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
-import android.os.Build
 import androidx.core.content.ContextCompat
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -37,6 +36,16 @@ class WorkScheduler @Inject constructor(
             BUDGET_ALERT_WORK_NAME,
             ExistingPeriodicWorkPolicy.KEEP,
             budgetAlertRequest
+        )
+
+        // Loans due tomorrow / overdue (the worker itself honours the on/off switch).
+        val loanRequest = PeriodicWorkRequestBuilder<LoanReminderWorker>(1, TimeUnit.DAYS)
+            .setInitialDelay(computeInitialDelayMillis(LOAN_REMINDER_HOUR, 0), TimeUnit.MILLISECONDS)
+            .build()
+        workManager.enqueueUniquePeriodicWork(
+            LOAN_REMINDER_WORK_NAME,
+            ExistingPeriodicWorkPolicy.KEEP,
+            loanRequest
         )
     }
 
@@ -87,16 +96,15 @@ class WorkScheduler @Inject constructor(
         const val DAILY_REMINDER_WORK_NAME = "pulchi_daily_reminder"
         const val AUTO_BACKUP_WORK_NAME = "pulchi_auto_backup"
         const val FX_REFRESH_WORK_NAME = "pulchi_fx_refresh"
+        const val LOAN_REMINDER_WORK_NAME = "pulchi_loan_reminders"
+        /** Loan reminders arrive around this local hour. */
+        const val LOAN_REMINDER_HOUR = 10
 
         fun hasNotificationPermission(context: Context): Boolean {
-            return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                ContextCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.POST_NOTIFICATIONS
-                ) == PackageManager.PERMISSION_GRANTED
-            } else {
-                true
-            }
+            return ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
         }
 
         fun computeInitialDelayMillis(

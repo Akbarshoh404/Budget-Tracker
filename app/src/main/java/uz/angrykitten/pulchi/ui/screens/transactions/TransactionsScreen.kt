@@ -45,6 +45,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -85,7 +86,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import uz.angrykitten.pulchi.domain.model.Category
@@ -128,6 +129,7 @@ fun TransactionsScreen(
     onNavigateSearch: () -> Unit = {},
     onOpenTransaction: (Long) -> Unit = {}
 ) {
+    val pulchiRes = androidx.compose.ui.platform.LocalResources.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = PulchiTheme.colors
     val haptics = LocalPulchiHaptics.current
@@ -303,9 +305,12 @@ fun TransactionsScreen(
                                     tint = colors.negative,
                                     onClick = {
                                         val count = uiState.selectedIds.size
-                                        viewModel.deleteSelected {
+                                        viewModel.deleteSelected { deleted ->
                                             val msg = context.resources.getQuantityString(R.plurals.main_deleted_count, count, count)
-                                            scope.launch { snackbarHostState.showSnackbar(msg) }
+                                            val undoLabel = pulchiRes.getString(R.string.main_undo)
+                                            scope.showUndoToast(snackbarHostState, msg, undoLabel) {
+                                                viewModel.restoreDeleted(deleted)
+                                            }
                                         }
                                     }
                                 )
@@ -405,11 +410,11 @@ fun TransactionsScreen(
                                         },
                                         onToggleSelect = { viewModel.toggleSelection(tx.id) },
                                         onDelete = {
-                                            val deletedMsg = context.getString(R.string.main_tx_deleted)
-                                            val undoLabel = context.getString(R.string.main_undo)
-                                            viewModel.deleteTransaction(tx) {
+                                            val deletedMsg = pulchiRes.getString(R.string.main_tx_deleted)
+                                            val undoLabel = pulchiRes.getString(R.string.main_undo)
+                                            viewModel.deleteTransaction(tx) { deleted ->
                                                 scope.showUndoToast(snackbarHostState, deletedMsg, undoLabel) {
-                                                    viewModel.restoreTransaction(tx)
+                                                    viewModel.restoreDeleted(deleted)
                                                 }
                                             }
                                         },
@@ -418,7 +423,7 @@ fun TransactionsScreen(
                                             showAddSheet = true
                                         },
                                         onDuplicate = {
-                                            val dupMsg = context.getString(R.string.main_tx_duplicated)
+                                            val dupMsg = pulchiRes.getString(R.string.main_tx_duplicated)
                                             viewModel.duplicateTransaction(tx) {
                                                 scope.launch { snackbarHostState.showSnackbar(dupMsg) }
                                             }
@@ -448,10 +453,20 @@ fun TransactionsScreen(
             onSaved = {
                 showAddSheet = false
                 editingTransactionId = null
-                val savedMsg = context.getString(R.string.main_tx_saved)
-                scope.launch { snackbarHostState.showSnackbar(savedMsg) }
             },
-            viewModel = viewModel
+            viewModel = viewModel,
+            onEntrySaved = { result ->
+                // "Save & add another" keeps the sheet open and shows its own toast.
+                if (!result.addAnother) {
+                    val savedMsg = pulchiRes.getString(R.string.main_tx_saved)
+                    val undo = result.undo
+                    if (undo != null) {
+                        scope.showUndoToast(snackbarHostState, savedMsg, pulchiRes.getString(R.string.main_undo)) { undo() }
+                    } else {
+                        scope.launch { snackbarHostState.showSnackbar(savedMsg) }
+                    }
+                }
+            }
         )
     }
 }
@@ -630,6 +645,7 @@ private fun SortPopup(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(16.dp))
                         .background(if (active) colors.accentPrimary.copy(alpha = 0.12f) else Color.Transparent)
                         .clickable(role = Role.Button) { onSelect(sort) }

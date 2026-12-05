@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MoneyOff
 import androidx.compose.material.icons.rounded.NoAccounts
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.WifiOff
@@ -44,7 +45,9 @@ private val promises = listOf(
     PrivacyPromiseItem(Icons.Rounded.NoAccounts, R.string.set_privacy_no_account, R.string.set_privacy_no_account_line),
     PrivacyPromiseItem(Icons.Rounded.VisibilityOff, R.string.set_privacy_no_tracking, R.string.set_privacy_no_tracking_line),
     PrivacyPromiseItem(Icons.Rounded.Lock, R.string.set_privacy_locked, R.string.set_privacy_locked_line),
-    PrivacyPromiseItem(Icons.Rounded.MoneyOff, R.string.set_privacy_free, R.string.set_privacy_free_line)
+    PrivacyPromiseItem(Icons.Rounded.MoneyOff, R.string.set_privacy_free, R.string.set_privacy_free_line),
+    // Opt-in notification parsing stays on the device (agent "capture").
+    PrivacyPromiseItem(Icons.Rounded.NotificationsActive, R.string.capture_privacy_title, R.string.capture_privacy_line)
 )
 
 @Composable

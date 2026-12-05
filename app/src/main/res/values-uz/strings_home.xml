@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Home -->
+    <string name="safe_to_spend_today">Bugun sarflash mumkin</string>
+    <string name="total_balance">Umumiy balans</string>
+    <string name="see_all">Barchasi</string>
+    <string name="wallets_title">Hamyonlar</string>
+    <string name="main_greeting_night">Xayrli tun</string>
+    <string name="main_greeting_morning">Xayrli tong</string>
+    <string name="main_greeting_afternoon">Xayrli kun</string>
+    <string name="main_greeting_evening">Xayrli kech</string>
+    <string name="main_home_greeting_line">%1$s · %2$s</string>
+    <string name="main_home_overview">Umumiy ko‘rinish</string>
+    <string name="main_cd_show_amounts">Summalarni ko‘rsatish</string>
+    <string name="main_cd_hide_amounts">Summalarni yashirish</string>
+    <string name="main_cd_search">Qidirish</string>
+    <string name="main_balance_this_month">Oy balansi</string>
+    <string name="main_flow_in">Kirim</string>
+    <string name="main_flow_out">Chiqim</string>
+    <string name="main_safe_formula">(Byudjet − xarajat) ÷ qolgan kunlar</string>
+    <string name="main_recent">So‘nggi amallar</string>
+    <string name="main_home_empty_title">Hozircha bo‘sh</string>
+    <string name="main_home_empty_body">Birinchi xarajatni qo‘shish uchun + tugmasini bosing</string>
+    <string name="main_budget_over">Oshib ketdi · %1$d%%</string>
+    <string name="main_budget_close">Chegarada · %1$d%%</string>
+    <string name="main_budget_on_track">Me’yorida · %1$d%%</string>
+    <plurals name="main_days_left_in_cycle">
+        <item quantity="one">Davr tugashiga %d kun qoldi</item>
+        <item quantity="other">Davr tugashiga %d kun qoldi</item>
+    </plurals>
+    <string name="nav_all_transactions">Barcha amallar</string>
+    <string name="nav_open_budgets">Byudjetlarni ochish</string>
+    <string name="nav_set_budget">Byudjet</string>
+    <string name="nav_manage_wallets">Hamyonlarni boshqarish</string>
+</resources>

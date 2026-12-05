@@ -27,6 +27,27 @@ object DefaultData {
         colorHex = "#8B78FF"
     )
 
+    /**
+     * Local everyday expense categories. Seeded on new installs (part of [categories]) and offered
+     * to existing users via Settings > "Add suggested categories" when missing (matched by name).
+     * Names are stored in English and shown localized through ui/util/DefaultNames.kt.
+     */
+    val suggestedCategories: List<Category> = listOf(
+        Category(name = "Groceries",         icon = "groceries",   colorHex = "#22C55E", type = TransactionType.EXPENSE, isDefault = true, iconKey = "groceries"),
+        Category(name = "Mobile & internet", icon = "phone",       colorHex = "#6366F1", type = TransactionType.EXPENSE, isDefault = true, iconKey = "phone"),
+        Category(name = "Utilities",         icon = "bills",       colorHex = "#EAB308", type = TransactionType.EXPENSE, isDefault = true, iconKey = "bills"),
+        Category(name = "Rent",              icon = "home",        colorHex = "#0EA5E9", type = TransactionType.EXPENSE, isDefault = true, iconKey = "home"),
+        Category(name = "Kids",              icon = "kids",        colorHex = "#F59E0B", type = TransactionType.EXPENSE, isDefault = true, iconKey = "kids"),
+        Category(name = "Celebrations",      icon = "celebration", colorHex = "#EC4899", type = TransactionType.EXPENSE, isDefault = true, iconKey = "celebration"),
+        Category(name = "Charity",           icon = "charity",     colorHex = "#14B8A6", type = TransactionType.EXPENSE, isDefault = true, iconKey = "charity")
+    )
+
+    /** Suggested categories not yet present in [existing] (case-insensitive name + type match). */
+    fun missingSuggested(existing: List<Category>): List<Category> {
+        val have = existing.map { it.type to it.name.trim().lowercase() }.toSet()
+        return suggestedCategories.filter { (it.type to it.name.lowercase()) !in have }
+    }
+
     val categories: List<Category> = listOf(
         // Expenses
         Category(name = "Food",          icon = "🍔", colorHex = "#FF6B6B", type = TransactionType.EXPENSE, isDefault = true, iconKey = "restaurant"),
@@ -38,6 +59,8 @@ object DefaultData {
         Category(name = "Education",     icon = "📚", colorHex = "#F472B6", type = TransactionType.EXPENSE, isDefault = true, iconKey = "menu_book"),
         Category(name = "Fitness",       icon = "🏋️", colorHex = "#FB923C", type = TransactionType.EXPENSE, isDefault = true, iconKey = "fitness_center"),
         Category(name = "Travel",        icon = "✈️",  colorHex = "#38BDF8", type = TransactionType.EXPENSE, isDefault = true, iconKey = "flight"),
+        // Local everyday categories (Uzbekistan): see [suggestedCategories].
+        *suggestedCategories.toTypedArray(),
         Category(name = "Other",         icon = "📦", colorHex = "#9CA3AF", type = TransactionType.EXPENSE, isDefault = true, iconKey = "category"),
         // Income
         Category(name = "Salary",    icon = "💼", colorHex = "#1DB87E", type = TransactionType.INCOME, isDefault = true, iconKey = "work"),

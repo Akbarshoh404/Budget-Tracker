@@ -1,5 +1,6 @@
 package uz.angrykitten.pulchi.data.fx
 
+import androidx.core.content.edit
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.first
@@ -38,7 +39,7 @@ class WalletCurrencyAligner @Inject constructor(
             val base = prefs.currencySymbol.first()
             val manual = prefs.fxManualWalletIds.first()
             align(base) { w -> w.currency != base && w.id !in manual }
-            flags.edit().putBoolean(KEY_STARTUP_FIX, true).apply()
+            flags.edit { putBoolean(KEY_STARTUP_FIX, true) }
         }
     }
 

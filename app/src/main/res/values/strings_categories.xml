@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Categories, groups and tags -->
+    <string name="nav_add_suggested_categories">Add suggested categories</string>
+    <plurals name="nav_suggested_added">
+        <item quantity="one">%d category added</item>
+        <item quantity="other">%d categories added</item>
+    </plurals>
+    <string name="set_cat_title">Categories</string>
+    <string name="set_cat_tab_categories">Categories</string>
+    <string name="set_cat_tab_tags">Tags</string>
+    <string name="set_cat_add">Add category</string>
+    <string name="set_tag_add">Add tag</string>
+    <string name="set_cat_groups">Groups</string>
+    <string name="set_cat_new">New</string>
+    <string name="set_cat_groups_hint">Group related categories together</string>
+    <string name="set_filter_all">All</string>
+    <string name="set_type_expense">Expense</string>
+    <string name="set_type_income">Income</string>
+    <string name="set_cat_empty_title">No categories</string>
+    <string name="set_cat_empty_sub">Tap + to add one</string>
+    <string name="set_cat_meta">%1$s · %2$s</string>
+    <string name="set_cat_delete_cd">Delete category</string>
+    <string name="set_tag_empty_title">No tags</string>
+    <string name="set_tag_empty_sub">Tags group spending across categories</string>
+    <string name="set_tag_create">Create tag</string>
+    <string name="set_tag_delete_cd">Delete tag</string>
+    <string name="set_group_new">New group</string>
+    <string name="set_tag_new">New tag</string>
+    <string name="set_group_delete_cd">Delete group</string>
+    <string name="set_cat_new_title">New category</string>
+    <string name="set_cat_edit_title">Edit category</string>
+
+    <!-- Category manager: edit + safe delete -->
+    <string name="cat_delete_title">Delete “%1$s”?</string>
+    <string name="cat_delete_unused">Nothing uses this category, so it can be removed right away.</string>
+    <string name="cat_delete_used_by">Used by %1$s.</string>
+    <string name="cat_delete_move_to">Move them to</string>
+    <string name="cat_delete_other_new">Other (new)</string>
+    <string name="cat_delete_budget_note">Its budget moves too, unless the chosen category already has one. Then it is removed.</string>
+    <string name="cat_delete_action">Delete category</string>
+    <string name="cat_delete_and_move">Move and delete</string>
+    <string name="cat_group_label">Group</string>
+    <string name="cat_group_none">No group</string>
+    <plurals name="cat_usage_transactions">
+        <item quantity="one">%d transaction</item>
+        <item quantity="other">%d transactions</item>
+    </plurals>
+    <plurals name="cat_usage_budgets">
+        <item quantity="one">%d budget</item>
+        <item quantity="other">%d budgets</item>
+    </plurals>
+    <plurals name="cat_usage_recurring">
+        <item quantity="one">%d recurring payment</item>
+        <item quantity="other">%d recurring payments</item>
+    </plurals>
+    <plurals name="cat_usage_templates">
+        <item quantity="one">%d template</item>
+        <item quantity="other">%d templates</item>
+    </plurals>
+</resources>

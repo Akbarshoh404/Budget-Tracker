@@ -1,8 +1,9 @@
 package uz.angrykitten.pulchi.ui.screens.goals.savings
 
-import uz.angrykitten.pulchi.ui.components.cleanAmountInput
-import uz.angrykitten.pulchi.ui.components.parseAmountMinor
-import uz.angrykitten.pulchi.ui.components.toInputString
+import androidx.core.graphics.toColorInt
+import uz.angrykitten.pulchi.ui.util.cleanAmountInput
+import uz.angrykitten.pulchi.ui.util.parseAmountMinor
+import uz.angrykitten.pulchi.ui.util.toInputString
 import uz.angrykitten.pulchi.ui.util.ThousandsSeparatorTransformation
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -29,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,6 +44,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import uz.angrykitten.pulchi.domain.model.Money
 import uz.angrykitten.pulchi.domain.model.SavingsGoal
+import uz.angrykitten.pulchi.domain.model.Wallet
+import uz.angrykitten.pulchi.domain.model.WalletType
+import uz.angrykitten.pulchi.ui.screens.goals.CurrencyChipRow
+import uz.angrykitten.pulchi.ui.screens.goals.WalletChipRow
 import uz.angrykitten.pulchi.ui.components.PulchiBottomSheet
 import uz.angrykitten.pulchi.ui.components.PulchiChip
 import uz.angrykitten.pulchi.ui.components.PulchiDatePickerDialog
@@ -79,7 +85,11 @@ fun AddEditSavingsGoalSheet(
     goal: SavingsGoal?,
     onSave: (SavingsGoal) -> Unit,
     onDelete: ((SavingsGoal) -> Unit)?,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    /** Default currency for new goals. */
+    baseCurrency: String = goal?.currency ?: "$",
+    /** Candidates for "Linked wallet" (savings wallets are offered first). */
+    wallets: List<Wallet> = emptyList()
 ) {
     val colors = PulchiTheme.colors
 
@@ -92,10 +102,21 @@ fun AddEditSavingsGoalSheet(
     var targetText by remember { mutableStateOf(goal?.targetMoney?.toInputString() ?: "") }
     var colorHex by remember { mutableStateOf(goal?.colorHex ?: "#00E5A0") }
     var hasDeadline by remember { mutableStateOf(goal?.deadline != null) }
-    var deadlineMs by remember { mutableStateOf(goal?.deadline ?: System.currentTimeMillis()) }
+    var deadlineMs by remember { mutableLongStateOf(goal?.deadline ?: System.currentTimeMillis()) }
     var showDatePicker by remember { mutableStateOf(false) }
+    var linkedWalletId by remember { mutableStateOf(goal?.linkedWalletId) }
+    var currency by remember {
+        mutableStateOf(goal?.currency ?: wallets.firstOrNull { it.id == goal?.linkedWalletId }?.currency ?: baseCurrency)
+    }
+    // Savings wallets first; if there are none, any wallet can back a goal.
+    val linkCandidates = remember(wallets, goal) {
+        val active = wallets.filter { !it.isArchived || it.id == goal?.linkedWalletId }
+        val savings = active.filter { it.type == WalletType.SAVINGS || it.id == goal?.linkedWalletId }
+        savings.ifEmpty { active }
+    }
+    val linkedWallet = linkCandidates.firstOrNull { it.id == linkedWalletId }
 
-    val selectedColor = runCatching { Color(android.graphics.Color.parseColor(colorHex)) }
+    val selectedColor = runCatching { Color(colorHex.toColorInt()) }
         .getOrDefault(colors.accentPrimary)
     val targetMinor = parseAmountMinor(targetText)
 
@@ -131,7 +152,25 @@ fun AddEditSavingsGoalSheet(
                 placeholder = stringResource(R.string.hint_goal_target),
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                visualTransformation = ThousandsSeparatorTransformation
+                visualTransformation = ThousandsSeparatorTransformation,
+                prefix = currency
+            )
+
+            CurrencyChipRow(selected = currency, onSelect = { currency = it }, base = baseCurrency)
+
+            WalletChipRow(
+                label = stringResource(R.string.goals2_linked_wallet),
+                wallets = linkCandidates,
+                selectedId = linkedWalletId,
+                onSelect = { id ->
+                    linkedWalletId = id
+                    // A linked goal naturally counts in its wallet's currency.
+                    linkCandidates.firstOrNull { it.id == id }?.let { currency = it.currency }
+                },
+                noneLabel = stringResource(R.string.goals2_linked_wallet_none),
+                hint = stringResource(
+                    if (linkedWallet != null) R.string.goals2_linked_wallet_on else R.string.goals2_linked_wallet_sub
+                )
             )
 
             Text(stringResource(R.string.set_icon), style = MaterialTheme.typography.labelLarge, color = colors.contentSecondary)
@@ -148,7 +187,7 @@ fun AddEditSavingsGoalSheet(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 goalColorPalette.forEach { hex ->
-                    val c = runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrDefault(colors.accentPrimary)
+                    val c = runCatching { Color(hex.toColorInt()) }.getOrDefault(colors.accentPrimary)
                     val selected = colorHex == hex
                     Box(
                         modifier = Modifier
@@ -198,7 +237,9 @@ fun AddEditSavingsGoalSheet(
                         icon = icon.ifEmpty { DEFAULT_GOAL_ICON },
                         targetAmountMinor = targetMinor,
                         colorHex = colorHex,
-                        deadline = if (hasDeadline) deadlineMs else null
+                        deadline = if (hasDeadline) deadlineMs else null,
+                        currency = currency,
+                        linkedWalletId = linkedWallet?.id
                     )
                     onSave(newGoal)
                     onDismiss()

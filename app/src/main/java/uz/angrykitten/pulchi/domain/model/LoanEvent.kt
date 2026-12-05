@@ -16,8 +16,22 @@ data class LoanEvent(
     val kind: LoanEventKind,
     val amountMinor: Long,
     val date: Long,
-    val note: String = ""
+    val note: String = "",
+    /** Currency symbol of [amountMinor]. Null = legacy row, meaning the base currency. */
+    val currency: String? = null,
+    /**
+     * Wallet the money physically moved through, if any. LENT / PAID take it out of the wallet,
+     * BORROWED / RECEIVED put it in. It changes the wallet's balance but is never income/expense.
+     */
+    val walletId: Long? = null
 )
+
+/** Sign of this event's effect on its wallet's balance: -1 (money out) or +1 (money in). */
+val LoanEventKind.walletSign: Int
+    get() = when (this) {
+        LoanEventKind.LENT, LoanEventKind.PAID -> -1
+        LoanEventKind.BORROWED, LoanEventKind.RECEIVED -> 1
+    }
 
 /** Event kind that opens a loan in [direction]. */
 fun originEventKind(direction: DebtDirection): LoanEventKind =

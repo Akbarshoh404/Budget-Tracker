@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Wallets -->
+    <string name="wallet_name_hint">masalan: Visa karta</string>
+    <string name="wallet_balance_hint">masalan: 1,500</string>
+    <string name="wallet_rate_hint">masalan: 12,700</string>
+    <string name="set_wallet_type_cash">Naqd</string>
+    <string name="set_wallet_type_card">Karta</string>
+    <string name="set_wallet_type_savings">Jamg‘arma</string>
+    <string name="set_wallet_type_custom">Boshqa</string>
+    <string name="set_wallet_transfer_cd">O‘tkazma</string>
+    <string name="set_wallet_add_cd">Hamyon qo‘shish</string>
+    <string name="set_wallet_active">Faol</string>
+    <string name="set_wallet_archived">Arxivda</string>
+    <string name="set_wallet_empty_title">Hamyonlar yo‘q</string>
+    <string name="set_wallet_empty_sub">Balansni kuzatish uchun hamyon qo‘shing</string>
+    <string name="set_wallet_meta">%1$s · %2$s</string>
+    <string name="set_wallet_move_up_cd">Yuqoriga ko‘chirish</string>
+    <string name="set_wallet_archive_cd">Arxivlash</string>
+    <string name="set_wallet_unarchive_cd">Arxivdan chiqarish</string>
+    <string name="set_wallet_new">Yangi hamyon</string>
+    <string name="set_wallet_edit">Hamyonni tahrirlash</string>
+    <string name="set_wallet_starting_balance">Boshlang‘ich balans (%1$s)</string>
+    <string name="set_wallet_rate">Kurs (1 %1$s → %2$s)</string>
+
+    <!-- Wallet balance, delete and archive -->
+    <string name="wallets2_current_balance">Joriy balans (%1$s)</string>
+    <string name="wallets2_current_balance_note">Boshlang‘ich balans o‘zgaradi; tranzaksiyalaringiz o‘zgarishsiz qoladi</string>
+    <string name="wallets2_starting_balance_note">Pulchidagi birinchi tranzaksiyadan oldin hamyonda bo‘lgan summa</string>
+    <string name="wallets2_adjust_balance">Balansni o‘zgartirish</string>
+    <string name="wallets2_adjust_balance_sub">«%1$s» hamyonida hozir qancha borligini kiriting</string>
+    <string name="wallets2_options_cd">Hamyonni tahrirlash</string>
+    <string name="wallets2_delete">Hamyonni o‘chirish</string>
+    <string name="wallets2_delete_title">«%1$s» o‘chirilsinmi?</string>
+    <string name="wallets2_delete_nothing">Bu hamyon hech qayerda ishlatilmagan. U shunchaki o‘chiriladi.</string>
+    <string name="wallets2_usage_header">Bu hamyon ishlatilgan:</string>
+    <plurals name="wallets2_usage_transactions">
+        <item quantity="one">%1$d ta tranzaksiya</item>
+        <item quantity="other">%1$d ta tranzaksiya</item>
+    </plurals>
+    <plurals name="wallets2_usage_recurring">
+        <item quantity="one">%1$d ta takroriy to‘lov</item>
+        <item quantity="other">%1$d ta takroriy to‘lov</item>
+    </plurals>
+    <plurals name="wallets2_usage_templates">
+        <item quantity="one">%1$d ta shablon</item>
+        <item quantity="other">%1$d ta shablon</item>
+    </plurals>
+    <string name="wallets2_move_to">Boshqa hamyonga ko‘chirish</string>
+    <string name="wallets2_move_sub">Ikki hamyon orasidagi o‘tkazmalar o‘chiriladi.</string>
+    <string name="wallets2_delete_them">Ularni ham o‘chirish</string>
+    <string name="wallets2_delete_them_sub">Tranzaksiyalar (shu hamyonga o‘tkazmalar ham) va takroriy to‘lovlar o‘chiriladi. Shablonlar saqlanadi.</string>
+    <string name="wallets2_cannot_undo">Buni bekor qilib bo‘lmaydi.</string>
+    <string name="wallets2_last_wallet">Yagona hamyonni o‘chirib bo‘lmaydi. Avval yana bittasini qo‘shing.</string>
+    <string name="wallets2_archive_instead">Arxivlash</string>
+    <string name="wallets2_archive_hint">Arxivlash hamyonni yashiradi, lekin tarixini saqlaydi.</string>
+    <string name="wallets2_deleted">Hamyon o‘chirildi</string>
+    <string name="wallets2_balance_updated">Balans yangilandi</string>
+    <string name="wallets2_checking">Hamyon qayerda ishlatilgani tekshirilmoqda…</string>
+
+    <!-- Exchange rates -->
+    <string name="settings_currency">Asosiy valyuta</string>
+    <string name="fx_rates_title">Valyuta kurslari</string>
+    <string name="fx_updated_at">Yangilangan: %1$s</string>
+    <string name="fx_builtin_rates">Ichki kurslar · yangilash uchun internetga ulaning</string>
+    <string name="fx_refreshing">Yangilanmoqda…</string>
+    <string name="fx_refresh">Kurslarni yangilash</string>
+    <string name="fx_refresh_done">Valyuta kurslari yangilandi</string>
+    <string name="fx_refresh_offline">Internet yo‘q — saqlangan kurslar ishlatiladi</string>
+    <string name="fx_refresh_failed">Kurslar xizmatiga ulanib bo‘lmadi — saqlangan kurslar ishlatiladi</string>
+    <string name="fx_auto_rate">Avto (jonli kurs)</string>
+    <string name="fx_auto_rate_sub">Internet bo‘lganda avtomatik yangilanadi</string>
+    <string name="fx_rate_value">1 %1$s = %2$s %3$s</string>
+    <string name="fx_meta_auto">%1$s · %2$s · avto</string>
+    <string name="fx_entry_currency">Summa valyutasi</string>
+    <string name="fx_entry_currency_cd">Summa kiritiladigan valyutani o‘zgartirish: %1$s</string>
+    <string name="fx_entry_wallet_hint">Hamyonga %1$s da saqlanadi</string>
+    <string name="fx_converted_preview">≈ %1$s</string>
+    <string name="fx_state_live_title">Joriy valyuta kurslari</string>
+    <string name="fx_state_offline_title">Internet yo‘q · saqlangan kurslar</string>
+    <string name="fx_state_offline_line">%1$s dagi kurslar. Internet paydo bo‘lganda o‘zi yangilanadi.</string>
+    <string name="fx_state_stale_title">Saqlangan kurslar eskirgan bo‘lishi mumkin</string>
+    <string name="fx_state_stale_line">%1$s dagi kurslar. Bugungisini olish uchun yangilang.</string>
+    <string name="fx_state_builtin_title">Taxminiy kurslar</string>
+    <string name="fx_state_builtin_line">Ichki kurslar. Bir marta ulaning — yangi kurslar oflayn ishlash uchun saqlanadi.</string>
+    <string name="fx_badge_offline">Oflayn</string>
+    <string name="fx_notice_offline">Oflayn · %1$s dagi kurs</string>
+    <string name="fx_notice_stale">Eski kurs · %1$s dagi</string>
+    <string name="fx_notice_builtin">Taxminiy kurs · hali yangilanmagan</string>
+
+    <!-- Exchange-rate source, shown as "CBU · 05.12.2026" -->
+    <string name="workers_fx_source_cbu">MB</string>
+    <string name="workers_fx_source_bundled">Ichki kurslar</string>
+
+    <!-- Currency registry -->
+    <string name="workers_ccy_name_uzs">O\'zbek so\'mi</string>
+    <string name="workers_ccy_name_usd">AQSH dollari</string>
+    <string name="workers_ccy_name_eur">Yevro</string>
+    <string name="workers_ccy_name_rub">Rossiya rubli</string>
+    <string name="workers_ccy_name_kzt">Qozog\'iston tengesi</string>
+    <string name="workers_ccy_name_gbp">Britaniya funt sterlingi</string>
+    <string name="workers_ccy_name_try">Turkiya lirasi</string>
+    <string name="workers_ccy_name_inr">Hindiston rupiyasi</string>
+    <string name="workers_ccy_name_krw">Janubiy Koreya voni</string>
+    <string name="workers_ccy_name_jpy">Yaponiya iyenasi</string>
+    <string name="workers_ccy_short_uzs">so\'m</string>
+</resources>

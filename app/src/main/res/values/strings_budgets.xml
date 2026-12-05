@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Budgets -->
+    <string name="set_budget_income_label">Monthly income</string>
+    <string name="set_budget_limit_label">Monthly limit</string>
+    <string name="list_limit_removed">Limit removed</string>
+    <string name="hint_budget_limit">e.g. 1,500,000</string>
+    <string name="hint_income">e.g. 8,000,000</string>
+    <string name="set_budgets_title">Budgets</string>
+    <string name="set_budget_preset_cd">50/30/20 rule</string>
+    <string name="set_budget_health">Health · %1$d</string>
+    <string name="set_budget_left">%1$s left</string>
+    <string name="set_budget_no_limits">No limits yet</string>
+    <string name="set_budget_sum_excellent">Well under budget so far</string>
+    <string name="set_budget_sum_on_track">On track this cycle</string>
+    <string name="set_budget_sum_caution">Spending faster than planned</string>
+    <string name="set_budget_sum_critical">Limits exceeded</string>
+    <string name="set_budget_sum_start">Tap a category to set a limit</string>
+    <string name="set_budget_limits">Limits</string>
+    <string name="set_budget_empty_sub">Add categories to set limits</string>
+    <string name="set_budget_rollover">Rollover</string>
+    <string name="set_budget_rollover_sub">Carry what\'s left into next month</string>
+    <string name="set_budget_remove_limit">Remove limit</string>
+    <string name="set_apply">Apply</string>
+    <string name="set_budget_of">%1$s of %2$s</string>
+    <string name="set_budget_of_rollover">%1$s of %2$s · Rollover</string>
+    <string name="set_budget_spent">%1$s spent</string>
+    <string name="set_budget_set_limit">Set limit</string>
+    <string name="set_budget_needs">Needs</string>
+    <string name="set_budget_wants">Wants</string>
+    <string name="set_budget_savings">Savings</string>
+
+    <!-- Overall monthly budget -->
+    <string name="nav_overall_budget">Monthly budget</string>
+    <string name="nav_overall_budget_sub">One spending cap for the whole month. Category limits are optional on top of it.</string>
+    <string name="nav_overall_budget_label">Monthly budget</string>
+    <string name="nav_overall_budget_hint">e.g. 5,000,000</string>
+    <string name="nav_overall_budget_none">Not set — totals use your category limits</string>
+    <string name="nav_overall_budget_unallocated">%1$s not assigned to a category</string>
+    <string name="nav_overall_budget_over">Category limits exceed it by %1$s</string>
+    <string name="nav_overall_budget_allocated">Fully split across categories</string>
+    <string name="nav_overall_budget_remove">Remove monthly budget</string>
+</resources>

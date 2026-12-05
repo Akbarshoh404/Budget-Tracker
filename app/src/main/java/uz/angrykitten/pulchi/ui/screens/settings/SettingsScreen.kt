@@ -2,12 +2,12 @@
 
 package uz.angrykitten.pulchi.ui.screens.settings
 
+import uz.angrykitten.pulchi.data.fx.FxCurrencies
 import uz.angrykitten.pulchi.ui.motion.pulchiStaggerIn
 import uz.angrykitten.pulchi.ui.motion.rememberPulchiIntro
 import android.Manifest
 import android.app.LocaleManager
 import android.content.pm.PackageManager
-import android.os.Build
 import android.os.LocaleList
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Sync
@@ -45,6 +45,7 @@ import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PieChart
 import androidx.compose.material.icons.rounded.Repeat
@@ -64,6 +65,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -76,7 +78,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import uz.angrykitten.pulchi.BuildConfig
@@ -122,6 +124,7 @@ fun SettingsScreen(
     onNavigateBackup: () -> Unit = {},
     onNavigateCsvImport: () -> Unit = {},
     onNavigatePrivacyPromise: () -> Unit = {},
+    onNavigateAutoCapture: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -133,6 +136,9 @@ fun SettingsScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
+    val suggestedVm: SuggestedCategoriesViewModel = hiltViewModel()
+    val missingSuggested by suggestedVm.missing.collectAsStateWithLifecycle()
+    val toaster = uz.angrykitten.pulchi.ui.components.LocalPulchiToaster.current
     var showAppearanceSheet by remember { mutableStateOf(false) }
     var showLanguageSheet by remember { mutableStateOf(false) }
     var showCurrencySheet by remember { mutableStateOf(false) }
@@ -169,14 +175,25 @@ fun SettingsScreen(
     }
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        // Same glass toast as the rest of the app, lifted above the tab bar.
+        snackbarHost = {
+            uz.angrykitten.pulchi.ui.components.PulchiToastHost(
+                snackbarHostState,
+                modifier = Modifier.padding(bottom = uz.angrykitten.pulchi.ui.components.PulchiInsets.ToastAboveTabBar)
+            )
+        },
         containerColor = Color.Transparent
     ) { padding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 112.dp),
+            contentPadding = PaddingValues(
+                start = uz.angrykitten.pulchi.ui.components.PulchiInsets.ScreenHorizontal,
+                end = uz.angrykitten.pulchi.ui.components.PulchiInsets.ScreenHorizontal,
+                top = uz.angrykitten.pulchi.ui.components.PulchiInsets.TabScreenTop,
+                bottom = uz.angrykitten.pulchi.ui.components.PulchiInsets.TabScreenBottom
+            ),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // Identity header
@@ -211,7 +228,8 @@ fun SettingsScreen(
                             ),
                             listOf(
                                 Triple(stringResource(R.string.set_tile_categories), Icons.Rounded.Category, onNavigateCategoriesTags),
-                                Triple(stringResource(R.string.set_tile_recurring), Icons.Rounded.Repeat, onNavigateRecurring)
+                                // Same name as the Recurring screen / Goals tab it opens.
+                                Triple(stringResource(R.string.set_recurring_title), Icons.Rounded.Repeat, onNavigateRecurring)
                             ),
                             listOf(
                                 Triple(stringResource(R.string.set_tile_security), Icons.Rounded.Lock, onNavigateSecurity),
@@ -230,6 +248,43 @@ fun SettingsScreen(
                             }
                         }
                     }
+                }
+            }
+
+            // Local categories an older install doesn't have yet (Groceries, Rent, To'y …).
+            if (missingSuggested.isNotEmpty()) {
+                item(key = "suggested_categories") {
+                    val addedMsgTemplate = R.plurals.nav_suggested_added
+                    val suggestedNames = missingSuggested.map { uz.angrykitten.pulchi.ui.util.displayName(it) }
+                    PulchiSurfaceCard(contentPadding = PaddingValues(vertical = 4.dp)) {
+                        PulchiSettingsRow(
+                            title = stringResource(R.string.nav_add_suggested_categories),
+                            subtitle = suggestedNames.joinToString(", "),
+                            icon = Icons.Rounded.Category,
+                            showChevron = false,
+                            onClick = {
+                                suggestedVm.addMissing { n ->
+                                    if (n > 0) {
+                                        val msg = context.resources.getQuantityString(addedMsgTemplate, n, n)
+                                        if (toaster != null) toaster.showToast(msg, success = true)
+                                        else scope.launch { snackbarHostState.showSnackbar(msg) }
+                                    }
+                                }
+                            }
+                        )
+                    }
+                }
+            }
+
+            // Private auto-capture (agent "capture"): opt-in, on-device bank notification parsing.
+            item(key = "auto_capture") {
+                PulchiSurfaceCard(contentPadding = PaddingValues(vertical = 4.dp)) {
+                    PulchiSettingsRow(
+                        title = stringResource(R.string.capture_settings_row),
+                        subtitle = stringResource(R.string.capture_settings_row_sub),
+                        icon = Icons.Rounded.NotificationsActive,
+                        onClick = onNavigateAutoCapture
+                    )
                 }
             }
 
@@ -296,7 +351,7 @@ fun SettingsScreen(
                         )
                         PulchiSettingsRow(
                             title = stringResource(R.string.set_row_daily_reminder),
-                            valueText = if (uiState.notificationsEnabled) String.format("%02d:%02d", uiState.notificationHour, uiState.notificationMinute) else null,
+                            valueText = if (uiState.notificationsEnabled) String.format(Locale.ROOT, "%02d:%02d", uiState.notificationHour, uiState.notificationMinute) else null,
                             icon = Icons.Rounded.Notifications,
                             onClick = { showTimePicker = true },
                             trailing = {
@@ -305,8 +360,7 @@ fun SettingsScreen(
                                     onCheckedChange = { wantEnable ->
                                         if (!wantEnable) {
                                             viewModel.setNotificationsEnabled(false, uiState.notificationHour, uiState.notificationMinute)
-                                        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                                            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
+                                        } else if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
                                             != PackageManager.PERMISSION_GRANTED
                                         ) {
                                             notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -318,6 +372,8 @@ fun SettingsScreen(
                                 )
                             }
                         )
+                        // Bill confirmations + loan reminders (agent "reminders").
+                        ReminderSettingsRows()
                     }
                 }
             }
@@ -383,7 +439,7 @@ fun SettingsScreen(
             ) {
                 Text(stringResource(R.string.settings_currency), style = MaterialTheme.typography.headlineSmall, color = colors.contentPrimary)
                 PulchiCurrencyPicker(
-                    options = currencyOptions,
+                    options = FxCurrencies.supportedSymbols,
                     selected = uiState.currencySymbol,
                     onSelect = {
                         viewModel.setCurrency(it)
@@ -697,10 +753,11 @@ private fun GlassStyleTile(
 
 @Composable
 private fun CycleDayDialog(current: Int, onDismiss: () -> Unit, onSave: (Int) -> Unit) {
+    val pulchiLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     val colors = PulchiTheme.colors
     val haptics = LocalPulchiHaptics.current
-    var day by remember { mutableStateOf(current.coerceIn(1, 28)) }
-    val locale = Locale.getDefault()
+    var day by remember { mutableIntStateOf(current.coerceIn(1, 28)) }
+    val locale = pulchiLocale
     val preview = remember(day, locale) {
         val today = LocalDate.now()
         val start = if (today.dayOfMonth >= day) today.withDayOfMonth(day)

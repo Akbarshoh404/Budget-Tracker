@@ -4,37 +4,46 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import uz.angrykitten.pulchi.data.datastore.EntryTypeDefaults
 import uz.angrykitten.pulchi.data.datastore.UserPreferences
 import uz.angrykitten.pulchi.data.fx.BaseCurrencyConverter
 import uz.angrykitten.pulchi.data.fx.ExchangeRateRepository
 import uz.angrykitten.pulchi.data.fx.RateTable
+import uz.angrykitten.pulchi.data.local.TransactionDao
 import uz.angrykitten.pulchi.data.repository.CategoryTagRepository
+import uz.angrykitten.pulchi.data.repository.DeletedTransactions
 import uz.angrykitten.pulchi.data.repository.GoalsRepository
 import uz.angrykitten.pulchi.data.repository.LoanRepository
-import uz.angrykitten.pulchi.domain.model.DebtDirection
-import uz.angrykitten.pulchi.domain.model.loanPersonKey
 import uz.angrykitten.pulchi.data.repository.TransactionRepository
 import uz.angrykitten.pulchi.data.repository.WalletRepository
 import uz.angrykitten.pulchi.domain.model.Category
-import uz.angrykitten.pulchi.domain.model.Money
+import uz.angrykitten.pulchi.domain.model.DebtDirection
+import uz.angrykitten.pulchi.domain.model.LoanEventKind
 import uz.angrykitten.pulchi.domain.model.Tag
 import uz.angrykitten.pulchi.domain.model.Transaction
 import uz.angrykitten.pulchi.domain.model.TransactionTemplate
 import uz.angrykitten.pulchi.domain.model.TransactionType
 import uz.angrykitten.pulchi.domain.model.Wallet
+import uz.angrykitten.pulchi.domain.model.loanPersonKey
+import uz.angrykitten.pulchi.ui.screens.transactions.entry.CategoryRanker
+import uz.angrykitten.pulchi.ui.screens.transactions.entry.EntrySavePlan
+import uz.angrykitten.pulchi.ui.screens.transactions.entry.PayeeMemory
+import uz.angrykitten.pulchi.ui.screens.transactions.entry.PayeeMemoryBuilder
 import uz.angrykitten.pulchi.ui.util.currentYearMonth
 import uz.angrykitten.pulchi.ui.util.getMonthRange
-import java.util.Locale
 import java.util.UUID
 import javax.inject.Inject
 
@@ -45,17 +54,37 @@ enum class SortOrder { NEWEST, OLDEST, HIGHEST, LOWEST }
 data class LoanBalance(
     val key: String,
     val name: String,
-    /** Positive: they owe you. Negative: you owe them. */
+    /** Positive: they owe you. Negative: you owe them. In the base currency. */
     val netMinor: Long,
-    val lastActivity: Long
-)
+    val lastActivity: Long,
+    /** Net per loan currency (legacy loans count as the base currency), same sign rule. */
+    val netByCurrency: Map<String, Long> = emptyMap()
+) {
+    /** Net in [currency] only (what a repayment in that currency pays down). */
+    fun netIn(currency: String): Long = netByCurrency[currency] ?: 0L
+}
+
 enum class TypeFilter { ALL, INCOME, EXPENSE, TRANSFER }
 
+/**
+ * What a save from the add sheet did, for the "Saved · Undo / Edit" toast.
+ * [undo] reverts exactly that save (null when it can't be undone).
+ */
 @Immutable
-data class SplitPartInput(
-    val categoryId: Long,
-    val amountMinor: Long
-)
+data class EntrySaved(
+    val kind: Kind,
+    /** Transactions created / updated (empty for loans). */
+    val transactionIds: List<Long>,
+    /** The sheet stays open for another entry ("Save & add another"). */
+    val addAnother: Boolean,
+    val undo: (() -> Unit)?
+) {
+    enum class Kind { CREATED, UPDATED, SPLIT, LOAN, REPAYMENT }
+
+    /** Transaction to open for "Edit" (single created / updated transaction), else null. */
+    val editTransactionId: Long?
+        get() = transactionIds.singleOrNull()?.takeIf { kind == Kind.CREATED || kind == Kind.UPDATED }
+}
 
 @Immutable
 data class TransactionsUiState(
@@ -102,7 +131,8 @@ class TransactionsViewModel @Inject constructor(
     private val loanRepository: LoanRepository,
     private val goalsRepository: GoalsRepository,
     private val exchangeRates: ExchangeRateRepository,
-    private val baseConverter: BaseCurrencyConverter
+    private val baseConverter: BaseCurrencyConverter,
+    private val transactionDao: TransactionDao
 ) : ViewModel() {
 
     /** Current exchange-rate table (bundled → cached → live); recomposes previews when it updates. */
@@ -117,43 +147,126 @@ class TransactionsViewModel @Inject constructor(
     /** Everyone in the loans book with their current net balance (positive = they owe you). */
     val loanPeople: StateFlow<List<LoanBalance>> = combine(
         loanRepository.observeContacts(),
-        goalsRepository.getAllDebts()
-    ) { contacts, debts ->
+        goalsRepository.getAllDebts(),
+        baseConverter.snapshot
+    ) { contacts, debts, fx ->
         val byKey = debts.groupBy { loanPersonKey(it.name) }
         val names = LinkedHashMap<String, String>()
         contacts.forEach { names[it.nameKey] = it.name }
         byKey.forEach { (key, list) -> if (key !in names) names[key] = list.maxByOrNull { it.id }!!.name.trim() }
         names.map { (key, name) ->
             val list = byKey[key].orEmpty()
-            val owedToMe = list.filter { it.direction == DebtDirection.OWED_TO_ME }.sumOf { it.remainingAmountMinor }
-            val iOwe = list.filter { it.direction == DebtDirection.I_OWE }.sumOf { it.remainingAmountMinor }
-            LoanBalance(key = key, name = name, netMinor = owedToMe - iOwe, lastActivity = list.maxOfOrNull { it.id } ?: 0L)
+            val byCurrency = list.groupBy { it.currency ?: fx.baseCurrency }.mapValues { (_, ds) ->
+                ds.sumOf { if (it.direction == DebtDirection.OWED_TO_ME) it.remainingAmountMinor else -it.remainingAmountMinor }
+            }
+            LoanBalance(
+                key = key,
+                name = name,
+                netMinor = byCurrency.entries.sumOf { (cur, minor) -> fx.currencyToBaseMinor(minor, cur) },
+                lastActivity = list.maxOfOrNull { it.id } ?: 0L,
+                netByCurrency = byCurrency.filterValues { it != 0L }
+            )
         }.sortedWith(compareByDescending<LoanBalance> { it.netMinor != 0L }.thenByDescending { it.lastActivity }.thenBy { it.name.lowercase() })
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    }.flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    fun recordLoan(
-        personName: String,
-        direction: DebtDirection,
-        amountMinor: Long,
-        date: Long,
-        dueDate: Long?,
-        note: String,
-        onDone: () -> Unit
-    ) = viewModelScope.launch {
-        loanRepository.recordLoan(personName.trim(), direction, amountMinor, date, dueDate, note.trim())
-        onDone()
-    }
+    // ───────────── Add-sheet smart defaults ─────────────
 
-    fun recordRepayment(
-        personName: String,
-        direction: DebtDirection,
-        amountMinor: Long,
-        date: Long,
-        note: String,
-        onDone: () -> Unit
-    ) = viewModelScope.launch {
-        loanRepository.recordRepayment(personName.trim(), direction, amountMinor, date, note.trim())
-        onDone()
+    /** Remembered payees / names (most used first), for suggestions and category guesses. */
+    val payeeMemory: StateFlow<List<PayeeMemory>> = transactionDao.observePayeeHistory(PAYEE_HISTORY_LIMIT)
+        .map { rows ->
+            PayeeMemoryBuilder.build(rows)
+                .sortedWith(compareByDescending<PayeeMemory> { it.uses }.thenByDescending { it.lastDate })
+        }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /** How often each category is used, per type (orders the category chips). */
+    val categoryUsage: StateFlow<Map<TransactionType, Map<Long, Int>>> = transactionDao.observeCategoryUsage()
+        .map { rows -> rows.groupBy { it.type }.mapValues { (_, r) -> r.associate { it.categoryId to it.uses } } }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
+    /** The last entered (non-split) transaction of each type, for the "Repeat last" chip. */
+    val lastByType: StateFlow<Map<TransactionType, Transaction>> = transactionDao.observeLastPerType()
+        .map { list -> list.associateBy { it.type } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
+    /** Remembered wallet / entry currency per entry type (read once when the sheet opens). */
+    suspend fun loadEntryDefaults(): Map<String, EntryTypeDefaults> =
+        runCatching { prefs.entryTypeDefaults.first() }.getOrDefault(emptyMap())
+
+    /** Category chips for the add sheet: most used first (computed once per open / type). */
+    fun orderCategories(categories: List<Category>, type: TransactionType): List<Category> =
+        CategoryRanker.order(categories, type, categoryUsage.value[type].orEmpty())
+
+    /**
+     * Executes a save built by the add sheet's form, remembers [defaults] for its entry type and
+     * reports what happened (with Undo) through [onResult].
+     */
+    fun saveEntry(
+        plan: EntrySavePlan,
+        defaults: Pair<String, EntryTypeDefaults>?,
+        addAnother: Boolean,
+        onResult: (EntrySaved) -> Unit
+    ) {
+        viewModelScope.launch {
+            defaults?.let { (type, d) -> runCatching { prefs.setEntryTypeDefaults(type, d.walletId, d.currency) } }
+            val result = when (plan) {
+                is EntrySavePlan.Insert -> {
+                    val id = transactionRepository.insert(plan.tx)
+                    if (plan.tagIds.isNotEmpty()) categoryTagRepository.setTagsForTransaction(id, plan.tagIds)
+                    EntrySaved(EntrySaved.Kind.CREATED, listOf(id), addAnother) {
+                        viewModelScope.launch { transactionRepository.deleteByIdsUndoable(listOf(id)) }
+                    }
+                }
+                is EntrySavePlan.InsertSplit -> {
+                    // No parent row: each part is an ordinary transaction sharing splitGroupId.
+                    val groupId = UUID.randomUUID().toString()
+                    val ids = transactionRepository.insertSplitGroup(groupId, plan.parts, plan.tagIds)
+                    EntrySaved(EntrySaved.Kind.SPLIT, ids, addAnother) {
+                        viewModelScope.launch { transactionRepository.deleteSplitGroup(groupId) }
+                    }
+                }
+                is EntrySavePlan.Update -> {
+                    transactionRepository.update(plan.tx)
+                    categoryTagRepository.setTagsForTransaction(plan.tx.id, plan.tagIds)
+                    EntrySaved(EntrySaved.Kind.UPDATED, listOf(plan.tx.id), addAnother) {
+                        viewModelScope.launch {
+                            transactionRepository.update(plan.previous)
+                            categoryTagRepository.setTagsForTransaction(plan.previous.id, plan.previousTagIds)
+                        }
+                    }
+                }
+                is EntrySavePlan.Loan -> {
+                    val debtId = loanRepository.recordLoan(
+                        plan.person, plan.direction, plan.amountMinor, plan.date, plan.dueDate, plan.note,
+                        currency = plan.currency, walletId = plan.walletId
+                    )
+                    EntrySaved(EntrySaved.Kind.LOAN, emptyList(), addAnother) {
+                        viewModelScope.launch {
+                            goalsRepository.getDebtById(debtId)?.let { loanRepository.deleteDebtUndoable(it) }
+                        }
+                    }
+                }
+                is EntrySavePlan.Repayment -> {
+                    val before = loanRepository.observeEvents().first().maxOfOrNull { it.id } ?: 0L
+                    val applied = loanRepository.recordRepayment(
+                        plan.person, plan.direction, plan.amountMinor, plan.date, plan.note,
+                        currency = plan.currency, walletId = plan.walletId
+                    )
+                    val key = loanPersonKey(plan.person)
+                    val event = if (applied > 0L) {
+                        loanRepository.observeEvents().first()
+                            .filter { it.id > before && it.personKey == key && (it.kind == LoanEventKind.RECEIVED || it.kind == LoanEventKind.PAID) }
+                            .maxByOrNull { it.id }
+                    } else null
+                    val undo: (() -> Unit)? = event?.let { e -> { viewModelScope.launch { loanRepository.deleteEventUndoable(e) } } }
+                    EntrySaved(EntrySaved.Kind.REPAYMENT, emptyList(), addAnother, undo)
+                }
+            }
+            onResult(result)
+        }
     }
 
     private val initYear = currentYearMonth().first
@@ -165,7 +278,7 @@ class TransactionsViewModel @Inject constructor(
     private val _selectedWalletId = MutableStateFlow<Long?>(null)
     private val _selectedTagId = MutableStateFlow<Long?>(null)
 
-    val _selectedIds = MutableStateFlow(emptySet<Long>())
+    private val _selectedIds = MutableStateFlow(emptySet<Long>())
     val selectedIds: StateFlow<Set<Long>> = _selectedIds
     val isMultiSelectMode: Flow<Boolean> = _selectedIds.map { it.isNotEmpty() }
 
@@ -222,7 +335,7 @@ class TransactionsViewModel @Inject constructor(
                 baseAmountById = sorted.associate { it.id to fx.baseMinor(it) }
             )
         }
-    }.stateIn(
+    }.flowOn(Dispatchers.Default).stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5000),
         TransactionsUiState(selectedYear = initYear, selectedMonth = initMonth)
@@ -256,21 +369,24 @@ class TransactionsViewModel @Inject constructor(
     fun enterMultiSelect(id: Long) { _selectedIds.value = setOf(id) }
     fun clearSelection() { _selectedIds.value = emptySet() }
 
-    fun deleteSelected(onDone: () -> Unit) {
+    /** Deletes the selected transactions; [onDone] gets the snapshot [restoreDeleted] puts back (tags too). */
+    fun deleteSelected(onDone: (DeletedTransactions) -> Unit) {
         val ids = _selectedIds.value.toList()
         viewModelScope.launch {
-            transactionRepository.deleteByIds(ids)
+            val deleted = transactionRepository.deleteByIdsUndoable(ids)
             clearSelection()
-            onDone()
+            onDone(deleted)
         }
     }
 
-    fun deleteTransaction(tx: Transaction, onDone: () -> Unit) {
-        viewModelScope.launch { transactionRepository.delete(tx); onDone() }
+    /** Deletes [tx] with its tag links; [onDone] gets the snapshot for [restoreDeleted]. */
+    fun deleteTransaction(tx: Transaction, onDone: (DeletedTransactions) -> Unit) {
+        viewModelScope.launch { onDone(transactionRepository.deleteUndoable(tx)) }
     }
 
-    fun restoreTransaction(tx: Transaction) {
-        viewModelScope.launch { transactionRepository.insert(tx) }
+    /** Undo for [deleteTransaction] / [deleteSelected]: puts the rows and their tags back. */
+    fun restoreDeleted(deleted: DeletedTransactions) {
+        viewModelScope.launch { transactionRepository.restore(deleted) }
     }
 
     fun duplicateTransaction(tx: Transaction, onDone: () -> Unit) {
@@ -291,95 +407,28 @@ class TransactionsViewModel @Inject constructor(
     fun getTagsForTransaction(transactionId: Long): Flow<List<Tag>> =
         categoryTagRepository.getTagsForTransaction(transactionId)
 
-    fun addCategory(category: Category) {
-        viewModelScope.launch { categoryTagRepository.insertCategory(category) }
+    fun addCategory(category: Category, onAdded: (Long) -> Unit = {}) {
+        viewModelScope.launch { onAdded(categoryTagRepository.insertCategory(category)) }
     }
 
-    fun addTag(name: String, colorHex: String = "#8B78FF") {
+    fun addTag(name: String, colorHex: String = "#8B78FF", onAdded: (Long) -> Unit = {}) {
         viewModelScope.launch {
-            if (name.isNotBlank()) categoryTagRepository.insertTag(Tag(name = name.trim(), colorHex = colorHex))
+            if (name.isNotBlank()) onAdded(categoryTagRepository.insertTag(Tag(name = name.trim(), colorHex = colorHex)))
         }
     }
 
-    fun saveTransaction(
-        tx: Transaction,
-        tagIds: List<Long> = emptyList(),
-        splits: List<SplitPartInput> = emptyList()
-    ) {
+    fun saveTemplate(template: TransactionTemplate, onSaved: () -> Unit = {}) {
         viewModelScope.launch {
-            if (splits.size >= 2) {
-                val groupId = UUID.randomUUID().toString()
-                val parentId = transactionRepository.insert(tx.copy(splitGroupId = groupId))
-                categoryTagRepository.setTagsForTransaction(parentId, tagIds)
-                splits.forEach { part ->
-                    transactionRepository.insert(
-                        tx.copy(
-                            id = 0L,
-                            amountMinor = part.amountMinor,
-                            categoryId = part.categoryId,
-                            splitGroupId = groupId,
-                            parentId = parentId,
-                            // The typed original belongs to the parent only.
-                            originalAmountMinor = null,
-                            originalCurrency = null
-                        )
-                    )
-                }
-            } else {
-                val insertedId = transactionRepository.insert(tx)
-                if (tagIds.isNotEmpty()) {
-                    categoryTagRepository.setTagsForTransaction(insertedId, tagIds)
-                }
-            }
+            transactionRepository.insertTemplate(template)
+            onSaved()
         }
-    }
-
-    fun updateTransaction(tx: Transaction, tagIds: List<Long> = emptyList()) {
-        viewModelScope.launch {
-            transactionRepository.update(tx)
-            categoryTagRepository.setTagsForTransaction(tx.id, tagIds)
-        }
-    }
-
-    fun saveTemplate(template: TransactionTemplate) {
-        viewModelScope.launch { transactionRepository.insertTemplate(template) }
     }
 
     fun deleteTemplate(template: TransactionTemplate) {
         viewModelScope.launch { transactionRepository.deleteTemplate(template) }
     }
 
-    fun rankCategories(categories: List<Category>, noteOrPayee: String, type: TransactionType): List<Category> {
-        val filtered = categories.filter { it.type == type }
-        val q = noteOrPayee.trim().lowercase(Locale.ROOT)
-        if (q.isBlank()) return filtered
-
-        val keywordHints = mapOf(
-            "coffee" to "Food",
-            "cafe" to "Food",
-            "lunch" to "Food",
-            "dinner" to "Food",
-            "uber" to "Transport",
-            "taxi" to "Transport",
-            "metro" to "Transport",
-            "bus" to "Transport",
-            "rent" to "Bills",
-            "electric" to "Bills",
-            "internet" to "Bills",
-            "gym" to "Fitness",
-            "pharmacy" to "Health",
-            "doctor" to "Health",
-            "flight" to "Travel",
-            "hotel" to "Travel",
-            "salary" to "Salary"
-        )
-        val matchedCategoryName = keywordHints.entries.firstOrNull { q.contains(it.key) }?.value
-        return filtered.sortedByDescending { cat ->
-            when {
-                cat.name.equals(matchedCategoryName, ignoreCase = true) -> 2
-                cat.name.lowercase(Locale.ROOT).contains(q) -> 1
-                else -> 0
-            }
-        }
+    private companion object {
+        const val PAYEE_HISTORY_LIMIT = 3000
     }
 }

@@ -1,6 +1,5 @@
 package uz.angrykitten.pulchi.ui.components
 
-import android.os.Build
 import android.view.WindowManager
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
@@ -45,6 +44,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -148,7 +148,7 @@ fun PulchiGlassDialog(
         DisposableEffect(view, dark) {
             (view.parent as? DialogWindowProvider)?.window?.let { w ->
                 w.setDimAmount(if (dark) 0.55f else 0.28f)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && w.windowManager.isCrossWindowBlurEnabled) {
+                if (w.windowManager.isCrossWindowBlurEnabled) {
                     w.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
                     w.attributes = w.attributes.also { it.blurBehindRadius = 56 }
                 }
@@ -456,9 +456,10 @@ fun PulchiDatePickerDialog(
     minMillis: Long? = null,
     onClear: (() -> Unit)? = null
 ) {
+    val pulchiLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     val colors = PulchiTheme.colors
     val haptics = LocalPulchiHaptics.current
-    val locale = Locale.getDefault()
+    val locale = pulchiLocale
     val today = remember { LocalDate.now() }
     var selected by remember { mutableStateOf(initialMillis?.toLocalDate() ?: today) }
     var month by remember { mutableStateOf(YearMonth.from(selected)) }
@@ -618,6 +619,8 @@ private fun RoundGlassButton(icon: ImageVector, description: String, onClick: ()
     val interaction = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
+            // 40dp glass circle inside a 48dp touch target.
+            .minimumInteractiveComponentSize()
             .size(40.dp)
             .pulchiPressScale(interaction, 0.88f)
             .glass(shape = CircleShape, strong = true, elevation = 0.dp)

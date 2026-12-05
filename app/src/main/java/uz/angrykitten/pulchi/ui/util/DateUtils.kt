@@ -3,8 +3,6 @@ package uz.angrykitten.pulchi.ui.util
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import uz.angrykitten.pulchi.R
-import uz.angrykitten.pulchi.domain.model.Money
-import uz.angrykitten.pulchi.domain.model.MoneyFormatter
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -27,12 +25,6 @@ fun getMonthRange(year: Int, month: Int, monthStartDay: Int): Pair<Long, Long> {
     val end = cal.timeInMillis
     return Pair(start, end)
 }
-
-fun formatCurrency(amount: Double, symbol: String): String {
-    return MoneyFormatter.format(Money.fromMajor(amount), symbol)
-}
-
-fun formatMoney(money: Money, symbol: String): String = MoneyFormatter.format(money, symbol)
 
 /** Day header for transaction lists: localized "Today" / "Yesterday", otherwise a locale date. */
 @Composable

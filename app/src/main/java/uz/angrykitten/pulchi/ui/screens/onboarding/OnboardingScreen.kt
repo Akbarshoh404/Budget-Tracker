@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -25,6 +26,25 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import android.app.LocaleManager
+import android.os.LocaleList
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.CreditCard
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Payments
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
+import uz.angrykitten.pulchi.data.fx.FxCurrencies
+import uz.angrykitten.pulchi.ui.components.PulchiChip
+import uz.angrykitten.pulchi.ui.components.PulchiSwitch
+import uz.angrykitten.pulchi.ui.util.cleanAmountInput
+import uz.angrykitten.pulchi.ui.util.parseAmountMinor
+import uz.angrykitten.pulchi.ui.util.ThousandsSeparatorTransformation
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CurrencyExchange
 import androidx.compose.material.icons.rounded.Remove
@@ -50,7 +70,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import uz.angrykitten.pulchi.R
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import uz.angrykitten.pulchi.ui.components.GlassIconButton
@@ -65,8 +85,8 @@ import uz.angrykitten.pulchi.ui.motion.pulchiPopIn
 import uz.angrykitten.pulchi.ui.theme.PulchiTheme
 import uz.angrykitten.pulchi.ui.theme.pulchiAmbientGlow
 
-private val currencyOptions = listOf("$", "UZS", "€", "£", "₽", "₸", "₺", "₹", "₩", "¥")
-private const val PAGE_COUNT = 3
+/** Registry order (UZS, $, €, ₽, ₸, …) — the same order as every other currency picker. */
+private const val PAGE_COUNT = 4
 
 @Composable
 fun OnboardingScreen(
@@ -75,16 +95,38 @@ fun OnboardingScreen(
 ) {
     val currencySymbol by viewModel.currencySymbol.collectAsStateWithLifecycle()
     val monthStartDay by viewModel.monthStartDay.collectAsStateWithLifecycle()
-    var budgetText by remember { mutableStateOf("") }
+    var budgetText by rememberSaveable { mutableStateOf("") }
+    // "Your wallets" answers (amounts as typed; parsed on finish).
+    var cashText by rememberSaveable { mutableStateOf("") }
+    var cardEnabled by rememberSaveable { mutableStateOf(true) }
+    var cardText by rememberSaveable { mutableStateOf("") }
+    var savingsEnabled by rememberSaveable { mutableStateOf(false) }
+    var savingsText by rememberSaveable { mutableStateOf("") }
+    var finishing by remember { mutableStateOf(false) }
+    val cardName = stringResource(R.string.nav_wallet_card)
+    val savingsName = stringResource(R.string.nav_wallet_savings_usd)
 
     val pagerState = rememberPagerState(pageCount = { PAGE_COUNT })
     val scope = rememberCoroutineScope()
     val isLast = pagerState.currentPage == PAGE_COUNT - 1
 
-    // PulchiPrimaryButton already plays the confirm haptic.
+    // PulchiPrimaryButton already plays the confirm haptic. Navigates once everything is saved.
     val finish = {
-        viewModel.setOptionalMonthlyBudget(budgetText.replace(",", ".").toDoubleOrNull())
-        onComplete()
+        if (!finishing) {
+            finishing = true
+            viewModel.finish(
+                walletPlan = OnboardingDefaults.WalletPlan(
+                    cashBalanceMinor = parseAmountMinor(cashText),
+                    cardEnabled = cardEnabled,
+                    cardBalanceMinor = parseAmountMinor(cardText),
+                    savingsEnabled = savingsEnabled,
+                    savingsBalanceMinor = parseAmountMinor(savingsText)
+                ),
+                names = OnboardingDefaults.WalletNames(card = cardName, savings = savingsName),
+                overallBudgetMinor = parseAmountMinor(budgetText).takeIf { it > 0L },
+                onDone = onComplete
+            )
+        }
     }
     val skip = {
         viewModel.completeOnboarding()
@@ -113,7 +155,10 @@ fun OnboardingScreen(
                     pageOffset = pageOffset,
                     headline = stringResource(R.string.set_onb_private_title),
                     line = stringResource(R.string.set_onb_private_line)
-                )
+                ) {
+                    // Optional: pick the app language right away (per-app locale, like Settings).
+                    LanguageChips()
+                }
                 1 -> OnboardingPage(
                     icon = Icons.Rounded.CurrencyExchange,
                     pageOffset = pageOffset,
@@ -127,20 +172,63 @@ fun OnboardingScreen(
                         onDayChanged = viewModel::setMonthStartDay
                     )
                 }
+                2 -> OnboardingPage(
+                    icon = Icons.Rounded.AccountBalanceWallet,
+                    pageOffset = pageOffset,
+                    heroSize = 112.dp,
+                    headline = stringResource(R.string.nav_onb_wallets_title),
+                    line = stringResource(R.string.nav_onb_wallets_line)
+                ) {
+                    PulchiSurfaceCard(contentPadding = PaddingValues(16.dp)) {
+                        WalletAnswer(
+                            icon = Icons.Rounded.Payments,
+                            title = stringResource(R.string.default_name_cash),
+                            enabled = true,
+                            onEnabledChange = null,
+                            amount = cashText,
+                            onAmountChange = { cashText = cleanAmountInput(it) },
+                            currency = currencySymbol
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        WalletAnswer(
+                            icon = Icons.Rounded.CreditCard,
+                            title = cardName,
+                            enabled = cardEnabled,
+                            onEnabledChange = { cardEnabled = it },
+                            amount = cardText,
+                            onAmountChange = { cardText = cleanAmountInput(it) },
+                            currency = currencySymbol
+                        )
+                        // A separate dollar savings wallet only makes sense when the base isn't $.
+                        if (currencySymbol != OnboardingDefaults.SAVINGS_CURRENCY) {
+                            Spacer(Modifier.height(14.dp))
+                            WalletAnswer(
+                                icon = Icons.Rounded.Savings,
+                                title = savingsName,
+                                enabled = savingsEnabled,
+                                onEnabledChange = { savingsEnabled = it },
+                                amount = savingsText,
+                                onAmountChange = { savingsText = cleanAmountInput(it) },
+                                currency = OnboardingDefaults.SAVINGS_CURRENCY
+                            )
+                        }
+                    }
+                }
                 else -> OnboardingPage(
                     icon = Icons.Rounded.Savings,
                     pageOffset = pageOffset,
                     headline = stringResource(R.string.set_onb_budget_title),
-                    line = stringResource(R.string.set_onb_budget_line)
+                    line = stringResource(R.string.nav_onb_budget_line)
                 ) {
                     PulchiTextField(
                         value = budgetText,
-                        onValueChange = { budgetText = it },
-                        label = stringResource(R.string.set_budget_limit_label),
-                        placeholder = "0",
+                        onValueChange = { budgetText = cleanAmountInput(it) },
+                        label = stringResource(R.string.nav_overall_budget_label),
+                        placeholder = stringResource(R.string.nav_overall_budget_hint),
                         prefix = currencySymbol,
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        visualTransformation = ThousandsSeparatorTransformation,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -168,6 +256,7 @@ fun OnboardingScreen(
                 )
                 PulchiPrimaryButton(
                     text = if (isLast) stringResource(R.string.set_onb_get_started) else stringResource(R.string.set_continue),
+                    enabled = !finishing,
                     onClick = {
                         if (isLast) {
                             finish()
@@ -189,20 +278,26 @@ private fun OnboardingPage(
     line: String,
     showLogo: Boolean = false,
     pageOffset: () -> Float = { 0f },
+    heroSize: Dp = 168.dp,
     content: @Composable ColumnScope.() -> Unit = {}
 ) {
     val colors = PulchiTheme.colors
     val reduced = LocalPulchiReducedMotion.current
+    // Centred when it fits; scrolls on small screens / large fonts instead of clipping the form.
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+    val minHeight = maxHeight
     Column(
         modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 20.dp),
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .heightIn(min = minHeight)
+            .padding(horizontal = 20.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
         Box(
             modifier = Modifier
-                .size(168.dp)
+                .size(heroSize)
                 // Hero lags behind the swipe and shrinks a touch — depth without extra chrome.
                 .graphicsLayer {
                     if (!reduced) {
@@ -219,10 +314,10 @@ private fun OnboardingPage(
             contentAlignment = Alignment.Center
         ) {
             if (showLogo) {
-                uz.angrykitten.pulchi.ui.components.PulchiLogoMark(size = 108.dp)
+                uz.angrykitten.pulchi.ui.components.PulchiLogoMark(size = heroSize * 0.64f)
             } else Box(
                 modifier = Modifier
-                    .size(116.dp)
+                    .size(heroSize * 0.69f)
                     .glass(shape = CircleShape, strong = true, tint = colors.accentSubtle, elevation = 16.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -246,6 +341,7 @@ private fun OnboardingPage(
         Spacer(Modifier.height(24.dp))
         content()
     }
+    }
 }
 
 @Composable
@@ -258,7 +354,7 @@ private fun CurrencyAndCycleCard(
     val colors = PulchiTheme.colors
     PulchiSurfaceCard(contentPadding = PaddingValues(16.dp)) {
         PulchiCurrencyPicker(
-            options = currencyOptions,
+            options = FxCurrencies.supportedSymbols,
             selected = currencySymbol,
             onSelect = onCurrencySelected
         )
@@ -293,6 +389,85 @@ private fun CurrencyAndCycleCard(
                 icon = Icons.Rounded.Add,
                 contentDescription = stringResource(R.string.set_onb_later_day),
                 onClick = { if (monthStartDay < 28) onDayChanged(monthStartDay + 1) }
+            )
+        }
+    }
+}
+
+/** One wallet question: icon, name, optional on/off switch and a starting-balance field. */
+@Composable
+private fun WalletAnswer(
+    icon: ImageVector,
+    title: String,
+    enabled: Boolean,
+    onEnabledChange: ((Boolean) -> Unit)?,
+    amount: String,
+    onAmountChange: (String) -> Unit,
+    currency: String
+) {
+    val colors = PulchiTheme.colors
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, contentDescription = null, tint = colors.accentPrimary, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(10.dp))
+            Text(
+                title,
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.contentPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            if (onEnabledChange != null) {
+                PulchiSwitch(checked = enabled, onCheckedChange = onEnabledChange)
+            }
+        }
+        if (enabled) {
+            PulchiTextField(
+                value = amount,
+                onValueChange = onAmountChange,
+                label = stringResource(R.string.nav_onb_starting_balance),
+                placeholder = stringResource(R.string.nav_onb_starting_balance_hint),
+                prefix = currency,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                visualTransformation = ThousandsSeparatorTransformation,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+
+/** System / English / Русский / O'zbek — applied as the per-app language (Android 13+). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LanguageChips() {
+    val context = LocalContext.current
+    val localeManager = remember(context) { context.getSystemService(LocaleManager::class.java) }
+    val activeTag = remember { localeManager?.applicationLocales?.toLanguageTags().orEmpty() }
+    val choices = listOf(
+        "" to stringResource(R.string.language_system),
+        "en" to stringResource(R.string.language_en),
+        "ru" to stringResource(R.string.language_ru),
+        "uz" to stringResource(R.string.language_uz)
+    )
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        choices.forEach { (tag, label) ->
+            val selected = if (tag.isEmpty()) activeTag.isEmpty() else activeTag.startsWith(tag)
+            PulchiChip(
+                label = label,
+                selected = selected,
+                leadingIcon = if (tag.isEmpty()) Icons.Rounded.Language else null,
+                onClick = {
+                    if (!selected) {
+                        localeManager?.applicationLocales =
+                            if (tag.isEmpty()) LocaleList.getEmptyLocaleList() else LocaleList.forLanguageTags(tag)
+                    }
+                }
             )
         }
     }

@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.asComposePaint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -86,14 +87,21 @@ fun PulchiBackdrop(
     val reduced = LocalPulchiReducedMotion.current
     val hazeState = remember { HazeState() }
 
-    val transition = rememberInfiniteTransition(label = "aurora")
-    val t by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(36_000, easing = LinearEasing), RepeatMode.Reverse),
-        label = "auroraT"
-    )
-    val phase = if (reduced) 0.35f else t
+    // The aurora drifts over 36 s. Stepping it twice a second (≈1–2 px per step, invisible) instead
+    // of every frame keeps the whole app from recomposing and the glass from re-blurring 60×/s.
+    val phaseState = remember { androidx.compose.runtime.mutableFloatStateOf(0.35f) }
+    androidx.compose.runtime.LaunchedEffect(reduced) {
+        if (reduced) {
+            phaseState.floatValue = 0.35f
+            return@LaunchedEffect
+        }
+        val start = android.os.SystemClock.uptimeMillis()
+        while (true) {
+            val cycle = ((android.os.SystemClock.uptimeMillis() - start) % 72_000L) / 36_000f
+            phaseState.floatValue = if (cycle <= 1f) cycle else 2f - cycle
+            kotlinx.coroutines.delay(500)
+        }
+    }
 
     CompositionLocalProvider(LocalGlassHazeState provides hazeState) {
         Box(modifier = modifier.fillMaxSize().background(colors.surface0)) {
@@ -102,6 +110,7 @@ fun PulchiBackdrop(
                     .fillMaxSize()
                     .hazeSource(hazeState)
             ) {
+                val phase = phaseState.floatValue // read at draw time: no recomposition
                 val w = size.width
                 val h = size.height
                 fun orb(color: Color, cx: Float, cy: Float, r: Float) {
@@ -167,13 +176,11 @@ fun Modifier.glass(
             val path = Path().apply { addOutline(outline) }
             // Light mode: Apple's shadows are wide and faint, never a dark halo.
             val radius = elevation.toPx() * (if (dark) 1f else 1.7f)
-            val paint = Paint().also {
-                it.asFrameworkPaint().apply {
-                    isAntiAlias = true
-                    color = android.graphics.Color.BLACK
-                    setShadowLayer(radius, 0f, radius * (if (dark) 0.4f else 0.3f), colors.glassShadow.toArgb())
-                }
-            }
+            val paint = android.graphics.Paint().apply {
+                isAntiAlias = true
+                color = android.graphics.Color.BLACK
+                setShadowLayer(radius, 0f, radius * (if (dark) 0.4f else 0.3f), colors.glassShadow.toArgb())
+            }.asComposePaint()
             onDrawBehind {
                 clipPath(path, ClipOp.Difference) {
                     drawIntoCanvas { it.drawPath(path, paint) }

@@ -1,5 +1,6 @@
 package uz.angrykitten.pulchi.ui.components
 
+import java.util.Locale
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -67,6 +68,7 @@ fun DonutChart(
     selected: Int? = null,
     onSelect: ((Int) -> Unit)? = null
 ) {
+    val pulchiLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     val colors = PulchiTheme.colors
     val haptics = LocalPulchiHaptics.current
     val reducedMotion = LocalPulchiReducedMotion.current
@@ -204,7 +206,7 @@ fun DonutChart(
                         )
                     }
                     Text(
-                        text = String.format("%.1f%%", segment.percentage),
+                        text = String.format(pulchiLocale, "%.1f%%", segment.percentage),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.contentSecondary
                     )

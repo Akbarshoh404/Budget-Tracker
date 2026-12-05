@@ -10,6 +10,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.json.JSONObject
 import org.junit.runner.RunWith
@@ -174,9 +175,9 @@ class AppDatabaseMigrationTest {
         val helper = FrameworkSQLiteOpenHelperFactory().create(config)
         helper.writableDatabase.close()
 
-        // Open via Room (latest) with MIGRATION_2_3 + MIGRATION_3_4 + MIGRATION_4_5
+        // Open via Room (latest) with MIGRATION_2_3 … MIGRATION_5_6
         val roomDb = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
-            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5)
+            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7)
             .allowMainThreadQueries()
             .build()
 
@@ -233,10 +234,10 @@ class AppDatabaseMigrationTest {
             db.execSQL("INSERT INTO debts (id, name, totalAmountMinor, remainingAmountMinor, interestRate, dueDate, colorHex, direction) VALUES (3, 'Bob', 3000, 0, 0.0, NULL, '#EB5353', 'OWED_TO_ME')")
         }
 
-        // Opening runs MIGRATION_3_4 (+ 4_5); Room then validates every table + index against the
+        // Opening runs MIGRATION_3_4 (+ 4_5, 5_6); Room then validates every table + index against the
         // latest entities and the identity hash in room_master_table (throws on any mismatch).
         val roomDb = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
-            .addMigrations(AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5)
+            .addMigrations(AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7)
             .allowMainThreadQueries()
             .build()
 
@@ -278,9 +279,9 @@ class AppDatabaseMigrationTest {
             db.execSQL("INSERT INTO transactions (id, amountMinor, type, categoryId, note, payee, date, createdAt, walletId, transferTargetWalletId, transferFeeMinor, splitGroupId, parentId) VALUES (1, 1270000, 'EXPENSE', 1, 'Lunch', 'Bon', 1700000000000, 1700000000000, 1, NULL, 0, NULL, NULL)")
         }
 
-        // Room validates the migrated tables against the v5 entities (throws on mismatch).
+        // Room validates the migrated tables against the latest entities (throws on mismatch).
         val roomDb = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
-            .addMigrations(AppDatabase.MIGRATION_4_5)
+            .addMigrations(AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7)
             .allowMainThreadQueries()
             .build()
 
@@ -296,6 +297,180 @@ class AppDatabaseMigrationTest {
         val converted = roomDb.transactionDao().getById(newId)!!
         assertEquals(10000L, converted.originalAmountMinor)
         assertEquals("$", converted.originalCurrency)
+        roomDb.close()
+        context.deleteDatabase(dbName)
+    }
+    @Test
+    fun `migrate v5 to v6 removes split parents, moves their tags and adds columns and indices`(): Unit = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val dbName = "migration_test_v5_v6"
+        context.deleteDatabase(dbName)
+        createFromExportedSchema(context, dbName, 5) { db ->
+            db.execSQL("INSERT INTO wallets (id, name, icon, startingBalanceMinor, currency, exchangeRateToBase, sortOrder, isArchived, type, colorHex) VALUES (1, 'Cash', 'cash', 0, 'UZS', 1.0, 0, 0, 'CASH', '#8B78FF')")
+            db.execSQL("INSERT INTO tags (id, name, colorHex) VALUES (1, 'trip', '#111111')")
+            db.execSQL("INSERT INTO tags (id, name, colorHex) VALUES (2, 'work', '#222222')")
+            val cols = "(id, amountMinor, type, categoryId, note, payee, date, createdAt, walletId, transferTargetWalletId, transferFeeMinor, splitGroupId, parentId, originalAmountMinor, originalCurrency)"
+            // Split parent (full amount) + two parts that point at it, and an unrelated expense.
+            db.execSQL("INSERT INTO transactions $cols VALUES (10, 100000, 'EXPENSE', 1, 'Dinner', '', 1700000000000, 1700000000000, 1, NULL, 0, 'g1', NULL, 1000, '$')")
+            db.execSQL("INSERT INTO transactions $cols VALUES (11, 60000, 'EXPENSE', 1, 'Dinner', '', 1700000000000, 1700000000000, 1, NULL, 0, 'g1', 10, NULL, NULL)")
+            db.execSQL("INSERT INTO transactions $cols VALUES (12, 40000, 'EXPENSE', 2, 'Dinner', '', 1700000000000, 1700000000000, 1, NULL, 0, 'g1', 10, NULL, NULL)")
+            db.execSQL("INSERT INTO transactions $cols VALUES (13, 5000, 'EXPENSE', 1, 'Tea', '', 1700000000000, 1700000000000, 1, NULL, 0, NULL, NULL, NULL, NULL)")
+            db.execSQL("INSERT INTO transaction_tags (transactionId, tagId) VALUES (10, 1)")
+            db.execSQL("INSERT INTO transaction_tags (transactionId, tagId) VALUES (10, 2)")
+            db.execSQL("INSERT INTO transaction_tags (transactionId, tagId) VALUES (11, 1)") // already there: no dup
+            db.execSQL("INSERT INTO transaction_tags (transactionId, tagId) VALUES (13, 2)")
+            db.execSQL("INSERT INTO transaction_tags (transactionId, tagId) VALUES (99, 1)") // orphan
+            db.execSQL("INSERT INTO debts (id, name, totalAmountMinor, remainingAmountMinor, interestRate, dueDate, colorHex, direction) VALUES (1, 'Ali', 10000, 10000, 0.0, NULL, '#EB5353', 'OWED_TO_ME')")
+            db.execSQL("INSERT INTO savings_goals (id, name, icon, targetAmountMinor, savedAmountMinor, deadline, colorHex, celebratedMask) VALUES (1, 'Car', 'car', 500000, 1000, NULL, '#8B78FF', 0)")
+            db.execSQL("INSERT INTO loan_events (id, personKey, debtId, kind, amountMinor, date, note) VALUES (1, 'ali', 1, 'LENT', 10000, 1700000000000, '')")
+        }
+
+        // Room validates every table and index against the v6 entities (throws on mismatch).
+        val roomDb = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
+            .addMigrations(AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7)
+            .allowMainThreadQueries()
+            .build()
+
+        val txs = roomDb.transactionDao().getAllOnce()
+        assertEquals(listOf(11L, 12L, 13L), txs.map { it.id })
+        assertEquals(105000L, txs.sumOf { it.amountMinor }) // the 100000 parent is no longer counted
+        assertTrue(txs.all { it.parentId == null })
+        assertEquals(listOf("g1", "g1", null), txs.map { it.splitGroupId })
+        assertTrue(txs.all { it.transferTargetAmountMinor == null })
+
+        val links = roomDb.tagDao().getAllTransactionTags().map { it.transactionId to it.tagId }
+        assertEquals(listOf(11L to 1L, 11L to 2L, 12L to 1L, 12L to 2L, 13L to 2L), links)
+
+        val debt = roomDb.debtDao().getAllOnce().single()
+        assertNull(debt.currency)
+        val goal = roomDb.savingsGoalDao().getAllOnce().single()
+        assertNull(goal.currency)
+        assertNull(goal.linkedWalletId)
+        val event = roomDb.loanEventDao().getAll().single()
+        assertNull(event.currency)
+        assertNull(event.walletId)
+
+        val indices = mutableSetOf<String>()
+        roomDb.openHelper.readableDatabase.query("SELECT name FROM sqlite_master WHERE type = 'index'").use { c ->
+            while (c.moveToNext()) indices += c.getString(0)
+        }
+        assertTrue(
+            indices.containsAll(
+                listOf(
+                    "index_transactions_date", "index_transactions_walletId", "index_transactions_categoryId",
+                    "index_transactions_transferTargetWalletId", "index_transactions_splitGroupId",
+                    "index_transaction_tags_transactionId", "index_transaction_tags_tagId"
+                )
+            )
+        )
+
+        // Legacy NULL currencies get stamped with the base currency by the startup filler.
+        LegacyCurrencyFiller.fill(roomDb, "UZS")
+        assertEquals("UZS", roomDb.debtDao().getAllOnce().single().currency)
+        assertEquals("UZS", roomDb.savingsGoalDao().getAllOnce().single().currency)
+        assertEquals("UZS", roomDb.loanEventDao().getAll().single().currency)
+        roomDb.close()
+        context.deleteDatabase(dbName)
+    }
+
+    @Test
+    fun `migrate v6 to v7 adds the captured payments table and keeps data`(): Unit = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val dbName = "migration_test_v6_v7"
+        context.deleteDatabase(dbName)
+        createFromExportedSchema(context, dbName, 6) { db ->
+            db.execSQL("INSERT INTO wallets (id, name, icon, startingBalanceMinor, currency, exchangeRateToBase, sortOrder, isArchived, type, colorHex) VALUES (1, 'Cash', 'cash', 0, 'UZS', 1.0, 0, 0, 'CASH', '#8B78FF')")
+            db.execSQL("INSERT INTO transactions (id, amountMinor, type, categoryId, note, payee, date, createdAt, walletId, transferFeeMinor) VALUES (1, 5000, 'EXPENSE', 1, '', 'Tea', 1700000000000, 1700000000000, 1, 0)")
+        }
+
+        // Room validates the new table and its indices against the v7 entity (throws on mismatch).
+        val roomDb = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
+            .addMigrations(AppDatabase.MIGRATION_6_7)
+            .allowMainThreadQueries()
+            .build()
+
+        assertEquals(listOf(1L), roomDb.transactionDao().getAllOnce().map { it.id })
+        val dao = roomDb.capturedPaymentDao()
+        assertTrue(dao.getAllOnce().isEmpty())
+        val id = dao.insert(
+            uz.angrykitten.pulchi.capture.CapturedPayment(
+                amountMinor = 4_500_000, currency = "UZS", merchant = "Korzinka", cardLast4 = "1234",
+                sourcePackage = "uz.dida.payme", postedAt = 1_700_000_000_000, dedupeHash = "h"
+            )
+        )
+        assertEquals(1, dao.observePendingCount().first())
+        assertEquals("1234", dao.getById(id)?.cardLast4)
+        roomDb.close()
+        context.deleteDatabase(dbName)
+    }
+
+    @Test
+    fun `manual migrations chain 1 to 7 without gaps and the database is at version 8`() {
+        val chain = AppDatabase.ALL_MIGRATIONS.map { it.startVersion to it.endVersion }
+        assertEquals((1..6).map { it to it + 1 }, chain)
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
+        // 7 → 8 has no manual Migration: it is the AutoMigration (tested below from the v6 / v7 schemas).
+        assertEquals(8, db.openHelper.writableDatabase.version)
+        db.close()
+    }
+
+    @Test
+    fun `migrate v6 through ALL_MIGRATIONS and the AutoMigration to v8 keeps data and fills searchKey`(): Unit = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val dbName = "migration_test_v6_v8"
+        context.deleteDatabase(dbName)
+        createFromExportedSchema(context, dbName, 6) { db ->
+            db.execSQL("INSERT INTO wallets (id, name, icon, startingBalanceMinor, currency, exchangeRateToBase, sortOrder, isArchived, type, colorHex) VALUES (1, 'Cash', 'cash', 0, 'UZS', 1.0, 0, 0, 'CASH', '#8B78FF')")
+            db.execSQL("INSERT INTO transactions (id, amountMinor, type, categoryId, note, payee, date, createdAt, walletId, transferFeeMinor) VALUES (1, 5000, 'EXPENSE', 1, 'Плов', 'Evos', 1700000000000, 1700000000000, 1, 0)")
+        }
+
+        // Room validates the final schema against the v8 entities (throws on mismatch).
+        val roomDb = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
+            .addMigrations(*AppDatabase.ALL_MIGRATIONS)
+            .allowMainThreadQueries()
+            .build()
+
+        val tx = roomDb.transactionDao().getAllOnce().single()
+        assertEquals(5000L, tx.amountMinor)
+        assertEquals(uz.angrykitten.pulchi.domain.model.TransactionSearchKey.of("Evos", "Плов"), tx.searchKey)
+        assertTrue(roomDb.capturedPaymentDao().getAllOnce().isEmpty())
+        roomDb.close()
+        context.deleteDatabase(dbName)
+    }
+
+    @Test
+    fun `migrate v7 to v8 backfills searchKey and Cyrillic search ignores case`(): Unit = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val dbName = "migration_test_v7_v8"
+        context.deleteDatabase(dbName)
+        createFromExportedSchema(context, dbName, 7) { db ->
+            val cols = "(id, amountMinor, type, categoryId, note, payee, date, createdAt, walletId, transferFeeMinor)"
+            db.execSQL("INSERT INTO transactions $cols VALUES (1, 5000, 'EXPENSE', 1, 'обед в кафе', '', 1700000000000, 1700000000000, 1, 0)")
+            db.execSQL("INSERT INTO transactions $cols VALUES (2, 6000, 'EXPENSE', 1, '', 'ОБЕД', 1700000000001, 1700000000001, 1, 0)")
+            db.execSQL("INSERT INTO transactions $cols VALUES (3, 7000, 'EXPENSE', 1, 'ужин', 'Evos', 1700000000002, 1700000000002, 1, 0)")
+            db.execSQL("INSERT INTO transactions $cols VALUES (4, 8000, 'EXPENSE', 1, 'Обед дома', 'Ёлка', 1700000000003, 1700000000003, 1, 0)")
+        }
+
+        // The 7 → 8 AutoMigration runs without being listed (Room validates the result).
+        val roomDb = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
+            .addMigrations(*AppDatabase.ALL_MIGRATIONS)
+            .allowMainThreadQueries()
+            .build()
+
+        val key = uz.angrykitten.pulchi.domain.model.TransactionSearchKey
+        val rows = roomDb.transactionDao().getAllOnce().associateBy { it.id }
+        assertEquals(key.of("", "обед в кафе"), rows.getValue(1).searchKey)
+        assertEquals(key.of("ОБЕД", ""), rows.getValue(2).searchKey)
+        assertEquals(key.of("Ёлка", "Обед дома"), rows.getValue(4).searchKey)
+
+        val agg = uz.angrykitten.pulchi.data.repository.TransactionAggregateRepository(roomDb.transactionDao())
+        val search = uz.angrykitten.pulchi.ui.screens.search.SearchSql
+        val crit = uz.angrykitten.pulchi.ui.screens.search.SearchCriteria(query = "оБЕд")
+        assertEquals(listOf(4L, 2L, 1L), agg.rows(search.build(crit, emptyList(), emptyList())!!.page(10)).map { it.id })
+        // ё folds to е.
+        val elka = search.build(crit.copy(query = "елка"), emptyList(), emptyList())!!
+        assertEquals(listOf(4L), agg.rows(elka.page(10)).map { it.id })
         roomDb.close()
         context.deleteDatabase(dbName)
     }

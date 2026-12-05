@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Home -->
+    <string name="safe_to_spend_today">Можно потратить сегодня</string>
+    <string name="total_balance">Общий баланс</string>
+    <string name="see_all">Все</string>
+    <string name="wallets_title">Кошельки</string>
+    <string name="main_greeting_night">Доброй ночи</string>
+    <string name="main_greeting_morning">Доброе утро</string>
+    <string name="main_greeting_afternoon">Добрый день</string>
+    <string name="main_greeting_evening">Добрый вечер</string>
+    <string name="main_home_greeting_line">%1$s · %2$s</string>
+    <string name="main_home_overview">Обзор</string>
+    <string name="main_cd_show_amounts">Показать суммы</string>
+    <string name="main_cd_hide_amounts">Скрыть суммы</string>
+    <string name="main_cd_search">Поиск</string>
+    <string name="main_balance_this_month">Баланс за месяц</string>
+    <string name="main_flow_in">Доход</string>
+    <string name="main_flow_out">Расход</string>
+    <string name="main_safe_formula">(Бюджет − траты) ÷ оставшиеся дни</string>
+    <string name="main_recent">Недавние</string>
+    <string name="main_home_empty_title">Пока пусто</string>
+    <string name="main_home_empty_body">Нажмите +, чтобы добавить первый расход</string>
+    <string name="main_budget_over">Превышен · %1$d%%</string>
+    <string name="main_budget_close">Почти · %1$d%%</string>
+    <string name="main_budget_on_track">В норме · %1$d%%</string>
+    <plurals name="main_days_left_in_cycle">
+        <item quantity="one">До конца цикла %d день</item>
+        <item quantity="few">До конца цикла %d дня</item>
+        <item quantity="many">До конца цикла %d дней</item>
+        <item quantity="other">До конца цикла %d дня</item>
+    </plurals>
+    <string name="nav_all_transactions">Все операции</string>
+    <string name="nav_open_budgets">Открыть бюджеты</string>
+    <string name="nav_set_budget">Бюджет</string>
+    <string name="nav_manage_wallets">Управлять кошельками</string>
+</resources>

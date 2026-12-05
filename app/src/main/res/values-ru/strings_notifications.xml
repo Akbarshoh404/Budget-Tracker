@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Daily reminder and budget alerts -->
+    <string name="main_notif_channel_reminder">Ежедневное напоминание</string>
+    <string name="main_notif_reminder_title">Как прошёл день?</string>
+    <string name="main_notif_reminder_body">Сегодня операций ещё нет. Нажмите, чтобы добавить.</string>
+    <string name="main_notif_channel_budget">Уведомления о бюджете</string>
+    <string name="nav_notif_action_add_expense">Добавить расход</string>
+    <string name="workers_budget_80_title">%1$s: использовано 80%% бюджета</string>
+    <string name="workers_budget_100_title">%1$s: бюджет превышен</string>
+    <string name="workers_budget_body">Потрачено %1$s из %2$s в этом периоде</string>
+    <string name="rem_budget_overall_name">Бюджет на месяц</string>
+
+    <!-- Notification channels -->
+    <string name="rem_channel_bills">Счета и регулярные платежи</string>
+    <string name="rem_channel_loans">Напоминания о долгах</string>
+
+    <!-- Bills: confirm before posting -->
+    <string name="rem_bill_fallback">Регулярный платёж</string>
+    <string name="rem_bill_due_title">%1$s %2$s — оплатить сегодня</string>
+    <string name="rem_bill_overdue_title">%1$s %2$s — срок был %3$s</string>
+    <string name="rem_bill_due_body">«Оплачено» запишет платёж, «Пропустить» перенесёт на следующую дату</string>
+    <string name="rem_bill_tomorrow_title">%1$s %2$s — завтра</string>
+    <string name="rem_bill_tomorrow_body">Завтра попросим подтвердить платёж</string>
+    <string name="rem_action_paid">Оплачено</string>
+    <string name="rem_action_skip">Пропустить</string>
+    <string name="rem_action_later">Позже</string>
+    <string name="rem_ask_before_posting">Спрашивать перед записью</string>
+    <string name="rem_ask_before_posting_sub">Напомнить в день платежа вместо автоматической записи</string>
+    <string name="rem_ask_before_posting_all_on">Включено для всех платежей в настройках</string>
+
+    <!-- Reminder settings rows -->
+    <string name="rem_setting_ask_all">Спрашивать перед записью регулярных платежей</string>
+    <string name="rem_setting_ask_all_sub">Уведомление «Оплачено / Пропустить / Позже» в день платежа</string>
+    <string name="rem_setting_loans">Напоминания о долгах</string>
+    <string name="rem_setting_loans_sub">Когда срок долга завтра или уже прошёл</string>
+
+    <!-- Loan reminders -->
+    <string name="rem_loan_someone">Кто-то</string>
+    <string name="rem_loan_you_owe">Вы должны %1$s %2$s</string>
+    <string name="rem_loan_owes_you">%1$s должен вам %2$s</string>
+    <string name="rem_loan_due_tomorrow">Срок завтра</string>
+    <string name="rem_loan_due_today">Срок сегодня</string>
+    <plurals name="rem_loan_overdue_days">
+        <item quantity="one">Просрочено на %d день</item>
+        <item quantity="few">Просрочено на %d дня</item>
+        <item quantity="many">Просрочено на %d дней</item>
+        <item quantity="other">Просрочено на %d дня</item>
+    </plurals>
+</resources>

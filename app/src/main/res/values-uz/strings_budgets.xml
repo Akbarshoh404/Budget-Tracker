@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Budgets -->
+    <string name="set_budget_income_label">Oylik daromad</string>
+    <string name="set_budget_limit_label">Oylik limit</string>
+    <string name="list_limit_removed">Limit olib tashlandi</string>
+    <string name="hint_budget_limit">masalan: 1,500,000</string>
+    <string name="hint_income">masalan: 8,000,000</string>
+    <string name="set_budgets_title">Byudjetlar</string>
+    <string name="set_budget_preset_cd">50/30/20 qoidasi</string>
+    <string name="set_budget_health">Holat · %1$d</string>
+    <string name="set_budget_left">%1$s qoldi</string>
+    <string name="set_budget_no_limits">Hali limitlar yo‘q</string>
+    <string name="set_budget_sum_excellent">Rejadan ancha kam sarflayapsiz</string>
+    <string name="set_budget_sum_on_track">Hammasi reja bo‘yicha</string>
+    <string name="set_budget_sum_caution">Rejadan tezroq sarflayapsiz</string>
+    <string name="set_budget_sum_critical">Limitlar oshib ketdi</string>
+    <string name="set_budget_sum_start">Limit qo‘yish uchun toifani bosing</string>
+    <string name="set_budget_limits">Limitlar</string>
+    <string name="set_budget_empty_sub">Limit qo‘yish uchun toifa qo‘shing</string>
+    <string name="set_budget_rollover">Qoldiqni o‘tkazish</string>
+    <string name="set_budget_rollover_sub">Ishlatilmagan summa keyingi oyga o‘tadi</string>
+    <string name="set_budget_remove_limit">Limitni olib tashlash</string>
+    <string name="set_apply">Qo‘llash</string>
+    <string name="set_budget_of">%1$s / %2$s</string>
+    <string name="set_budget_of_rollover">%1$s / %2$s · Qoldiq o‘tadi</string>
+    <string name="set_budget_spent">%1$s sarflandi</string>
+    <string name="set_budget_set_limit">Limit qo‘yish</string>
+    <string name="set_budget_needs">Ehtiyojlar</string>
+    <string name="set_budget_wants">Istaklar</string>
+    <string name="set_budget_savings">Jamg‘arma</string>
+
+    <!-- Overall monthly budget -->
+    <string name="nav_overall_budget">Oylik byudjet</string>
+    <string name="nav_overall_budget_sub">Butun oy uchun bitta xarajat chegarasi. Kategoriya limitlari ixtiyoriy, uning ustiga qo‘shiladi.</string>
+    <string name="nav_overall_budget_label">Oylik byudjet</string>
+    <string name="nav_overall_budget_hint">masalan: 5,000,000</string>
+    <string name="nav_overall_budget_none">Belgilanmagan — jami kategoriya limitlaridan hisoblanadi</string>
+    <string name="nav_overall_budget_unallocated">%1$s kategoriyalarga taqsimlanmagan</string>
+    <string name="nav_overall_budget_over">Kategoriya limitlari undan %1$s ga oshib ketgan</string>
+    <string name="nav_overall_budget_allocated">To‘liq kategoriyalarga taqsimlangan</string>
+    <string name="nav_overall_budget_remove">Oylik byudjetni olib tashlash</string>
+</resources>

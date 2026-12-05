@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Wallets -->
+    <string name="wallet_name_hint">e.g. Visa card</string>
+    <string name="wallet_balance_hint">e.g. 1,500</string>
+    <string name="wallet_rate_hint">e.g. 12,700</string>
+    <string name="set_wallet_type_cash">Cash</string>
+    <string name="set_wallet_type_card">Card</string>
+    <string name="set_wallet_type_savings">Savings</string>
+    <string name="set_wallet_type_custom">Custom</string>
+    <string name="set_wallet_transfer_cd">Transfer</string>
+    <string name="set_wallet_add_cd">Add wallet</string>
+    <string name="set_wallet_active">Active</string>
+    <string name="set_wallet_archived">Archived</string>
+    <string name="set_wallet_empty_title">No wallets</string>
+    <string name="set_wallet_empty_sub">Add a wallet to track its balance</string>
+    <string name="set_wallet_meta">%1$s · %2$s</string>
+    <string name="set_wallet_move_up_cd">Move up</string>
+    <string name="set_wallet_archive_cd">Archive</string>
+    <string name="set_wallet_unarchive_cd">Unarchive</string>
+    <string name="set_wallet_new">New wallet</string>
+    <string name="set_wallet_edit">Edit wallet</string>
+    <string name="set_wallet_starting_balance">Starting balance (%1$s)</string>
+    <string name="set_wallet_rate">Rate (1 %1$s → %2$s)</string>
+
+    <!-- Wallet balance, delete and archive -->
+    <string name="wallets2_current_balance">Current balance (%1$s)</string>
+    <string name="wallets2_current_balance_note">Changes the starting balance; your transactions stay as they are</string>
+    <string name="wallets2_starting_balance_note">What the wallet held before its first transaction in Pulchi</string>
+    <string name="wallets2_adjust_balance">Adjust balance</string>
+    <string name="wallets2_adjust_balance_sub">Type what %1$s holds right now</string>
+    <string name="wallets2_options_cd">Edit wallet</string>
+    <string name="wallets2_delete">Delete wallet</string>
+    <string name="wallets2_delete_title">Delete “%1$s”?</string>
+    <string name="wallets2_delete_nothing">Nothing uses this wallet. It will simply be removed.</string>
+    <string name="wallets2_usage_header">This wallet is used by:</string>
+    <plurals name="wallets2_usage_transactions">
+        <item quantity="one">%1$d transaction</item>
+        <item quantity="other">%1$d transactions</item>
+    </plurals>
+    <plurals name="wallets2_usage_recurring">
+        <item quantity="one">%1$d recurring payment</item>
+        <item quantity="other">%1$d recurring payments</item>
+    </plurals>
+    <plurals name="wallets2_usage_templates">
+        <item quantity="one">%1$d template</item>
+        <item quantity="other">%1$d templates</item>
+    </plurals>
+    <string name="wallets2_move_to">Move them to another wallet</string>
+    <string name="wallets2_move_sub">Transfers between the two wallets are removed.</string>
+    <string name="wallets2_delete_them">Delete them too</string>
+    <string name="wallets2_delete_them_sub">Transactions (including transfers into this wallet) and recurring payments are deleted. Templates are kept.</string>
+    <string name="wallets2_cannot_undo">This can\'t be undone.</string>
+    <string name="wallets2_last_wallet">You can\'t delete your only wallet. Add another one first.</string>
+    <string name="wallets2_archive_instead">Archive instead</string>
+    <string name="wallets2_archive_hint">Archiving hides the wallet but keeps its history.</string>
+    <string name="wallets2_deleted">Wallet deleted</string>
+    <string name="wallets2_balance_updated">Balance updated</string>
+    <string name="wallets2_checking">Checking what uses this wallet…</string>
+
+    <!-- Exchange rates -->
+    <string name="settings_currency">Main currency</string>
+    <string name="fx_rates_title">Exchange rates</string>
+    <string name="fx_updated_at">Updated %1$s</string>
+    <string name="fx_builtin_rates">Built-in rates · connect once to update</string>
+    <string name="fx_refreshing">Updating…</string>
+    <string name="fx_refresh">Refresh rates</string>
+    <string name="fx_refresh_done">Exchange rates updated</string>
+    <string name="fx_refresh_offline">No internet — keeping saved rates</string>
+    <string name="fx_refresh_failed">Couldn\'t reach the rates service — keeping saved rates</string>
+    <string name="fx_auto_rate">Auto (live rate)</string>
+    <string name="fx_auto_rate_sub">Kept up to date whenever you\'re online</string>
+    <string name="fx_rate_value">1 %1$s = %2$s %3$s</string>
+    <string name="fx_meta_auto">%1$s · %2$s · auto</string>
+    <string name="fx_entry_currency">Amount currency</string>
+    <string name="fx_entry_currency_cd">Change the currency the amount is entered in: %1$s</string>
+    <string name="fx_entry_wallet_hint">Saved to the wallet in %1$s</string>
+    <string name="fx_converted_preview">≈ %1$s</string>
+    <string name="fx_state_live_title">Live exchange rates</string>
+    <string name="fx_state_offline_title">Offline · using saved rates</string>
+    <string name="fx_state_offline_line">Rates from %1$s. They\'ll update by themselves when you\'re back online.</string>
+    <string name="fx_state_stale_title">Saved rates may be out of date</string>
+    <string name="fx_state_stale_line">Rates from %1$s. Tap refresh to get today\'s.</string>
+    <string name="fx_state_builtin_title">Approximate rates</string>
+    <string name="fx_state_builtin_line">Built-in rates. Connect once to get today\'s rates; they\'re saved for offline use.</string>
+    <string name="fx_badge_offline">Offline</string>
+    <string name="fx_notice_offline">Offline · rate from %1$s</string>
+    <string name="fx_notice_stale">Old rate · from %1$s</string>
+    <string name="fx_notice_builtin">Approximate rate · not updated yet</string>
+
+    <!-- Exchange-rate source, shown as "CBU · 05.12.2026" -->
+    <string name="workers_fx_source_cbu">CBU</string>
+    <string name="workers_fx_source_er_api" translatable="false">open.er-api.com</string>
+    <string name="workers_fx_source_bundled">Built-in rates</string>
+    <string name="workers_fx_source_with_date" translatable="false">%1$s · %2$s</string>
+
+    <!-- Currency registry -->
+    <string name="workers_ccy_name_uzs">Uzbek som</string>
+    <string name="workers_ccy_name_usd">US dollar</string>
+    <string name="workers_ccy_name_eur">Euro</string>
+    <string name="workers_ccy_name_rub">Russian ruble</string>
+    <string name="workers_ccy_name_kzt">Kazakhstani tenge</string>
+    <string name="workers_ccy_name_gbp">British pound</string>
+    <string name="workers_ccy_name_try">Turkish lira</string>
+    <string name="workers_ccy_name_inr">Indian rupee</string>
+    <string name="workers_ccy_name_krw">South Korean won</string>
+    <string name="workers_ccy_name_jpy">Japanese yen</string>
+    <string name="workers_ccy_short_uzs">so\'m</string>
+    <string name="workers_ccy_short_usd" translatable="false">$</string>
+    <string name="workers_ccy_short_eur" translatable="false">€</string>
+    <string name="workers_ccy_short_rub" translatable="false">₽</string>
+    <string name="workers_ccy_short_kzt" translatable="false">₸</string>
+    <string name="workers_ccy_short_gbp" translatable="false">£</string>
+    <string name="workers_ccy_short_try" translatable="false">₺</string>
+    <string name="workers_ccy_short_inr" translatable="false">₹</string>
+    <string name="workers_ccy_short_krw" translatable="false">₩</string>
+    <string name="workers_ccy_short_jpy" translatable="false">¥</string>
+</resources>

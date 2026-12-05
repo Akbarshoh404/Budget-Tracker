@@ -1,19 +1,29 @@
 package uz.angrykitten.pulchi.ui.screens.analytics
 
+import androidx.core.graphics.toColorInt
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import uz.angrykitten.pulchi.data.datastore.UserPreferences
 import uz.angrykitten.pulchi.data.fx.BaseCurrencyConverter
+import uz.angrykitten.pulchi.data.fx.CurrencySnapshot
+import uz.angrykitten.pulchi.data.local.BucketWalletTypeSum
+import uz.angrykitten.pulchi.data.local.WalletBalanceInputs
+import uz.angrykitten.pulchi.data.local.WalletTypeSum
+import uz.angrykitten.pulchi.data.repository.TransactionAggregateRepository
 import uz.angrykitten.pulchi.data.repository.BudgetRepository
 import uz.angrykitten.pulchi.data.repository.CategoryTagRepository
 import uz.angrykitten.pulchi.data.repository.GoalsRepository
@@ -21,9 +31,13 @@ import uz.angrykitten.pulchi.data.repository.TransactionRepository
 import uz.angrykitten.pulchi.data.repository.WalletRepository
 import uz.angrykitten.pulchi.domain.model.BudgetLimit
 import uz.angrykitten.pulchi.domain.model.Category
+import uz.angrykitten.pulchi.domain.model.Debt
+import uz.angrykitten.pulchi.domain.model.DebtDirection
+import uz.angrykitten.pulchi.domain.model.RecurringTransaction
+import uz.angrykitten.pulchi.domain.model.SavingsGoal
 import uz.angrykitten.pulchi.domain.model.Transaction
 import uz.angrykitten.pulchi.domain.model.TransactionType
-import uz.angrykitten.pulchi.domain.usecase.CalculateNetWorthUseCase
+import uz.angrykitten.pulchi.domain.model.Wallet
 import uz.angrykitten.pulchi.domain.usecase.FinancialInsight
 import uz.angrykitten.pulchi.domain.usecase.ForecastSpendingUseCase
 import uz.angrykitten.pulchi.domain.usecase.GenerateInsightsUseCase
@@ -110,9 +124,9 @@ class AnalyticsViewModel @Inject constructor(
     private val goalsRepository: GoalsRepository,
     private val prefs: UserPreferences,
     private val forecastSpending: ForecastSpendingUseCase,
-    private val calculateNetWorth: CalculateNetWorthUseCase,
     private val generateInsights: GenerateInsightsUseCase,
-    private val baseConverter: BaseCurrencyConverter
+    private val baseConverter: BaseCurrencyConverter,
+    private val aggregates: TransactionAggregateRepository
 ) : ViewModel() {
 
     private val initYear = currentYearMonth().first
@@ -130,144 +144,66 @@ class AnalyticsViewModel @Inject constructor(
     }.flatMapLatest { p ->
         val (periodStart, periodEnd) = computePeriodRange(p.year, p.month, p.startDay, p.period, p.weekStart)
         val (prevStart, prevEnd, prevLabel) = computePrevRange(p.year, p.month, p.startDay, p.period, periodStart)
+        val trend = trendBuckets(p.year, p.month, p.startDay)
 
-        val coreStreams = combine(
+        // Only the selected + previous period are loaded as rows (bounded); the 12-month trend
+        // and wallet balances (net worth) come from SQL aggregates instead of every transaction.
+        val lists = combine(
             transactionRepository.getByMonth(periodStart, periodEnd),
             transactionRepository.getByMonth(prevStart, prevEnd),
-            transactionRepository.getAll(),
             categoryTagRepository.getAllCategories(),
             budgetRepository.getAllLimits()
-        ) { currTx, prevTx, allTx, cats, limits ->
-            CoreAnalyticsData(currTx, prevTx, allTx, cats, limits)
-        }.let { raw ->
-            // Every chart/total below works in the base currency: convert each transaction
-            // from its wallet's currency once here. Raw amounts are kept for net worth,
-            // which does its own per-wallet balance math.
-            combine(raw, baseConverter.snapshot) { core, fx ->
-                core.copy(
-                    currTx = fx.toBase(core.currTx),
-                    prevTx = fx.toBase(core.prevTx),
-                    allTx = fx.toBase(core.allTx),
-                    rawAllTx = core.allTx,
-                    fx = fx
-                )
-            }
-        }
-
-        combine(
-            coreStreams,
+        ) { currTx, prevTx, cats, limits -> AnalyticsLists(currTx, prevTx, cats, limits) }
+        val aggregatesFlow = combine(
+            aggregates.bucketSums(trend.bounds),
+            aggregates.balanceInputs
+        ) { buckets, balances -> buckets to balances }
+        val others = combine(
             walletRepository.getAllWallets(),
             goalsRepository.getAllSavingsGoals(),
             goalsRepository.getAllDebts(),
             goalsRepository.getAllRecurring()
-        ) { core, wallets, goals, debts, recurring ->
-            val expenses = core.currTx.filter { it.type == TransactionType.EXPENSE }
-            val income = core.currTx.filter { it.type == TransactionType.INCOME }
-            val totalSpentMinor = expenses.sumOf { it.amountMinor }
-            val totalIncomeMinor = income.sumOf { it.amountMinor }
+        ) { wallets, goals, debts, recurring -> AnalyticsOthers(wallets, goals, debts, recurring) }
 
-            val donutSegments = expenses.groupBy { it.categoryId }.mapNotNull { (catId, list) ->
-                val cat = core.cats.find { it.id == catId } ?: return@mapNotNull null
-                val amtMinor = list.sumOf { it.amountMinor }
-                val pct = if (totalSpentMinor > 0L) (amtMinor.toFloat() / totalSpentMinor.toFloat()) * 100f else 0f
-                val color = runCatching { Color(android.graphics.Color.parseColor(cat.colorHex)) }.getOrDefault(Color.Gray)
-                DonutSegment(cat.name, amtMinor / 100.0, pct, color)
-            }.sortedByDescending { it.amount }
-
-            val breakdowns = core.cats.filter { it.type == TransactionType.EXPENSE }.mapNotNull { cat ->
-                val spent = expenses.filter { it.categoryId == cat.id }.sumOf { it.amountMinor }
-                val limit = core.limits.find { it.categoryId == cat.id }
-                if (spent == 0L && limit == null) return@mapNotNull null
-                val color = runCatching { Color(android.graphics.Color.parseColor(cat.colorHex)) }.getOrDefault(Color.Gray)
-                CategoryBreakdown(cat, spent, limit, color)
-            }.sortedByDescending { it.spentMinor }
-
-            val dailyMap = expenses.groupBy {
-                Calendar.getInstance().apply { timeInMillis = it.date }.get(Calendar.DAY_OF_MONTH)
-            }.mapValues { entry -> entry.value.sumOf { it.amountMinor } }
-
-            val forecast = forecastSpending(
-                dailyExpensesMinor = dailyMap.values.toList(),
-                daysElapsed = daysElapsedInMonth(p.year, p.month, p.startDay),
-                totalDaysInCycle = daysInMonth(p.year, p.month)
-            )
-
-            val barData = buildBarData(core.allTx, p.year, p.month, p.startDay)
-            val dualLineData = buildDualLineData(core.allTx, p.year, p.month, p.startDay)
-
-            val savingsRate = if (totalIncomeMinor > 0L) {
-                ((totalIncomeMinor - totalSpentMinor).toFloat() / totalIncomeMinor.toFloat()).coerceIn(0f, 1f)
-            } else 0f
-
-            val calendarSpend = dailyMap.mapValues { it.value / 100.0 }
-
-            val netWorth = calculateNetWorth(wallets, core.rawAllTx, goals, debts, core.fx)
-            val nwTrend = dualLineData.takeLast(6).runningFold(netWorth.netWorthBaseMinor) { acc, pt ->
-                acc + ((pt.income - pt.expense) * 100.0).toLong()
-            }.drop(1).ifEmpty { listOf(netWorth.netWorthBaseMinor, netWorth.netWorthBaseMinor) }
-
-            val insights = generateInsights(
-                currentCycleTx = core.currTx,
-                previousCycleTx = core.prevTx,
-                categories = core.cats,
-                activeRecurringCount = recurring.count { !it.isPaused }
-            )
-
-            val topPayees = expenses
-                .mapNotNull { tx ->
-                    val label = tx.payee.ifBlank { tx.note }.trim()
-                    if (label.isBlank()) null else label to tx.amountMinor
-                }
-                .groupBy({ it.first }, { it.second })
-                .map { (name, amounts) -> PayeeSummary(name, amounts.size, amounts.sum()) }
-                .sortedByDescending { it.totalMinor }
-                .take(5)
-
-            val prevSpentMinor = core.prevTx.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amountMinor }
-            val pace = buildPace(expenses, periodStart, periodEnd, p.period)
-            val weekday = LongArray(7)
-            val wCal = Calendar.getInstance()
-            expenses.forEach { tx ->
-                wCal.timeInMillis = tx.date
-                weekday[(wCal.get(Calendar.DAY_OF_WEEK) + 5) % 7] += tx.amountMinor
-            }
-
-            AnalyticsUiState(
-                currencySymbol = p.currency,
-                privacyMasked = p.privacyMasked,
-                period = p.period,
-                selectedYear = p.year,
-                selectedMonth = p.month,
-                donutSegments = donutSegments,
-                totalSpentMinor = totalSpentMinor,
-                totalIncomeMinor = totalIncomeMinor,
-                barData = barData,
-                categoryBreakdowns = breakdowns,
-                forecast = forecast,
-                dualLineData = dualLineData,
-                savingsRate = savingsRate,
-                calendarSpend = calendarSpend,
-                netWorth = netWorth,
-                netWorthHistoryMinor = nwTrend,
-                insights = insights,
-                topPayees = topPayees,
-                prevSpentMinor = prevSpentMinor,
+        combine(lists, aggregatesFlow, others, baseConverter.snapshot) { l, (buckets, balances), o, fx ->
+            computeAnalyticsState(
+                p = p,
+                periodStart = periodStart,
+                periodEnd = periodEnd,
                 prevLabel = prevLabel,
-                paceCumulativeMinor = pace.first,
-                paceTotalBuckets = pace.second,
-                weekdaySpendMinor = weekday.toList(),
-                periodStartMs = periodStart,
-                periodEndMs = periodEnd,
-                monthStartDay = p.startDay
+                lists = l,
+                trend = trend,
+                buckets = buckets,
+                balances = balances,
+                others = o,
+                fx = fx,
+                forecastSpending = forecastSpending,
+                generateInsights = generateInsights
             )
         }
-    }.stateIn(
-        viewModelScope,
-        SharingStarted.WhileSubscribed(5000),
-        AnalyticsUiState(selectedYear = initYear, selectedMonth = initMonth)
-    )
+    }
+        // Grouping, conversion and insights run off the main thread.
+        .flowOn(Dispatchers.Default)
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            AnalyticsUiState(selectedYear = initYear, selectedMonth = initMonth)
+        )
 
     // ── Period navigation ────────────────────────────────────────────────────
+
+    init {
+        // Open on the budget cycle that contains today. The start day loads asynchronously, so
+        // re-anchor once it arrives — unless the user has already moved to another period.
+        viewModelScope.launch {
+            val startDay = prefs.monthStartDay.first()
+            val initial = PeriodSelection(AnalyticsPeriod.CYCLE, initYear, initMonth, startOfWeek(System.currentTimeMillis()))
+            if (_selection.value == initial) {
+                val (y, m) = uz.angrykitten.pulchi.ui.util.currentCycleYearMonth(startDay)
+                _selection.value = initial.copy(year = y, month = m)
+            }
+        }
+    }
 
     fun setPeriod(period: AnalyticsPeriod) { _selection.value = _selection.value.withPeriod(period) }
 
@@ -332,74 +268,9 @@ class AnalyticsViewModel @Inject constructor(
             Triple(s, e, shortMonthName(pm))
         }
     }
-
-    /** Cumulative spend per day (per month for YEAR) from period start up to now or period end. */
-    private fun buildPace(
-        expenses: List<Transaction>, start: Long, end: Long, period: AnalyticsPeriod
-    ): Pair<List<Long>, Int> {
-        val now = System.currentTimeMillis()
-        if (period == AnalyticsPeriod.YEAR) {
-            val cal = Calendar.getInstance()
-            val buckets = LongArray(12)
-            expenses.forEach { cal.timeInMillis = it.date; buckets[cal.get(Calendar.MONTH)] += it.amountMinor }
-            cal.timeInMillis = start
-            val startYear = cal.get(Calendar.YEAR)
-            cal.timeInMillis = now
-            val elapsed = when {
-                now >= end -> 12
-                now < start -> 0
-                else -> if (cal.get(Calendar.YEAR) == startYear) cal.get(Calendar.MONTH) + 1 else 12
-            }
-            return buckets.take(elapsed).runningReduceOrEmpty() to 12
-        }
-        val day = 86_400_000L
-        val total = ((end - start + day - 1) / day).toInt().coerceAtLeast(1)
-        val buckets = LongArray(total)
-        expenses.forEach {
-            val idx = ((it.date - start) / day).toInt()
-            if (idx in 0 until total) buckets[idx] += it.amountMinor
-        }
-        val elapsed = when {
-            now >= end -> total
-            now < start -> 0
-            else -> (((now - start) / day).toInt() + 1).coerceIn(1, total)
-        }
-        return buckets.take(elapsed).runningReduceOrEmpty() to total
-    }
-
-    private fun List<Long>.runningReduceOrEmpty(): List<Long> =
-        if (isEmpty()) emptyList() else runningReduce { acc, v -> acc + v }
-
-    private fun buildBarData(transactions: List<Transaction>, year: Int, month: Int, startDay: Int): List<BarData> {
-        return (5 downTo 0).map { offset ->
-            val cal = Calendar.getInstance().apply { set(year, month - 1, 1); add(Calendar.MONTH, -offset) }
-            val y = cal.get(Calendar.YEAR)
-            val m = cal.get(Calendar.MONTH) + 1
-            val (start, end) = getMonthRange(y, m, startDay)
-            val amount = transactions
-                .filter { it.date >= start && it.date < end && it.type == TransactionType.EXPENSE }
-                .sumOf { it.amountMinor } / 100.0
-            BarData(label = shortMonthName(m), amount = amount, isCurrent = (y == year && m == month))
-        }
-    }
-
-    private fun buildDualLineData(transactions: List<Transaction>, year: Int, month: Int, startDay: Int): List<DualLinePoint> {
-        return (11 downTo 0).map { offset ->
-            val cal = Calendar.getInstance().apply { set(year, month - 1, 1); add(Calendar.MONTH, -offset) }
-            val y = cal.get(Calendar.YEAR)
-            val m = cal.get(Calendar.MONTH) + 1
-            val (start, end) = getMonthRange(y, m, startDay)
-            val monthTxs = transactions.filter { it.date >= start && it.date < end }
-            DualLinePoint(
-                label = shortMonthName(m),
-                income = monthTxs.filter { it.type == TransactionType.INCOME }.sumOf { it.amountMinor } / 100.0,
-                expense = monthTxs.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amountMinor } / 100.0
-            )
-        }
-    }
 }
 
-private data class AnalyticsParams(
+internal data class AnalyticsParams(
     val currency: String,
     val privacyMasked: Boolean,
     val startDay: Int,
@@ -409,13 +280,265 @@ private data class AnalyticsParams(
     val weekStart: Long = 0L
 )
 
-private data class CoreAnalyticsData(
+/** Rows of the selected and previous period (raw wallet amounts) + categories and limits. */
+internal data class AnalyticsLists(
     val currTx: List<Transaction>,
     val prevTx: List<Transaction>,
-    val allTx: List<Transaction>,
     val cats: List<Category>,
-    val limits: List<BudgetLimit>,
-    /** Unconverted (wallet-currency) transactions, for per-wallet balance math. */
-    val rawAllTx: List<Transaction> = allTx,
-    val fx: uz.angrykitten.pulchi.data.fx.CurrencySnapshot? = null
+    val limits: List<BudgetLimit>
 )
+
+internal data class AnalyticsOthers(
+    val wallets: List<Wallet>,
+    val goals: List<SavingsGoal>,
+    val debts: List<Debt>,
+    val recurring: List<RecurringTransaction>
+)
+
+/** The 12 budget cycles ending with the selected one: [bounds] has 13 ascending instants. */
+internal data class TrendBuckets(val bounds: List<Long>, val months: List<Pair<Int, Int>>)
+
+/** 12 contiguous cycles (start day [startDay]) ending with [year]/[month]; cycle i = [bounds[i], bounds[i+1]). */
+internal fun trendBuckets(year: Int, month: Int, startDay: Int): TrendBuckets {
+    val cal = Calendar.getInstance()
+    val bounds = ArrayList<Long>(13)
+    val months = ArrayList<Pair<Int, Int>>(12)
+    var lastEnd = 0L
+    for (offset in 11 downTo 0) {
+        cal.clear()
+        cal.set(year, month - 1, 1)
+        cal.add(Calendar.MONTH, -offset)
+        val y = cal.get(Calendar.YEAR)
+        val m = cal.get(Calendar.MONTH) + 1
+        val (start, end) = getMonthRange(y, m, startDay)
+        bounds += start
+        months += y to m
+        lastEnd = end
+    }
+    bounds += lastEnd
+    return TrendBuckets(bounds, months)
+}
+
+/** Per-(walletId, type) raw sums of [txs] — same shape and values as the SQL aggregate. */
+internal fun walletTypeSumsOf(txs: List<Transaction>): List<WalletTypeSum> {
+    val acc = HashMap<Pair<Long?, TransactionType>, LongArray>()
+    for (tx in txs) {
+        val a = acc.getOrPut(tx.walletId to tx.type) { LongArray(3) }
+        a[0] += tx.amountMinor
+        a[1] += tx.transferFeeMinor
+        a[2]++
+    }
+    return acc.map { (k, a) -> WalletTypeSum(k.first, k.second, a[0], a[1], a[2].toInt()) }
+}
+
+/** Base-currency (income, expense) per trend bucket from the SQL bucket sums. */
+internal fun trendTotals(buckets: List<BucketWalletTypeSum>, size: Int, fx: CurrencySnapshot): Pair<LongArray, LongArray> {
+    val income = LongArray(size)
+    val expense = LongArray(size)
+    for (b in buckets) {
+        if (b.bucket !in 0 until size) continue
+        when (b.type) {
+            TransactionType.INCOME -> income[b.bucket] += fx.toBaseMinor(b.totalMinor, b.walletId)
+            TransactionType.EXPENSE -> expense[b.bucket] += fx.toBaseMinor(b.totalMinor, b.walletId)
+            TransactionType.TRANSFER -> Unit
+        }
+    }
+    return income to expense
+}
+
+/**
+ * Net worth from SQL balance aggregates — same rules as `CalculateNetWorthUseCase` with a
+ * snapshot: active wallets' balances + unlinked goals' savings + owed-to-me − I-owe, in base currency.
+ */
+internal fun netWorthFromAggregates(
+    wallets: List<Wallet>,
+    balances: WalletBalanceInputs,
+    goals: List<SavingsGoal>,
+    debts: List<Debt>,
+    fx: CurrencySnapshot
+): NetWorthResult {
+    val walletAssets = wallets.filter { !it.isArchived }.sumOf { fx.walletBalanceBaseMinor(it, balances) }
+    val goalsSaved = goals.filter { !fx.isGoalLinked(it) }.sumOf { fx.goalSavedBaseMinor(it, balances) }
+    val owedToMe = debts.filter { it.direction == DebtDirection.OWED_TO_ME }.sumOf { fx.debtRemainingBaseMinor(it) }
+    val iOwe = debts.filter { it.direction == DebtDirection.I_OWE }.sumOf { fx.debtRemainingBaseMinor(it) }
+    val totalAssets = walletAssets + goalsSaved + owedToMe
+    return NetWorthResult(netWorthBaseMinor = totalAssets - iOwe, totalAssetsMinor = totalAssets, totalLiabilitiesMinor = iOwe)
+}
+
+private fun parseCategoryColor(hex: String): Color =
+    runCatching { Color(hex.toColorInt()) }.getOrDefault(Color.Gray)
+
+/**
+ * One Stats emission. Totals (spent / income / previous / trend) = Σ per wallet of the raw sum,
+ * converted once — identical whether the sums come from SQL or from the loaded rows, and equal
+ * to Home's totals. Category, calendar, pace, weekday and payee views convert the (bounded)
+ * period rows one by one, as before.
+ */
+internal fun computeAnalyticsState(
+    p: AnalyticsParams,
+    periodStart: Long,
+    periodEnd: Long,
+    prevLabel: String,
+    lists: AnalyticsLists,
+    trend: TrendBuckets,
+    buckets: List<BucketWalletTypeSum>,
+    balances: WalletBalanceInputs,
+    others: AnalyticsOthers,
+    fx: CurrencySnapshot,
+    forecastSpending: ForecastSpendingUseCase,
+    generateInsights: GenerateInsightsUseCase,
+    nowMs: Long = System.currentTimeMillis()
+): AnalyticsUiState {
+    val currTx = fx.toBase(lists.currTx)
+    val prevTx = fx.toBase(lists.prevTx)
+    val expenses = currTx.filter { it.type == TransactionType.EXPENSE }
+
+    val currSums = walletTypeSumsOf(lists.currTx)
+    val totalSpentMinor = fx.sumBaseMinor(currSums, TransactionType.EXPENSE)
+    val totalIncomeMinor = fx.sumBaseMinor(currSums, TransactionType.INCOME)
+    val prevSpentMinor = fx.sumBaseMinor(walletTypeSumsOf(lists.prevTx), TransactionType.EXPENSE)
+
+    val catsById = lists.cats.associateBy { it.id }
+    val spentByCat = LinkedHashMap<Long, Long>()
+    expenses.forEach { spentByCat[it.categoryId] = (spentByCat[it.categoryId] ?: 0L) + it.amountMinor }
+
+    val donutSegments = spentByCat.mapNotNull { (catId, amtMinor) ->
+        val cat = catsById[catId] ?: return@mapNotNull null
+        val pct = if (totalSpentMinor > 0L) (amtMinor.toFloat() / totalSpentMinor.toFloat()) * 100f else 0f
+        DonutSegment(cat.name, amtMinor / 100.0, pct, parseCategoryColor(cat.colorHex))
+    }.sortedByDescending { it.amount }
+
+    val limitsByCat = HashMap<Long, BudgetLimit>()
+    lists.limits.forEach { if (it.categoryId !in limitsByCat) limitsByCat[it.categoryId] = it }
+    val breakdowns = lists.cats.filter { it.type == TransactionType.EXPENSE }.mapNotNull { cat ->
+        val spent = spentByCat[cat.id] ?: 0L
+        val limit = limitsByCat[cat.id]
+        if (spent == 0L && limit == null) return@mapNotNull null
+        CategoryBreakdown(cat, spent, limit, parseCategoryColor(cat.colorHex))
+    }.sortedByDescending { it.spentMinor }
+
+    // One Calendar for every row (no Calendar.getInstance() per transaction).
+    val cal = Calendar.getInstance()
+    val dailyMap = LinkedHashMap<Int, Long>()
+    val weekday = LongArray(7)
+    expenses.forEach { tx ->
+        cal.timeInMillis = tx.date
+        val dom = cal.get(Calendar.DAY_OF_MONTH)
+        dailyMap[dom] = (dailyMap[dom] ?: 0L) + tx.amountMinor
+        weekday[(cal.get(Calendar.DAY_OF_WEEK) + 5) % 7] += tx.amountMinor
+    }
+
+    val forecast = forecastSpending(
+        dailyExpensesMinor = dailyMap.values.toList(),
+        daysElapsed = daysElapsedInMonth(p.year, p.month, p.startDay),
+        totalDaysInCycle = daysInMonth(p.year, p.month)
+    )
+
+    val (trendIncome, trendExpense) = trendTotals(buckets, trend.months.size, fx)
+    val barData = (trend.months.size - 6 until trend.months.size).map { i ->
+        val (y, m) = trend.months[i]
+        BarData(label = shortMonthName(m), amount = trendExpense[i] / 100.0, isCurrent = (y == p.year && m == p.month))
+    }
+    val dualLineData = trend.months.mapIndexed { i, (_, m) ->
+        DualLinePoint(label = shortMonthName(m), income = trendIncome[i] / 100.0, expense = trendExpense[i] / 100.0)
+    }
+
+    val savingsRate = if (totalIncomeMinor > 0L) {
+        ((totalIncomeMinor - totalSpentMinor).toFloat() / totalIncomeMinor.toFloat()).coerceIn(0f, 1f)
+    } else 0f
+
+    val calendarSpend = dailyMap.mapValues { it.value / 100.0 }
+
+    val netWorth = netWorthFromAggregates(others.wallets, balances, others.goals, others.debts, fx)
+    val nwTrend = dualLineData.takeLast(6).runningFold(netWorth.netWorthBaseMinor) { acc, pt ->
+        acc + ((pt.income - pt.expense) * 100.0).toLong()
+    }.drop(1).ifEmpty { listOf(netWorth.netWorthBaseMinor, netWorth.netWorthBaseMinor) }
+
+    val insights = generateInsights(
+        currentCycleTx = currTx,
+        previousCycleTx = prevTx,
+        categories = lists.cats,
+        activeRecurringCount = others.recurring.count { !it.isPaused }
+    )
+
+    val topPayees = expenses
+        .mapNotNull { tx ->
+            val label = tx.payee.ifBlank { tx.note }.trim()
+            if (label.isBlank()) null else label to tx.amountMinor
+        }
+        .groupBy({ it.first }, { it.second })
+        .map { (name, amounts) -> PayeeSummary(name, amounts.size, amounts.sum()) }
+        .sortedByDescending { it.totalMinor }
+        .take(5)
+
+    val pace = buildPace(expenses, periodStart, periodEnd, p.period, nowMs, cal)
+
+    return AnalyticsUiState(
+        currencySymbol = p.currency,
+        privacyMasked = p.privacyMasked,
+        period = p.period,
+        selectedYear = p.year,
+        selectedMonth = p.month,
+        donutSegments = donutSegments,
+        totalSpentMinor = totalSpentMinor,
+        totalIncomeMinor = totalIncomeMinor,
+        barData = barData,
+        categoryBreakdowns = breakdowns,
+        forecast = forecast,
+        dualLineData = dualLineData,
+        savingsRate = savingsRate,
+        calendarSpend = calendarSpend,
+        netWorth = netWorth,
+        netWorthHistoryMinor = nwTrend,
+        insights = insights,
+        topPayees = topPayees,
+        prevSpentMinor = prevSpentMinor,
+        prevLabel = prevLabel,
+        paceCumulativeMinor = pace.first,
+        paceTotalBuckets = pace.second,
+        weekdaySpendMinor = weekday.toList(),
+        periodStartMs = periodStart,
+        periodEndMs = periodEnd,
+        monthStartDay = p.startDay
+    )
+}
+
+/** Cumulative spend per day (per month for YEAR) from period start up to now or period end. */
+internal fun buildPace(
+    expenses: List<Transaction>,
+    start: Long,
+    end: Long,
+    period: AnalyticsPeriod,
+    now: Long = System.currentTimeMillis(),
+    cal: Calendar = Calendar.getInstance()
+): Pair<List<Long>, Int> {
+    if (period == AnalyticsPeriod.YEAR) {
+        val buckets = LongArray(12)
+        expenses.forEach { cal.timeInMillis = it.date; buckets[cal.get(Calendar.MONTH)] += it.amountMinor }
+        cal.timeInMillis = start
+        val startYear = cal.get(Calendar.YEAR)
+        cal.timeInMillis = now
+        val elapsed = when {
+            now >= end -> 12
+            now < start -> 0
+            else -> if (cal.get(Calendar.YEAR) == startYear) cal.get(Calendar.MONTH) + 1 else 12
+        }
+        return buckets.take(elapsed).runningReduceOrEmpty() to 12
+    }
+    val day = 86_400_000L
+    val total = ((end - start + day - 1) / day).toInt().coerceAtLeast(1)
+    val buckets = LongArray(total)
+    expenses.forEach {
+        val idx = ((it.date - start) / day).toInt()
+        if (idx in 0 until total) buckets[idx] += it.amountMinor
+    }
+    val elapsed = when {
+        now >= end -> total
+        now < start -> 0
+        else -> (((now - start) / day).toInt() + 1).coerceIn(1, total)
+    }
+    return buckets.take(elapsed).runningReduceOrEmpty() to total
+}
+
+private fun List<Long>.runningReduceOrEmpty(): List<Long> =
+    if (isEmpty()) emptyList() else runningReduce { acc, v -> acc + v }

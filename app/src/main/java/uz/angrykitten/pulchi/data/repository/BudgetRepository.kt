@@ -41,14 +41,7 @@ class BudgetRepository @Inject constructor(
     fun getTransactionsByMonth(startDate: Long, endDate: Long): Flow<List<Transaction>> =
         transactionDao.getByMonth(startDate, endDate)
 
-    fun getTransactionsByMonthAndType(startDate: Long, endDate: Long, type: TransactionType): Flow<List<Transaction>> =
-        transactionDao.getByMonthAndType(startDate, endDate, type.name)
-
-    fun getRecentTransactions(): Flow<List<Transaction>> = transactionDao.getRecent()
-
     fun getTransactionsSince(startDate: Long): Flow<List<Transaction>> = transactionDao.getSince(startDate)
-
-    fun getAllTransactions(): Flow<List<Transaction>> = transactionDao.getAll()
 
     suspend fun getTransactionById(id: Long): Transaction? = transactionDao.getById(id)
 
@@ -56,13 +49,7 @@ class BudgetRepository @Inject constructor(
 
     suspend fun updateTransaction(transaction: Transaction) = transactionDao.update(transaction)
 
-    suspend fun deleteTransaction(transaction: Transaction) = transactionDao.delete(transaction)
-
-    suspend fun clearAllTransactions() = transactionDao.deleteAll()
-
-    fun searchTransactions(query: String): Flow<List<Transaction>> = transactionDao.search(query)
-
-    suspend fun deleteTransactionsByIds(ids: List<Long>) = transactionDao.deleteByIds(ids)
+    suspend fun deleteTransaction(transaction: Transaction) = transactionDao.deleteWithTags(transaction)
 
     // Categories
     fun getAllCategories(): Flow<List<Category>> = categoryDao.getAll()
@@ -72,17 +59,9 @@ class BudgetRepository @Inject constructor(
 
     suspend fun getCategoryById(id: Long): Category? = categoryDao.getById(id)
 
-    suspend fun getCategoryCount(): Int = categoryDao.count()
-
     suspend fun insertCategory(category: Category): Long = categoryDao.insert(category)
 
-    suspend fun insertAllCategories(categories: List<Category>) = categoryDao.insertAll(categories)
-
     suspend fun updateCategory(category: Category) = categoryDao.update(category)
-
-    suspend fun deleteCategory(category: Category) = categoryDao.delete(category)
-
-    suspend fun clearAllCategories() = categoryDao.deleteAll()
 
     // Budget Limits
     fun getAllLimits(): Flow<List<BudgetLimit>> = budgetLimitDao.getAll()

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Onboarding -->
+    <string name="nav_onb_wallets_title">Your wallets</string>
+    <string name="nav_onb_wallets_line">Where does your money live? Add what you have now; you can change it later.</string>
+    <string name="nav_onb_starting_balance">Starting balance (optional)</string>
+    <string name="nav_onb_starting_balance_hint">e.g. 500,000</string>
+    <string name="nav_onb_budget_line">Set one budget for the whole month, or skip it for now.</string>
+    <string name="nav_wallet_card">Card</string>
+    <string name="nav_wallet_savings_usd">Dollar savings</string>
+    <string name="set_onb_private_title">Private by design</string>
+    <string name="set_onb_private_line">No account. Works offline. Just you.</string>
+    <string name="set_onb_currency_title">Your currency</string>
+    <string name="set_onb_currency_line">And the day your budget resets.</string>
+    <string name="set_onb_budget_title">Monthly budget</string>
+    <string name="set_onb_skip">Skip</string>
+    <string name="set_onb_get_started">Get started</string>
+    <string name="set_onb_month_starts">Month starts</string>
+    <string name="set_onb_earlier_day">Earlier day</string>
+    <string name="set_onb_later_day">Later day</string>
+</resources>

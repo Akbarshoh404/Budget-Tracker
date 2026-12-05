@@ -12,6 +12,10 @@ interface DebtDao {
     @Query("SELECT * FROM debts ORDER BY id ASC")
     suspend fun getAllOnce(): List<Debt>
 
+    /** Stamps legacy rows (currency NULL = base) with [currency]. */
+    @Query("UPDATE debts SET currency = :currency WHERE currency IS NULL")
+    suspend fun fillNullCurrency(currency: String): Int
+
     @Query("UPDATE debts SET name = :name WHERE id IN (:ids)")
     suspend fun renameAll(ids: List<Long>, name: String)
 

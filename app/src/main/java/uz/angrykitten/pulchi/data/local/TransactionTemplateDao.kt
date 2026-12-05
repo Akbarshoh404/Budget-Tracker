@@ -17,6 +17,15 @@ interface TransactionTemplateDao {
 
     // ── Wallet deletion helpers ──
 
+    @Query("SELECT * FROM transaction_templates WHERE walletId = :walletId")
+    suspend fun getForWallet(walletId: Long): List<TransactionTemplate>
+
+    @Query("SELECT * FROM transaction_templates ORDER BY id ASC")
+    suspend fun getAllOnce(): List<TransactionTemplate>
+
+    @Update
+    suspend fun updateAll(items: List<TransactionTemplate>)
+
     @Query("SELECT COUNT(*) FROM transaction_templates WHERE walletId = :walletId")
     suspend fun countForWallet(walletId: Long): Int
 

@@ -9,23 +9,49 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
-import dagger.hilt.android.qualifiers.ApplicationContext
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import java.io.File
 import javax.inject.Inject
+import javax.inject.Qualifier
 import javax.inject.Singleton
 
-private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "flo_prefs")
+/** Qualifies the app-wide user-preferences [DataStore] (file `datastore/flo_prefs.preferences_pb`). */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class UserPrefsStore
 
+/**
+ * User preferences over an injected [DataStore]. Production gets the single app-wide store from
+ * `di/DataStoreModule` (same file the old `preferencesDataStore("flo_prefs")` delegate used, so
+ * existing data is kept); tests build an isolated per-test store with [forTest].
+ */
 @Singleton
 class UserPreferences @Inject constructor(
-    @ApplicationContext private val context: Context
+    @UserPrefsStore private val dataStore: DataStore<Preferences>
 ) {
-    private val dataStore = context.dataStore
+    companion object {
+        /** File name of the production store: `filesDir/datastore/flo_prefs.preferences_pb`. */
+        const val FILE_NAME = "flo_prefs"
+
+        /** The production store file — identical to `preferencesDataStoreFile(FILE_NAME)`. */
+        fun productionFile(context: Context): File =
+            File(context.applicationContext.filesDir, "datastore/$FILE_NAME.preferences_pb")
+
+        /**
+         * Preferences over a private store in [file] driven by [scope] — for tests, so every test
+         * gets its own file instead of the process-wide delegate (whose temp dir dies with the
+         * first Robolectric test). Cancel [scope] when done to release the file.
+         */
+        fun forTest(file: File, scope: CoroutineScope): UserPreferences =
+            UserPreferences(PreferenceDataStoreFactory.create(scope = scope, produceFile = { file }))
+    }
+
 
     private object Keys {
         val CURRENCY_SYMBOL = stringPreferencesKey("currency_symbol")
@@ -61,10 +87,21 @@ class UserPreferences @Inject constructor(
         val FX_RATES_JSON = stringPreferencesKey("fx_rates_json")
         /** Wallet ids whose exchangeRateToBase the user typed by hand (not auto-updated). */
         val FX_MANUAL_WALLET_IDS = stringSetPreferencesKey("fx_manual_wallet_ids")
+        /** Overall monthly budget in base-currency minor units (0 / missing = not set). [nav] */
+        val OVERALL_BUDGET_MINOR = longPreferencesKey("overall_budget_minor")
     }
 
     val currencySymbol: Flow<String> = dataStore.data.map { it[Keys.CURRENCY_SYMBOL] ?: "$" }
     val monthStartDay: Flow<Int> = dataStore.data.map { it[Keys.MONTH_START_DAY] ?: 1 }
+    /** False until a base currency was ever stored (fresh install, before onboarding picks one). [nav] */
+    val currencySymbolIsSet: Flow<Boolean> = dataStore.data.map { it.contains(Keys.CURRENCY_SYMBOL) }
+    /** Overall monthly budget (base-currency minor units); 0 = none, category limits sum instead. [nav] */
+    val overallBudgetMinor: Flow<Long> = dataStore.data.map { (it[Keys.OVERALL_BUDGET_MINOR] ?: 0L).coerceAtLeast(0L) }
+    suspend fun setOverallBudgetMinor(minor: Long) {
+        dataStore.edit {
+            if (minor > 0L) it[Keys.OVERALL_BUDGET_MINOR] = minor else it.remove(Keys.OVERALL_BUDGET_MINOR)
+        }
+    }
     // In-memory overrides make visual toggles apply on the same frame as the tap;
     // DataStore persistence catches up asynchronously.
     private val themeOverride = MutableStateFlow<String?>(null)
@@ -143,7 +180,6 @@ class UserPreferences @Inject constructor(
     suspend fun setDynamicColorEnabled(v: Boolean) { dataStore.edit { it[Keys.DYNAMIC_COLOR_ENABLED] = v } }
     suspend fun setAccentPreset(preset: String) { dataStore.edit { it[Keys.ACCENT_PRESET] = preset } }
     suspend fun setHasCompletedOnboarding(v: Boolean) { dataStore.edit { it[Keys.HAS_COMPLETED_ONBOARDING] = v } }
-    suspend fun setAccentColorHex(hex: String) { dataStore.edit { it[Keys.ACCENT_COLOR_HEX] = hex } }
     suspend fun setBiometricEnabled(v: Boolean) { dataStore.edit { it[Keys.BIOMETRIC_ENABLED] = v } }
     suspend fun setPin(hash: String?, salt: String?, length: Int? = null) {
         dataStore.edit {
@@ -187,4 +223,33 @@ class UserPreferences @Inject constructor(
         }
     }
     suspend fun setLastAutoBackupMs(ms: Long) { dataStore.edit { it[Keys.LAST_AUTO_BACKUP_MS] = ms } }
+
+    // ── Add sheet (agent "entry"): last-used wallet / entry currency per entry type ──
+
+    /**
+     * Last wallet and entry currency used per entry type ("EXPENSE", "INCOME", "TRANSFER", "LOAN").
+     * Currency null = follow the wallet's currency (or the base currency for loans).
+     */
+    val entryTypeDefaults: Flow<Map<String, EntryTypeDefaults>> = dataStore.data.map { prefs ->
+        ENTRY_DEFAULT_TYPES.associateWith { type ->
+            EntryTypeDefaults(
+                walletId = prefs[longPreferencesKey("entry_last_wallet_$type")]?.takeIf { it > 0L },
+                currency = prefs[stringPreferencesKey("entry_last_currency_$type")]?.takeIf { it.isNotBlank() }
+            )
+        }
+    }
+
+    suspend fun setEntryTypeDefaults(type: String, walletId: Long?, currency: String?) {
+        dataStore.edit {
+            val w = longPreferencesKey("entry_last_wallet_$type")
+            val c = stringPreferencesKey("entry_last_currency_$type")
+            if (walletId != null && walletId > 0L) it[w] = walletId else it.remove(w)
+            if (!currency.isNullOrBlank()) it[c] = currency else it.remove(c)
+        }
+    }
 }
+
+/** Remembered add-sheet defaults for one entry type (see [UserPreferences.entryTypeDefaults]). */
+data class EntryTypeDefaults(val walletId: Long? = null, val currency: String? = null)
+
+private val ENTRY_DEFAULT_TYPES = listOf("EXPENSE", "INCOME", "TRANSFER", "LOAN")

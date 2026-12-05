@@ -1,5 +1,6 @@
 package uz.angrykitten.pulchi.ui.components
 
+import androidx.core.graphics.toColorInt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -13,6 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.AttachFile
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -64,7 +67,7 @@ fun PulchiTransactionRow(
 
     val categoryColor = remember(category?.colorHex, colors.accentPrimary) {
         category?.let {
-            runCatching { Color(android.graphics.Color.parseColor(it.colorHex)) }.getOrNull()
+            runCatching { Color(it.colorHex.toColorInt()) }.getOrNull()
         } ?: colors.accentPrimary
     }
     val badgeTint = if (isTransfer) colors.accentPrimary else categoryColor
@@ -123,13 +126,25 @@ fun PulchiTransactionRow(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = colors.contentPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.contentPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                // 📎 Has receipt photos.
+                if (uz.angrykitten.pulchi.data.attachments.ReceiptIndex.has(transaction.id)) {
+                    androidx.compose.material3.Icon(
+                        androidx.compose.material.icons.Icons.Rounded.AttachFile,
+                        contentDescription = stringResource(R.string.share_receipt_cd_has),
+                        tint = colors.contentTertiary,
+                        modifier = Modifier.padding(start = 4.dp).size(14.dp)
+                    )
+                }
+            }
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,

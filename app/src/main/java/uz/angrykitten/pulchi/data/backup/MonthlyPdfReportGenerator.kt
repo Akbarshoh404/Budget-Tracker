@@ -7,7 +7,9 @@ import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import androidx.core.content.FileProvider
+import uz.angrykitten.pulchi.R
 import uz.angrykitten.pulchi.data.fx.CurrencySnapshot
+import uz.angrykitten.pulchi.ui.util.defaultNameRes
 import uz.angrykitten.pulchi.domain.model.Category
 import uz.angrykitten.pulchi.domain.model.Money
 import uz.angrykitten.pulchi.domain.model.MoneyFormatter
@@ -60,25 +62,25 @@ object MonthlyPdfReportGenerator {
         }
 
         var y = 52f
-        canvas.drawText("Pulchi Monthly Report", 40f, y, titlePaint)
+        canvas.drawText(context.getString(R.string.nav_pdf_title), 40f, y, titlePaint)
         y += 20f
-        canvas.drawText("$title • Offline Personal Ledger", 40f, y, subtitlePaint)
+        canvas.drawText(context.getString(R.string.nav_pdf_subtitle, title), 40f, y, subtitlePaint)
         y += 32f
 
         val incomeMinor = transactions.filter { it.type == TransactionType.INCOME }.sumOf { it.amountMinor }
         val expenseMinor = transactions.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amountMinor }
         val netMinor = incomeMinor - expenseMinor
 
-        canvas.drawText("Summary", 40f, y, headingPaint)
+        canvas.drawText(context.getString(R.string.nav_pdf_summary), 40f, y, headingPaint)
         y += 20f
-        canvas.drawText("Income:   ${MoneyFormatter.format(Money(incomeMinor), currencySymbol)}", 40f, y, bodyPaint)
+        canvas.drawText(context.getString(R.string.nav_pdf_income, MoneyFormatter.format(Money(incomeMinor), currencySymbol)), 40f, y, bodyPaint)
         y += 18f
-        canvas.drawText("Expenses: ${MoneyFormatter.format(Money(expenseMinor), currencySymbol)}", 40f, y, bodyPaint)
+        canvas.drawText(context.getString(R.string.nav_pdf_expenses, MoneyFormatter.format(Money(expenseMinor), currencySymbol)), 40f, y, bodyPaint)
         y += 18f
-        canvas.drawText("Net:      ${MoneyFormatter.format(Money(netMinor), currencySymbol, showPlus = true)}", 40f, y, bodyPaint)
+        canvas.drawText(context.getString(R.string.nav_pdf_net, MoneyFormatter.format(Money(netMinor), currencySymbol, showPlus = true)), 40f, y, bodyPaint)
         y += 30f
 
-        canvas.drawText("Top Expense Categories", 40f, y, headingPaint)
+        canvas.drawText(context.getString(R.string.nav_pdf_top_categories), 40f, y, headingPaint)
         y += 20f
         val topCategories = transactions
             .filter { it.type == TransactionType.EXPENSE }
@@ -89,18 +91,18 @@ object MonthlyPdfReportGenerator {
             .take(8)
 
         for ((catId, totalMinor) in topCategories) {
-            val catName = categoriesById[catId]?.name ?: "Uncategorized"
+            val catName = categoryLabel(context, categoriesById[catId]) ?: context.getString(R.string.nav_pdf_uncategorized)
             canvas.drawText(catName, 40f, y, bodyPaint)
             canvas.drawText(MoneyFormatter.format(Money(totalMinor), currencySymbol), 380f, y, bodyPaint)
             y += 18f
         }
 
         y += 16f
-        canvas.drawText("Recent Transactions", 40f, y, headingPaint)
+        canvas.drawText(context.getString(R.string.nav_pdf_recent), 40f, y, headingPaint)
         y += 20f
         for (tx in transactions.sortedByDescending { it.date }.take(18)) {
             if (y > 790f) break
-            val catName = categoriesById[tx.categoryId]?.name ?: "Item"
+            val catName = categoryLabel(context, categoriesById[tx.categoryId]) ?: context.getString(R.string.nav_pdf_item)
             val label = "${formatShortDate(tx.date)}  •  ${tx.note.ifBlank { catName }}"
             val amt = MoneyFormatter.format(tx.money, currencySymbol)
             canvas.drawText(label.take(54), 40f, y, mutedPaint)
@@ -116,5 +118,12 @@ object MonthlyPdfReportGenerator {
         doc.close()
 
         return FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", outFile)
+    }
+
+    /** Built-in categories print in the app language (same rule as the UI's displayName). */
+    private fun categoryLabel(context: Context, category: Category?): String? {
+        if (category == null) return null
+        val res = if (category.isDefault) defaultNameRes(category.name) else null
+        return res?.let { context.getString(it) } ?: category.name
     }
 }

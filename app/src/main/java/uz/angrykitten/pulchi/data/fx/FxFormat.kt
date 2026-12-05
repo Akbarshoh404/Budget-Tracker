@@ -1,5 +1,7 @@
 package uz.angrykitten.pulchi.data.fx
 
+import android.content.Context
+import uz.angrykitten.pulchi.R
 import java.math.BigDecimal
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
@@ -34,5 +36,21 @@ object FxFormat {
         val skeleton = if (sameDay) "jmm" else "dMMMjmm"
         val pattern = android.text.format.DateFormat.getBestDateTimePattern(locale, skeleton)
         return SimpleDateFormat(pattern, locale).format(Date(millis))
+    }
+
+    /** Localized provider name: "CBU" / "ЦБ Узбекистана" / "MB", "open.er-api.com", "Built-in rates". */
+    fun sourceName(context: Context, source: FxSource): String = context.getString(
+        when (source) {
+            FxSource.CBU -> R.string.workers_fx_source_cbu
+            FxSource.OPEN_ER_API -> R.string.workers_fx_source_er_api
+            FxSource.BUNDLED -> R.string.workers_fx_source_bundled
+        }
+    )
+
+    /** "CBU · 05.12.2026" in the UI language; just the provider name when no rate date is known. */
+    fun sourceLabel(context: Context, status: FxStatus): String {
+        val name = sourceName(context, status.source)
+        val date = status.sourceDate ?: return name
+        return context.getString(R.string.workers_fx_source_with_date, name, date)
     }
 }

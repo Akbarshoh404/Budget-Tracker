@@ -25,8 +25,12 @@ import androidx.compose.material.icons.rounded.ShoppingCart
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Subscriptions
 import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material.icons.rounded.TrendingUp
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Work
+import androidx.compose.material.icons.rounded.Smartphone
+import androidx.compose.material.icons.rounded.ChildCare
+import androidx.compose.material.icons.rounded.Celebration
+import androidx.compose.material.icons.rounded.VolunteerActivism
 import androidx.compose.ui.graphics.vector.ImageVector
 import uz.angrykitten.pulchi.domain.model.Category
 import uz.angrykitten.pulchi.domain.model.Wallet
@@ -52,13 +56,18 @@ object PulchiIconMapper {
         "gift" to Icons.Rounded.CardGiftcard,
         "work" to Icons.Rounded.Work,
         "freelance" to Icons.Rounded.LaptopMac,
-        "invest" to Icons.Rounded.TrendingUp,
+        "invest" to Icons.AutoMirrored.Rounded.TrendingUp,
         "savings" to Icons.Rounded.Savings,
         "cash" to Icons.Rounded.Payments,
         "card" to Icons.Rounded.CreditCard,
         "wallet" to Icons.Rounded.AccountBalanceWallet,
         "goal" to Icons.Rounded.Flag,
         "heart" to Icons.Rounded.Favorite,
+        // [nav] keys for the suggested local categories (Mobile & internet, Kids, Celebrations, Charity).
+        "phone" to Icons.Rounded.Smartphone,
+        "kids" to Icons.Rounded.ChildCare,
+        "celebration" to Icons.Rounded.Celebration,
+        "charity" to Icons.Rounded.VolunteerActivism,
         "other" to Icons.Rounded.Category
     )
 
@@ -96,7 +105,7 @@ object PulchiIconMapper {
             lower.contains("salary") || lower.contains("work") || lower.contains("paycheck") || rawIcon == "💼" -> Icons.Rounded.Work
             lower.contains("freelance") || lower.contains("tech") || lower.contains("laptop") || rawIcon == "💻" -> Icons.Rounded.LaptopMac
             lower.contains("gift") || lower.contains("bonus") || rawIcon == "🎁" -> Icons.Rounded.CardGiftcard
-            lower.contains("invest") || lower.contains("stock") || lower.contains("crypto") || rawIcon == "📈" -> Icons.Rounded.TrendingUp
+            lower.contains("invest") || lower.contains("stock") || lower.contains("crypto") || rawIcon == "📈" -> Icons.AutoMirrored.Rounded.TrendingUp
             lower.contains("saving") || lower.contains("emerg") || rawIcon == "🐷" -> Icons.Rounded.Savings
             lower.contains("transfer") -> Icons.Rounded.SwapHoriz
             lower.contains("goal") || rawIcon == "🎯" -> Icons.Rounded.Flag

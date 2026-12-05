@@ -172,8 +172,9 @@ fun PulchiFilterPill(
         tween(180), label = "pillFg"
     )
     val shape = GlassShapes.capsule
+    // 48dp tall touch target (accessibility minimum); the glass pill fills it.
     var m = modifier
-        .heightIn(min = 40.dp)
+        .heightIn(min = 48.dp)
         .pulchiPressScale(interaction, 0.94f)
     val selection by animatePulchiSelection(selected, label = "pillSelection")
     val fill = remember(colors.accentPrimary, colors.accentButtonFill) {
@@ -376,7 +377,7 @@ fun PulchiIconPicker(
             val selected = key == selectedKey
             Box(
                 modifier = Modifier
-                    .size(46.dp)
+                    .size(48.dp)
                     .glass(
                         shape = CircleShape,
                         strong = selected,
@@ -460,4 +461,19 @@ fun Modifier.bleedHorizontal(amount: Dp): Modifier = this.layout { measurable, c
     layout(placeable.width - extra, placeable.height) {
         placeable.place(-extra / 2, 0)
     }
+}
+
+/**
+ * Shared screen insets so every tab screen (Home / Stats / Goals / Profile) starts and ends at the
+ * same place. Top/bottom are added on top of the Scaffold's system-bar padding.
+ */
+object PulchiInsets {
+    /** Side margin of every screen's content. */
+    val ScreenHorizontal: Dp = 20.dp
+    /** Gap between the status bar and a tab screen's header. */
+    val TabScreenTop: Dp = 16.dp
+    /** Room under the last item so it clears the floating tab bar. */
+    val TabScreenBottom: Dp = 112.dp
+    /** Lift for a screen-local toast so it floats above the tab bar. */
+    val ToastAboveTabBar: Dp = 92.dp
 }

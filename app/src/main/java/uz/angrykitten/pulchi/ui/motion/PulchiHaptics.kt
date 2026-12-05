@@ -18,12 +18,7 @@ class PulchiHaptics(
 ) {
     private val vibrator: Vibrator? by lazy {
         context?.let { ctx ->
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                ctx.getSystemService(VibratorManager::class.java)?.defaultVibrator
-            } else {
-                @Suppress("DEPRECATION")
-                ctx.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-            }
+            ctx.getSystemService(VibratorManager::class.java)?.defaultVibrator
         }
     }
 
@@ -44,7 +39,11 @@ class PulchiHaptics(
     fun threshold() {
         if (!enabled) return
         if (!composePrimitive(VibrationEffect.Composition.PRIMITIVE_THUD, 0.8f)) {
-            view?.performHapticFeedback(HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE)
+            // GESTURE_THRESHOLD_ACTIVATE is API 34+; LONG_PRESS is the closest older constant.
+            view?.performHapticFeedback(
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE
+                else HapticFeedbackConstants.LONG_PRESS
+            )
         }
     }
 
@@ -54,7 +53,7 @@ class PulchiHaptics(
             view?.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
             return
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && vib.hasVibrator()) {
+        if (vib.hasVibrator()) {
             val effect = VibrationEffect.startComposition()
                 .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.7f)
                 .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.9f, 55)
@@ -67,7 +66,7 @@ class PulchiHaptics(
 
     private fun composePrimitive(primitiveId: Int, scale: Float): Boolean {
         val vib = vibrator ?: return false
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && vib.hasVibrator()) {
+        if (vib.hasVibrator()) {
             val supported = vib.areAllPrimitivesSupported(primitiveId)
             if (supported) {
                 val effect = VibrationEffect.startComposition()

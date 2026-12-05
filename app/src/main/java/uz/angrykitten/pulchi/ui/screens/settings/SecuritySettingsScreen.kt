@@ -39,7 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import uz.angrykitten.pulchi.R
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import uz.angrykitten.pulchi.ui.components.PulchiIconBadge
@@ -57,6 +57,7 @@ fun SecuritySettingsScreen(
     viewModel: SecurityViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val attempts by viewModel.attempts.collectAsStateWithLifecycle()
     val colors = PulchiTheme.colors
     val context = LocalContext.current
     val canBiometric = remember(context) {
@@ -116,7 +117,10 @@ fun SecuritySettingsScreen(
             }
             PulchiSettingsRow(
                 title = stringResource(R.string.sec_block_screens),
-                subtitle = stringResource(R.string.sec_block_screens_sub),
+                subtitle = stringResource(
+                    if (uiState.hasPin || uiState.biometricEnabled) R.string.sec2_block_screens_locked_sub
+                    else R.string.sec_block_screens_sub
+                ),
                 icon = Icons.Rounded.ScreenshotMonitor,
                 trailing = {
                     PulchiSwitch(
@@ -166,7 +170,10 @@ fun SecuritySettingsScreen(
             currentLength = uiState.pinLength,
             onSave = { pin -> viewModel.setPin(pin) },
             onRemove = { viewModel.clearPin() },
-            onDismiss = { pinFlow = null }
+            onDismiss = { pinFlow = null },
+            verifyCurrent = viewModel::verifyCurrentPin,
+            lockoutRemainingMs = viewModel::lockoutRemainingMs,
+            attempts = attempts
         )
     }
     }

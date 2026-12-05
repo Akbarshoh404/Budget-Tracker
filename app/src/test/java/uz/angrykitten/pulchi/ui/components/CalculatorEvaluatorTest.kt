@@ -18,4 +18,24 @@ class CalculatorEvaluatorTest {
         assertEquals(19.99, CalculatorEvaluator.evaluate("19.99"), 0.0001)
         assertEquals(25000.0, CalculatorEvaluator.evaluate("25000"), 0.0001)
     }
+
+    @Test
+    fun `equals result is locale independent and round trips`() {
+        val ru = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(java.util.Locale.forLanguageTag("ru-RU"))
+            val r = CalculatorEvaluator.formatResult(CalculatorEvaluator.evaluate("10÷4"))
+            assertEquals("2.5", r)
+            assertEquals(2.5, CalculatorEvaluator.evaluate(r), 0.0001)
+            assertEquals("33333.33", CalculatorEvaluator.formatResult(CalculatorEvaluator.evaluate("100000÷3")))
+            assertEquals("25000", CalculatorEvaluator.formatResult(25000.0))
+        } finally {
+            java.util.Locale.setDefault(ru)
+        }
+    }
+
+    @Test
+    fun `decimal comma is read as a decimal point`() {
+        assertEquals(2.5, CalculatorEvaluator.evaluate("2,5"), 0.0001)
+    }
 }

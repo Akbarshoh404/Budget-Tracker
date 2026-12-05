@@ -47,7 +47,6 @@ data class SettingsUiState(
     val reduceMotion: Boolean = false
 )
 
-val currencyOptions = listOf("$", "UZS", "€", "£", "₽", "₸", "₺", "₹", "₩", "¥")
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
@@ -57,7 +56,8 @@ class SettingsViewModel @Inject constructor(
     private val prefs: UserPreferences,
     private val workScheduler: WorkScheduler,
     private val demoDataSeeder: DemoDataSeeder,
-    private val exchangeRates: ExchangeRateRepository
+    private val exchangeRates: ExchangeRateRepository,
+    private val baseCurrencyChanger: uz.angrykitten.pulchi.data.fx.BaseCurrencyChanger
 ) : ViewModel() {
 
     /** Exchange-rate freshness for the "Exchange rates" row. */
@@ -69,40 +69,44 @@ class SettingsViewModel @Inject constructor(
     }
 
     private val appearanceFlow = combine(
-        prefs.themeMode,
-        prefs.amoledEnabled,
-        prefs.dynamicColorEnabled,
+        combine(prefs.themeMode, prefs.amoledEnabled, prefs.dynamicColorEnabled) { theme, amoled, dynamic ->
+            Triple(theme, amoled, dynamic)
+        },
         prefs.accentPreset,
         prefs.homeHeroMode,
         prefs.hapticsEnabled
-    ) { values ->
+    ) { (theme, amoled, dynamic), accent, hero, haptics ->
         AppearancePrefs(
-            themeMode = values[0] as String,
-            amoledEnabled = values[1] as Boolean,
-            dynamicColorEnabled = values[2] as Boolean,
-            accentPreset = PulchiAccentPreset.fromKey(values[3] as String),
-            homeHeroMode = values[4] as String,
-            hapticsEnabled = values[5] as Boolean
+            themeMode = theme,
+            amoledEnabled = amoled,
+            dynamicColorEnabled = dynamic,
+            accentPreset = PulchiAccentPreset.fromKey(accent),
+            homeHeroMode = hero,
+            hapticsEnabled = haptics
         )
     }
+
+    private val reminderTimeFlow = combine(
+        prefs.notificationsEnabled,
+        prefs.notificationHour,
+        prefs.notificationMinute
+    ) { enabled, hour, minute -> Triple(enabled, hour, minute) }
 
     private val generalFlow = combine(
         prefs.currencySymbol,
         prefs.monthStartDay,
-        prefs.notificationsEnabled,
-        prefs.notificationHour,
-        prefs.notificationMinute,
+        reminderTimeFlow,
         prefs.privacyModeEnabled,
         prefs.shakePrivacyEnabled
-    ) { values ->
+    ) { currency, monthStartDay, (notificationsEnabled, hour, minute), privacy, shake ->
         GeneralPrefs(
-            currency = values[0] as String,
-            monthStartDay = values[1] as Int,
-            notificationsEnabled = values[2] as Boolean,
-            hour = values[3] as Int,
-            minute = values[4] as Int,
-            privacyMode = values[5] as Boolean,
-            shakePrivacy = values[6] as Boolean
+            currency = currency,
+            monthStartDay = monthStartDay,
+            notificationsEnabled = notificationsEnabled,
+            hour = hour,
+            minute = minute,
+            privacyMode = privacy,
+            shakePrivacy = shake
         )
     }
 
@@ -147,7 +151,8 @@ class SettingsViewModel @Inject constructor(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SettingsUiState())
 
-    fun setCurrency(symbol: String) = viewModelScope.launch { prefs.setCurrencySymbol(symbol) }
+    /** Switches the base currency, converting budget limits and wallet rates in one transaction. */
+    fun setCurrency(symbol: String) = viewModelScope.launch { baseCurrencyChanger.change(symbol) }
     fun setMonthStartDay(day: Int) = viewModelScope.launch { prefs.setMonthStartDay(day.coerceIn(1, 28)) }
     fun setThemeMode(mode: String) = viewModelScope.launch { prefs.setThemeMode(mode) }
     fun setAmoledEnabled(v: Boolean) = viewModelScope.launch { prefs.setAmoledEnabled(v) }
@@ -179,22 +184,6 @@ class SettingsViewModel @Inject constructor(
         if (currentlyEnabled) {
             workScheduler.scheduleDailyReminder(hour, minute)
         }
-    }
-
-    fun addCategory(category: Category) = viewModelScope.launch {
-        categoryTagRepository.insertCategory(category)
-    }
-
-    fun updateCategory(category: Category) = viewModelScope.launch {
-        categoryTagRepository.updateCategory(category)
-    }
-
-    fun deleteCategory(category: Category, onError: () -> Unit) = viewModelScope.launch {
-        if (category.isDefault) {
-            onError()
-            return@launch
-        }
-        categoryTagRepository.deleteCategory(category)
     }
 
     fun addGroup(name: String) = viewModelScope.launch {

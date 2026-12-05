@@ -25,7 +25,15 @@ private val defaultNameRes: Map<String, Int> = mapOf(
     "salary" to R.string.default_name_salary,
     "freelance" to R.string.default_name_freelance,
     "gift" to R.string.default_name_gift,
-    "cash" to R.string.default_name_cash
+    "cash" to R.string.default_name_cash,
+    // [nav] suggested local categories (DefaultData.suggestedCategories)
+    "groceries" to R.string.nav_default_groceries,
+    "mobile & internet" to R.string.nav_default_mobile,
+    "utilities" to R.string.nav_default_utilities,
+    "rent" to R.string.nav_default_rent,
+    "kids" to R.string.nav_default_kids,
+    "celebrations" to R.string.nav_default_celebrations,
+    "charity" to R.string.nav_default_charity
 )
 
 @StringRes

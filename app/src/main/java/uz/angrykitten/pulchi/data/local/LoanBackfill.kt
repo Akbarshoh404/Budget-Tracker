@@ -37,7 +37,8 @@ object LoanBackfill {
             debtId = debt.id,
             kind = originEventKind(debt.direction),
             amountMinor = debt.totalAmountMinor,
-            date = now
+            date = now,
+            currency = debt.currency
         )
         val repaid = debt.totalAmountMinor - debt.remainingAmountMinor
         return if (repaid > 0L) {
@@ -49,7 +50,8 @@ object LoanBackfill {
                     kind = repaymentEventKind(debt.direction),
                     amountMinor = repaid,
                     date = now,
-                    note = ""
+                    note = "",
+                    currency = debt.currency
                 )
             )
         } else {

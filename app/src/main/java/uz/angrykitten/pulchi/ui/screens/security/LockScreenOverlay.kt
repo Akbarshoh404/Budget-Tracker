@@ -5,6 +5,17 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.keyframes
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.activity.compose.BackHandler
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import kotlinx.coroutines.delay
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.withResumed
+import uz.angrykitten.pulchi.security.PinAttemptState
+import uz.angrykitten.pulchi.security.PinCheckResult
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import kotlinx.coroutines.launch
@@ -57,7 +68,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
-import uz.angrykitten.pulchi.security.PinCrypto
 import uz.angrykitten.pulchi.ui.components.PulchiPrimaryButton
 import uz.angrykitten.pulchi.ui.glass.glass
 import uz.angrykitten.pulchi.ui.motion.LocalPulchiHaptics
@@ -65,8 +75,9 @@ import uz.angrykitten.pulchi.ui.theme.PulchiTheme
 import uz.angrykitten.pulchi.ui.theme.pulchiPressScale
 
 /**
- * Full-screen lock. The base is fully opaque (surface0 + static aurora painted on top of it),
- * and it is a pointer-input target so nothing underneath can be seen or touched.
+ * Full-screen lock. Rendered INSTEAD of the app (nothing is composed underneath), on an opaque
+ * surface. PIN checks run off the main thread through [onSubmitPin], which also enforces the
+ * persisted brute-force lockout; a countdown is shown while locked out.
  */
 @Composable
 fun LockScreenOverlay(
@@ -74,8 +85,12 @@ fun LockScreenOverlay(
     pinHash: String?,
     pinSalt: String?,
     pinLength: Int? = null,
-    onUnlocked: () -> Unit
+    attempts: PinAttemptState,
+    onSubmitPin: suspend (String) -> PinCheckResult,
+    lockoutRemainingMs: suspend () -> Long,
+    onBiometricSuccess: () -> Unit
 ) {
+    val pulchiRes = androidx.compose.ui.platform.LocalResources.current
     val colors = PulchiTheme.colors
     val context = LocalContext.current
     val haptics = LocalPulchiHaptics.current
@@ -84,10 +99,23 @@ fun LockScreenOverlay(
     var enteredPin by remember { mutableStateOf("") }
     var errorText by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var lockoutMs by remember { mutableLongStateOf(0L) }
     val shake = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val reduced = LocalPulchiReducedMotion.current
     val incorrectPinMsg = stringResource(R.string.set_lock_incorrect_pin)
+    val res = context.resources
+
+    // Back never reveals anything: there is nothing beneath, so just send the app away.
+    BackHandler { (context as? android.app.Activity)?.moveTaskToBack(true) }
+
+    // Countdown: re-read whenever the persisted counter changes, tick while locked out.
+    LaunchedEffect(attempts) {
+        do {
+            lockoutMs = lockoutRemainingMs()
+            if (lockoutMs > 0L) delay(lockoutMs.coerceAtMost(500L))
+        } while (lockoutMs > 0L)
+    }
 
     fun launchBiometric() {
         val activity = context as? FragmentActivity ?: return
@@ -98,7 +126,7 @@ fun LockScreenOverlay(
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                     haptics.success()
-                    onUnlocked()
+                    onBiometricSuccess()
                 }
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                     errorText = errString.toString()
@@ -106,8 +134,8 @@ fun LockScreenOverlay(
             }
         )
         val info = BiometricPrompt.PromptInfo.Builder()
-            .setTitle(context.getString(R.string.set_lock_bio_title))
-            .setSubtitle(context.getString(R.string.set_lock_bio_subtitle))
+            .setTitle(pulchiRes.getString(R.string.set_lock_bio_title))
+            .setSubtitle(pulchiRes.getString(R.string.set_lock_bio_subtitle))
             .setAllowedAuthenticators(
                 BiometricManager.Authenticators.BIOMETRIC_STRONG or
                     BiometricManager.Authenticators.DEVICE_CREDENTIAL
@@ -116,9 +144,46 @@ fun LockScreenOverlay(
         prompt.authenticate(info)
     }
 
+    fun submit(pin: String) {
+        busy = true
+        scope.launch {
+            when (val r = onSubmitPin(pin)) {
+                PinCheckResult.Success -> haptics.success()
+                is PinCheckResult.LockedOut -> {
+                    enteredPin = ""
+                    lockoutMs = r.remainingMs
+                }
+                is PinCheckResult.Wrong -> {
+                    // Legacy PIN of unknown length: a miss at 4 digits may just mean "keep typing".
+                    val mayContinue = pinLength == null && pin.length == 4 && r.lockoutRemainingMs == 0L
+                    if (!mayContinue) {
+                        haptics.threshold()
+                        if (!reduced) {
+                            shake.animateTo(0f, keyframes {
+                                durationMillis = 420
+                                -22f at 50; 20f at 110; -16f at 170; 12f at 230; -6f at 300; 0f at 420
+                            })
+                        }
+                        enteredPin = ""
+                        errorText = if (r.attemptsBeforeLockout in 1..2) {
+                            res.getQuantityString(R.plurals.sec2_attempts_left, r.attemptsBeforeLockout, r.attemptsBeforeLockout)
+                        } else incorrectPinMsg
+                        if (r.lockoutRemainingMs > 0L) lockoutMs = r.lockoutRemainingMs
+                    } else if (r.lockoutRemainingMs > 0L) {
+                        enteredPin = ""
+                        lockoutMs = r.lockoutRemainingMs
+                    }
+                }
+            }
+            busy = false
+        }
+    }
+
+    // Auto-prompt once the activity is actually in front (a prompt requested while stopped is dropped).
+    val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(biometricEnabled) {
         if (biometricEnabled) {
-            launchBiometric()
+            lifecycleOwner.lifecycle.withResumed { launchBiometric() }
         }
     }
 
@@ -189,51 +254,47 @@ fun LockScreenOverlay(
                     total = total,
                     modifier = Modifier.offset { IntOffset(shake.value.dp.roundToPx(), 0) }
                 )
-                // Fixed-height error line so the keypad never moves.
+                // Fixed-height status line (error / checking / lockout) so the keypad never moves.
                 Box(Modifier.height(36.dp), contentAlignment = Alignment.Center) {
-                    Text(
-                        errorText.orEmpty(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.negative,
-                        textAlign = TextAlign.Center,
-                        maxLines = 1
-                    )
+                    when {
+                        lockoutMs > 0L -> Text(
+                            stringResource(R.string.sec2_lockout_wait, formatLockout(lockoutMs)),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.negative,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                        )
+                        busy -> CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = colors.contentSecondary
+                        )
+                        else -> Text(
+                            errorText.orEmpty(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.negative,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1
+                        )
+                    }
                 }
                 Spacer(Modifier.weight(0.3f))
                 PulchiPinPad(
-                    enabled = !busy,
+                    enabled = !busy && lockoutMs == 0L,
                     onDigit = { d ->
                         val max = pinLength ?: 6
-                        if (!busy && enteredPin.length < max) {
+                        if (!busy && lockoutMs == 0L && enteredPin.length < max) {
                             val next = enteredPin + d
                             enteredPin = next
                             errorText = null
                             val check = if (pinLength != null) next.length == pinLength
                                 else next.length == 4 || next.length == 6
-                            if (check) {
-                                if (PinCrypto.verifyPin(next, pinHash!!, pinSalt!!)) {
-                                    haptics.success()
-                                    onUnlocked()
-                                } else if (pinLength != null || next.length == 6) {
-                                    busy = true
-                                    haptics.threshold()
-                                    scope.launch {
-                                        if (!reduced) {
-                                            shake.animateTo(0f, keyframes {
-                                                durationMillis = 420
-                                                -22f at 50; 20f at 110; -16f at 170; 12f at 230; -6f at 300; 0f at 420
-                                            })
-                                        }
-                                        enteredPin = ""
-                                        errorText = incorrectPinMsg
-                                        busy = false
-                                    }
-                                }
-                            }
+                            if (check) submit(next)
                         }
                     },
                     onDelete = {
-                        if (enteredPin.isNotEmpty()) {
+                        if (!busy && enteredPin.isNotEmpty()) {
                             enteredPin = enteredPin.dropLast(1)
                             errorText = null
                         }
@@ -280,4 +341,10 @@ fun LockScreenOverlay(
             }
         }
     }
+}
+
+/** "0:30", "14:59" - whole seconds, rounded up so it never shows 0:00 while still locked. */
+internal fun formatLockout(ms: Long): String {
+    val total = ((ms + 999) / 1000).coerceAtLeast(0)
+    return "%d:%02d".format(total / 60, total % 60)
 }

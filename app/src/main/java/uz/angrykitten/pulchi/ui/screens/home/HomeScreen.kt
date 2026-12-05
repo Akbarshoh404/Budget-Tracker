@@ -49,7 +49,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import uz.angrykitten.pulchi.R
@@ -64,6 +64,23 @@ import uz.angrykitten.pulchi.ui.components.PulchiSurfaceCard
 import uz.angrykitten.pulchi.ui.components.PulchiTransactionRow
 import uz.angrykitten.pulchi.ui.components.StaggerIn
 import uz.angrykitten.pulchi.ui.components.PulchiToastHost
+import uz.angrykitten.pulchi.ui.components.LocalPulchiToaster
+import uz.angrykitten.pulchi.ui.components.PulchiChip
+import uz.angrykitten.pulchi.ui.components.PulchiInsets
+import uz.angrykitten.pulchi.ui.motion.LocalPulchiHaptics
+import uz.angrykitten.pulchi.ui.theme.pulchiPressScale
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.PieChart
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import uz.angrykitten.pulchi.ui.components.showUndoToast
 import uz.angrykitten.pulchi.ui.screens.transactions.AddEditTransactionSheet
 import uz.angrykitten.pulchi.ui.components.bleedHorizontal
@@ -82,7 +99,9 @@ fun HomeScreen(
     onNavigateBudgets: () -> Unit = {},
     onNavigateWallets: () -> Unit = {},
     onOpenTransaction: (Long) -> Unit = {},
-    onQuickAdd: () -> Unit = {}
+    onQuickAdd: () -> Unit = {},
+    /** Opens the auto-capture review inbox (banner shows only while it has items). */
+    onOpenCaptureInbox: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val homeLayout by viewModel.homeLayout.collectAsStateWithLifecycle()
@@ -95,6 +114,8 @@ fun HomeScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val deletedMsg = stringResource(R.string.main_tx_deleted)
     val undoLabel = stringResource(R.string.main_undo)
+    // App-level toast (above the tab bar); the local host is only a fallback outside PulchiApp.
+    val toaster = LocalPulchiToaster.current
 
     val cal = Calendar.getInstance()
     val hour = cal.get(Calendar.HOUR_OF_DAY)
@@ -123,7 +144,7 @@ fun HomeScreen(
     Scaffold(
         containerColor = Color.Transparent,
         // Lifted above the floating tab bar.
-        snackbarHost = { PulchiToastHost(snackbarHostState, modifier = Modifier.padding(bottom = 92.dp)) }
+        snackbarHost = { PulchiToastHost(snackbarHostState, modifier = Modifier.padding(bottom = PulchiInsets.ToastAboveTabBar)) }
     ) { padding ->
         // Sized to fit one screen; scrolls only on very small displays / large fonts.
         Column(
@@ -131,7 +152,12 @@ fun HomeScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 108.dp),
+                .padding(
+                    start = PulchiInsets.ScreenHorizontal,
+                    end = PulchiInsets.ScreenHorizontal,
+                    top = PulchiInsets.TabScreenTop,
+                    bottom = PulchiInsets.TabScreenBottom
+                ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // ── Header ──
@@ -153,7 +179,14 @@ fun HomeScreen(
                             color = colors.contentPrimary
                         )
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // Always visible (also with no transactions yet): the full history.
+                        GlassIconButton(
+                            icon = Icons.AutoMirrored.Rounded.ReceiptLong,
+                            contentDescription = stringResource(R.string.nav_all_transactions),
+                            onClick = onSeeAll,
+                            tint = colors.contentPrimary
+                        )
                         GlassIconButton(
                             icon = if (uiState.privacyMasked) Icons.Default.VisibilityOff else Icons.Default.Visibility,
                             contentDescription = stringResource(if (uiState.privacyMasked) R.string.main_cd_show_amounts else R.string.main_cd_hide_amounts),
@@ -168,6 +201,12 @@ fun HomeScreen(
                         )
                     }
                 }
+            }
+
+            // ── Auto-capture: "N payments to review" (hidden when the inbox is empty) ──
+            val capturePending = uz.angrykitten.pulchi.ui.screens.capture.rememberCapturePendingCount()
+            if (capturePending > 0) {
+                uz.angrykitten.pulchi.ui.screens.capture.CaptureReviewBanner(count = capturePending, onClick = onOpenCaptureInbox)
             }
 
             // ── Hero: balance + in/out ──
@@ -198,19 +237,36 @@ fun HomeScreen(
                             privacyMasked = uiState.privacyMasked,
                             modifier = Modifier.weight(1f)
                         )
+                        val budgetsLabel = stringResource(R.string.nav_open_budgets)
                         if (uiState.totalBudgetLimitMinor > 0L) {
-                            PulchiProgressRing(
-                                progress = budgetProgress,
-                                size = 64.dp,
-                                strokeWidth = 6.dp,
-                                ringColor = pulchiBudgetProgressColor(budgetProgress)
+                            // The ring is the way into Budgets.
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable(role = Role.Button, onClickLabel = budgetsLabel, onClick = onNavigateBudgets)
+                                    .semantics { contentDescription = budgetsLabel }
                             ) {
-                                Text(
-                                    text = "${(budgetProgress * 100).roundToInt()}%",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = colors.contentPrimary
-                                )
+                                PulchiProgressRing(
+                                    progress = budgetProgress,
+                                    size = 64.dp,
+                                    strokeWidth = 6.dp,
+                                    ringColor = pulchiBudgetProgressColor(budgetProgress)
+                                ) {
+                                    Text(
+                                        text = "${(budgetProgress * 100).roundToInt()}%",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = colors.contentPrimary
+                                    )
+                                }
                             }
+                        } else {
+                            // No budget yet: a quiet entry point to set one.
+                            PulchiChip(
+                                label = stringResource(R.string.nav_set_budget),
+                                selected = false,
+                                leadingIcon = Icons.Rounded.PieChart,
+                                onClick = onNavigateBudgets
+                            )
                         }
                     }
 
@@ -256,10 +312,12 @@ fun HomeScreen(
                     val wallets = uiState.walletSummaries
                     // One or two wallets share the row evenly so no card sits stranded;
                     // more scroll horizontally at a uniform width.
+                    // Tap filters Home by wallet; long-press (or the trailing button) manages wallets.
                     if (wallets.size <= 2) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             wallets.forEach { summary ->
                                 WalletChip(
@@ -267,15 +325,23 @@ fun HomeScreen(
                                     selected = uiState.selectedWalletId == summary.wallet.id,
                                     privacyMasked = uiState.privacyMasked,
                                     onClick = { viewModel.selectWallet(summary.wallet.id) },
+                                    onLongClick = onNavigateWallets,
                                     modifier = Modifier.weight(1f)
                                 )
                             }
+                            GlassIconButton(
+                                icon = Icons.Rounded.Tune,
+                                contentDescription = stringResource(R.string.nav_manage_wallets),
+                                onClick = onNavigateWallets,
+                                tint = colors.contentSecondary
+                            )
                         }
                     } else {
                         LazyRow(
-                            modifier = Modifier.bleedHorizontal(20.dp),
-                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            modifier = Modifier.bleedHorizontal(PulchiInsets.ScreenHorizontal),
+                            contentPadding = PaddingValues(horizontal = PulchiInsets.ScreenHorizontal, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             items(wallets, key = { it.wallet.id }) { summary ->
                                 WalletChip(
@@ -283,7 +349,16 @@ fun HomeScreen(
                                     selected = uiState.selectedWalletId == summary.wallet.id,
                                     privacyMasked = uiState.privacyMasked,
                                     onClick = { viewModel.selectWallet(summary.wallet.id) },
+                                    onLongClick = onNavigateWallets,
                                     modifier = Modifier.width(168.dp)
+                                )
+                            }
+                            item(key = "manage_wallets") {
+                                GlassIconButton(
+                                    icon = Icons.Rounded.Tune,
+                                    contentDescription = stringResource(R.string.nav_manage_wallets),
+                                    onClick = onNavigateWallets,
+                                    tint = colors.contentSecondary
                                 )
                             }
                         }
@@ -323,9 +398,13 @@ fun HomeScreen(
                             onOpen = onOpenTransaction,
                             onEdit = { id -> editingTxId = id },
                             onDelete = { tx ->
-                                viewModel.deleteTransaction(tx) {
-                                    scope.showUndoToast(snackbarHostState, deletedMsg, undoLabel) {
-                                        viewModel.restoreTransaction(tx)
+                                viewModel.deleteTransaction(tx) { deleted ->
+                                    if (toaster != null) {
+                                        toaster.showToast(deletedMsg, undoLabel, onAction = { viewModel.restoreDeleted(deleted) })
+                                    } else {
+                                        scope.showUndoToast(snackbarHostState, deletedMsg, undoLabel) {
+                                            viewModel.restoreDeleted(deleted)
+                                        }
                                     }
                                 }
                             }
@@ -390,22 +469,44 @@ private fun FlowStat(
 }
 
 @Composable
+@OptIn(ExperimentalFoundationApi::class)
 private fun WalletChip(
     summary: WalletCardSummary,
     selected: Boolean,
     privacyMasked: Boolean,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = uz.angrykitten.pulchi.ui.theme.PulchiTheme.colors
+    val haptics = LocalPulchiHaptics.current
+    val interaction = remember { MutableInteractionSource() }
+    val manageLabel = stringResource(R.string.nav_manage_wallets)
+    val shape = RoundedCornerShape(22.dp)
     PulchiSurfaceCard(
-        modifier = modifier,
+        modifier = modifier
+            .pulchiPressScale(interaction, 0.972f)
+            .clip(shape)
+            .semantics { this.selected = selected }
+            .combinedClickable(
+                interactionSource = interaction,
+                indication = null,
+                role = Role.Button,
+                onLongClickLabel = manageLabel,
+                onLongClick = {
+                    haptics.threshold()
+                    onLongClick()
+                },
+                onClick = {
+                    haptics.tick()
+                    onClick()
+                }
+            ),
         containerColor = if (selected) colors.accentSubtle else Color.Unspecified,
         borderColor = if (selected) colors.accentPrimary else Color.Unspecified,
-        shape = RoundedCornerShape(22.dp),
+        shape = shape,
         fillWidth = false,
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
-        onClick = onClick
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

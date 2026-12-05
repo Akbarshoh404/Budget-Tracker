@@ -1,5 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Goals -->
+    <plurals name="goals_count">
+        <item quantity="one">%d цель</item>
+        <item quantity="few">%d цели</item>
+        <item quantity="many">%d целей</item>
+        <item quantity="other">%d цели</item>
+    </plurals>
+    <string name="list_add_money">Пополнить</string>
+    <string name="hint_goal_name">напр. Новый ноутбук</string>
+    <string name="hint_goal_target">напр. 5,000,000</string>
+    <string name="hint_deposit">напр. 200,000</string>
     <string name="goals_tab_loans">Долги</string>
     <string name="goals_manage_recurring">Регулярные платежи</string>
     <string name="goals_active">Активные</string>
@@ -8,7 +19,180 @@
     <string name="goals_of_total">из %1$s</string>
     <string name="goals_progress">%1$s из %2$s</string>
     <string name="goals_milestone">Достигнуто %1$d%%</string>
-    <string name="goals_left">Осталось %1$s</string>
-    <string name="goals_recorded">Записано: %1$s</string>
-    <string name="goals_deleted">«%1$s» удалено</string>
+    <string name="set_savings_title">Накопления</string>
+    <string name="set_goal_add_cd">Добавить цель</string>
+    <string name="set_goal_empty_title">Целей пока нет</string>
+    <string name="set_goal_empty_sub">Копите на то, о чём мечтаете</string>
+    <string name="set_goal_add_to">Пополнить «%1$s»</string>
+    <string name="set_goal_due">До %1$s</string>
+    <string name="set_goal_done">Готово</string>
+    <string name="set_goal_deposit">Пополнить</string>
+    <string name="set_edit">Изменить</string>
+    <string name="set_goal_new">Новая цель</string>
+    <string name="set_goal_edit">Изменить цель</string>
+    <string name="set_goal_target">Целевая сумма</string>
+    <string name="set_icon">Значок</string>
+    <string name="set_color">Цвет</string>
+    <string name="set_goal_deadline">Срок</string>
+
+    <!-- Multi-currency goals, loans and recurring -->
+    <string name="goals2_approx">≈ %1$s</string>
+    <string name="goals2_currency">Валюта</string>
+    <string name="goals2_linked_wallet">Связанный кошелёк</string>
+    <string name="goals2_linked_wallet_none">Нет</string>
+    <string name="goals2_linked_wallet_sub">Необязательно. Свяжите накопительный кошелёк, и его баланс станет суммой накоплений цели.</string>
+    <string name="goals2_linked_wallet_on">Накоплено = баланс этого кошелька. Пополняйте переводом на него.</string>
+    <string name="goals2_linked_deposit_msg">Эта цель следит за кошельком «%1$s». Чтобы пополнить её, сделайте перевод на «%1$s».</string>
+    <string name="goals2_linked_badge">Связана с «%1$s»</string>
+    <string name="goals2_got_it">Понятно</string>
+    <string name="goals2_how_to_add">Пополнить</string>
+    <string name="goals2_wallet_optional">Кошелёк (необязательно)</string>
+    <string name="goals2_wallet_none">Без кошелька</string>
+    <string name="goals2_wallet_hint_in">Деньги поступят в этот кошелёк. Это не считается доходом.</string>
+    <string name="goals2_wallet_hint_out">Деньги спишутся с этого кошелька. Это не считается расходом.</string>
+    <string name="goals2_overdue">Просрочено</string>
+    <string name="goals2_due_soon">Скоро срок</string>
+    <string name="goals2_repay_which">Какой долг</string>
+    <string name="goals2_they_owe_amount">Вам должны %1$s</string>
+    <string name="goals2_you_owe_amount">Вы должны %1$s</string>
+    <string name="goals2_edit_entry">Изменить запись</string>
+    <string name="goals2_entry_date">Дата</string>
+    <string name="goals2_note_hint">напр. За ремонт машины</string>
+    <string name="goals2_also_you_owe">А вы должны %1$s</string>
+    <string name="goals2_also_owes_you">А вам должны %1$s</string>
+    <string name="goals2_net_in_base">Итого ≈ %1$s</string>
+
+    <!-- Loans -->
+    <string name="loan_kind_repaid">Возврат</string>
+    <string name="loan_new_person">Новый человек</string>
+    <string name="loan_no_due">Без срока</string>
+    <string name="loan_repay_none">С этим человеком нет открытых долгов</string>
+    <string name="loan_repay_they">%1$s возвращает вам долг</string>
+    <string name="loan_repay_me">Вы возвращаете долг: %1$s</string>
+    <string name="loan_pick_person">Выберите человека</string>
+    <string name="loan_add_person">Добавить человека</string>
+    <string name="loan_edit_person">Изменить человека</string>
+    <string name="loan_phone">Телефон</string>
+    <string name="loan_delete_person">Удалить человека</string>
+    <string name="loan_tab_loans">Долги</string>
+    <string name="loan_ev_lent">Вы дали в долг</string>
+    <string name="loan_ev_borrowed">Вы взяли в долг</string>
+    <string name="loan_ev_received">Вернули вам</string>
+    <string name="loan_ev_paid">Вы вернули</string>
+    <string name="loan_history_empty">Пока нет записей</string>
+    <string name="loan_no_loans_yet">Долгов пока нет. Дайте или возьмите в долг.</string>
+    <string name="loan_tab_history">История</string>
+    <string name="loan_action_repay">Возврат</string>
+    <string name="list_loan_deleted">Долг удалён</string>
+    <string name="list_entry_deleted">Запись удалена</string>
+    <string name="hint_person">напр. Азиз</string>
+    <string name="hint_phone">напр. +998 90 123 45 67</string>
+    <string name="hint_person_note">напр. Коллега с работы</string>
+    <string name="hint_loan_amount">напр. 300,000</string>
+    <string name="loan_you_owe">Вы должны</string>
+    <string name="loan_owed_to_you">Вам должны</string>
+    <string name="loan_filter_all">Все</string>
+    <string name="loan_filter_owe_me">Должны мне</string>
+    <string name="loan_filter_i_owe">Я должен</string>
+    <string name="loan_owes_you_amount">Вам должны %1$s</string>
+    <string name="loan_you_owe_amount">Вы должны %1$s</string>
+    <string name="loan_settled">Погашено</string>
+    <string name="loan_all_square">В расчёте</string>
+    <string name="loan_empty_title">Долгов пока нет</string>
+    <string name="loan_empty_sub">Записывайте, кто кому и сколько должен</string>
+    <string name="loan_new">Новый долг</string>
+    <string name="loan_edit_title">Изменить долг</string>
+    <string name="loan_lend">Дать в долг</string>
+    <string name="loan_borrow">Взять в долг</string>
+    <string name="loan_i_borrowed">Взято в долг</string>
+    <string name="loan_i_lent">Дано в долг</string>
+    <string name="loan_borrowed_from">У кого</string>
+    <string name="loan_lent_to">Кому</string>
+    <string name="loan_amount">Сумма</string>
+    <string name="loan_due_date">Срок</string>
+    <string name="loan_due">До %1$s</string>
+    <string name="loan_left_of">Осталось %1$s из %2$s</string>
+    <string name="loan_record">Записать</string>
+    <string name="loan_repay_title">Вернуть долг: %1$s</string>
+    <string name="loan_paid_back_title">Возврат от %1$s</string>
+    <plurals name="loan_count">
+        <item quantity="one">%d долг</item>
+        <item quantity="few">%d долга</item>
+        <item quantity="many">%d долгов</item>
+        <item quantity="other">%d долга</item>
+    </plurals>
+
+    <!-- Loan reminders shared to the other person -->
+    <string name="share_remind">Напомнить</string>
+    <string name="share_remind_title">Напомнить: %1$s</string>
+    <string name="share_remind_preview_hint">Можно изменить текст. Ничего не отправится, пока вы не отправите сами.</string>
+    <string name="share_remind_telegram">Отправить в Telegram</string>
+    <string name="share_remind_other_apps">Другие приложения</string>
+    <string name="share_remind_chooser">Отправить напоминание</string>
+    <string name="share_remind_with_due">Привет, %1$s! Напоминаю: долг %2$s, срок — %3$s. Спасибо!</string>
+    <string name="share_remind_overdue">Привет, %1$s! Напоминаю: долг %2$s, срок был %3$s. Спасибо!</string>
+    <string name="share_remind_no_due">Привет, %1$s! Напоминаю про долг %2$s. Спасибо!</string>
+    <string name="share_split_remind">Привет, %1$s! Твоя доля за «%3$s» — %2$s. Спасибо!</string>
+    <string name="share_date_format">%1$d %2$s</string>
+    <string-array name="share_months">
+        <item>января</item>
+        <item>февраля</item>
+        <item>марта</item>
+        <item>апреля</item>
+        <item>мая</item>
+        <item>июня</item>
+        <item>июля</item>
+        <item>августа</item>
+        <item>сентября</item>
+        <item>октября</item>
+        <item>ноября</item>
+        <item>декабря</item>
+    </string-array>
+
+    <!-- Recurring -->
+    <string name="rec_next_date">Следующий платёж</string>
+    <string name="rec_active">Активно</string>
+    <string name="rec_active_sub">Приостановленные не создают операций</string>
+    <string name="rec_default_wallet">По умолчанию</string>
+    <string name="hint_recurring_amount">напр. 50,000</string>
+    <string name="hint_recurring_note">напр. Netflix, аренда, спортзал</string>
+    <string name="set_recurring_title">Регулярные</string>
+    <string name="set_recurring_add_cd">Добавить регулярный платёж</string>
+    <string name="set_recurring_empty_title">Нет регулярных платежей</string>
+    <string name="set_recurring_empty_sub">Автоматизируйте аренду, зарплату и подписки</string>
+    <string name="set_saved">Сохранено</string>
+    <string name="set_freq_daily">Ежедневно</string>
+    <string name="set_freq_weekly">Еженедельно</string>
+    <string name="set_freq_monthly">Ежемесячно</string>
+    <string name="set_freq_yearly">Ежегодно</string>
+    <string name="set_recurring_paused_meta">На паузе · %1$s</string>
+    <string name="set_recurring_meta">%1$s · %2$s</string>
+    <string name="set_recurring_resume">Возобновить</string>
+    <string name="set_recurring_pause">Пауза</string>
+    <string name="set_recurring_skip">Пропустить</string>
+    <string name="set_recurring_new">Новый платёж</string>
+    <string name="set_recurring_edit">Изменить платёж</string>
+    <string name="set_amount">Сумма</string>
+    <string name="set_category">Категория</string>
+    <string name="set_note">Заметка</string>
+    <string name="set_recurring_repeats">Повтор</string>
+    <string name="set_recurring_starts">Начало</string>
+
+    <!-- Subscriptions -->
+    <string name="rem_subs_title">Подписки</string>
+    <plurals name="rem_subs_summary">
+        <item quantity="one">Вы платите за %1$d подписку · %2$s в месяц</item>
+        <item quantity="few">Вы платите за %1$d подписки · %2$s в месяц</item>
+        <item quantity="many">Вы платите за %1$d подписок · %2$s в месяц</item>
+        <item quantity="other">Вы платите за %1$d подписки · %2$s в месяц</item>
+    </plurals>
+    <string name="rem_subs_hint">Найдено в вашей истории: одна и та же сумма списывается регулярно</string>
+    <string name="rem_subs_row_meta">%1$s %2$s · последний %3$s</string>
+    <string name="rem_subs_per_month">%1$s/мес</string>
+    <string name="rem_subs_weekly">раз в неделю</string>
+    <string name="rem_subs_monthly">раз в месяц</string>
+    <string name="rem_subs_yearly">раз в год</string>
+    <string name="rem_subs_make_recurring">Сделать регулярным</string>
+    <string name="rem_subs_has_rule">Регулярный</string>
+    <string name="rem_subs_rule_created">Регулярный платёж создан</string>
 </resources>

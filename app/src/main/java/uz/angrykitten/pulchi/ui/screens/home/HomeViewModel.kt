@@ -1,19 +1,26 @@
 package uz.angrykitten.pulchi.ui.screens.home
 
+import uz.angrykitten.pulchi.data.repository.DeletedTransactions
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import uz.angrykitten.pulchi.data.datastore.UserPreferences
 import uz.angrykitten.pulchi.data.fx.BaseCurrencyConverter
+import uz.angrykitten.pulchi.data.fx.CurrencySnapshot
+import uz.angrykitten.pulchi.data.local.WalletTypeSum
+import uz.angrykitten.pulchi.data.repository.TransactionAggregateRepository
 import uz.angrykitten.pulchi.data.repository.BudgetRepository
 import uz.angrykitten.pulchi.data.repository.CategoryTagRepository
 import uz.angrykitten.pulchi.data.repository.GoalsRepository
@@ -77,7 +84,8 @@ class HomeViewModel @Inject constructor(
     private val prefs: UserPreferences,
     private val calculateSafeToSpend: CalculateSafeToSpendUseCase,
     private val generateInsights: GenerateInsightsUseCase,
-    private val baseConverter: BaseCurrencyConverter
+    private val baseConverter: BaseCurrencyConverter,
+    private val aggregates: TransactionAggregateRepository
 ) : ViewModel() {
 
     private val year = currentYearMonth().first
@@ -111,40 +119,35 @@ class HomeViewModel @Inject constructor(
             startDay
         )
 
+        // Bounded lists (this + previous cycle) only feed the insights; totals, balances and
+        // recent rows come from SQL aggregates / LIMIT queries instead of every transaction.
         val coreData = combine(
             transactionRepository.getByMonth(start, end),
             transactionRepository.getByMonth(prevStart, prevEnd),
-            transactionRepository.getAll(),
             categoryTagRepository.getAllCategories(),
-            budgetRepository.getAllLimits()
-        ) { monthTx, prevTx, allTx, cats, limits ->
-            CoreHomeData(monthTx, prevTx, allTx, cats, limits)
+            // [nav] limits paired with the overall monthly budget pref (0 = not set).
+            combine(budgetRepository.getAllLimits(), prefs.overallBudgetMinor) { l, o -> l to o },
+            goalsRepository.getAllRecurring()
+        ) { monthTx, prevTx, cats, (limits, overallMinor), recurring ->
+            CoreHomeData(monthTx, prevTx, cats, limits, recurring, overallMinor)
+        }
+        val selection = _selectedWalletId.flatMapLatest { walletId ->
+            aggregates.latest(RECENT_ROWS, walletId).map { walletId to it }
         }
 
         combine(
             coreData,
-            walletRepository.getActiveWallets(),
-            goalsRepository.getAllRecurring(),
-            _selectedWalletId,
+            aggregates.periodSums(start, end),
+            aggregates.balanceInputs,
+            combine(walletRepository.getActiveWallets(), selection) { w, s -> w to s },
             baseConverter.snapshot
-        ) { core, wallets, recurring, selectedWalletId, fx ->
-            // Totals are in the base currency; rows (filteredRecent) stay in wallet currency.
-            val baseMonthTx = fx.toBase(core.monthTx)
-            val filteredMonthTx = if (selectedWalletId != null) {
-                baseMonthTx.filter { it.walletId == selectedWalletId }
-            } else baseMonthTx
-
-            val filteredRecent = if (selectedWalletId != null) {
-                core.allTx.filter { it.walletId == selectedWalletId }.take(6)
-            } else core.allTx.take(6)
-
-            val incomeMinor = filteredMonthTx
-                .filter { it.type == TransactionType.INCOME }
-                .sumOf { it.amountMinor }
-            val expensesMinor = filteredMonthTx
-                .filter { it.type == TransactionType.EXPENSE }
-                .sumOf { it.amountMinor }
-            val totalLimitMinor = core.limits.sumOf { it.monthlyLimitMinor }
+        ) { core, monthSums, balances, (wallets, sel), fx ->
+            val (selectedWalletId, recent) = sel
+            val (incomeMinor, expensesMinor) = homeCycleTotals(monthSums, fx, selectedWalletId)
+            // [nav] Overall monthly budget wins when set; otherwise the sum of category limits.
+            val totalLimitMinor = uz.angrykitten.pulchi.ui.screens.budgets.OverallBudget.effectiveTotal(
+                core.overallBudgetMinor, core.limits.sumOf { it.monthlyLimitMinor }
+            )
             val daysLeft = daysRemainingInCycle(year, month, startDay)
 
             val safeToSpend = calculateSafeToSpend(
@@ -155,12 +158,12 @@ class HomeViewModel @Inject constructor(
             )
 
             val walletSummaries = wallets.map { wallet ->
-                WalletCardSummary(wallet = wallet, currentBalanceMinor = fx.walletBalanceMinor(wallet, core.allTx))
+                WalletCardSummary(wallet = wallet, currentBalanceMinor = fx.walletBalanceMinor(wallet, balances))
             }
 
-            val activeRecurring = recurring.filter { !it.isPaused }
+            val activeRecurring = core.recurring.filter { !it.isPaused }
             val insights = generateInsights(
-                currentCycleTx = baseMonthTx,
+                currentCycleTx = fx.toBase(core.monthTx),
                 previousCycleTx = fx.toBase(core.prevTx),
                 categories = core.categories,
                 activeRecurringCount = activeRecurring.size
@@ -175,7 +178,7 @@ class HomeViewModel @Inject constructor(
                 monthlyExpensesMinor = expensesMinor,
                 totalBudgetLimitMinor = totalLimitMinor,
                 safeToSpend = safeToSpend,
-                recentTransactions = filteredRecent,
+                recentTransactions = recent,
                 categories = core.categories,
                 limits = core.limits,
                 walletSummaries = walletSummaries,
@@ -184,7 +187,10 @@ class HomeViewModel @Inject constructor(
                 upcomingBills = activeRecurring.take(3)
             )
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), HomeUiState())
+    }
+        // All of the above (aggregation, conversion, insights) runs off the main thread.
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), HomeUiState())
 
     fun selectWallet(walletId: Long?) {
         _selectedWalletId.value = if (_selectedWalletId.value == walletId) null else walletId
@@ -194,15 +200,14 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch { prefs.togglePrivacyMode() }
     }
 
-    fun deleteTransaction(transaction: Transaction, onDeleted: () -> Unit) {
-        viewModelScope.launch {
-            transactionRepository.delete(transaction)
-            onDeleted()
-        }
+    /** Deletes with tags + receipts kept for Undo; pass the snapshot to [restoreDeleted]. */
+    fun deleteTransaction(transaction: Transaction, onDeleted: (DeletedTransactions) -> Unit) {
+        viewModelScope.launch { onDeleted(transactionRepository.deleteUndoable(transaction)) }
     }
 
-    fun restoreTransaction(transaction: Transaction) {
-        viewModelScope.launch { transactionRepository.insert(transaction) }
+    /** Undo for [deleteTransaction]: puts the row, its tags and its receipts back. */
+    fun restoreDeleted(deleted: DeletedTransactions) {
+        viewModelScope.launch { transactionRepository.restore(deleted) }
     }
 }
 
@@ -211,7 +216,19 @@ private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, v
 private data class CoreHomeData(
     val monthTx: List<Transaction>,
     val prevTx: List<Transaction>,
-    val allTx: List<Transaction>,
     val categories: List<Category>,
-    val limits: List<BudgetLimit>
+    val limits: List<BudgetLimit>,
+    val recurring: List<RecurringTransaction>,
+    /** [nav] Overall monthly budget (base minor units); 0 = not set. */
+    val overallBudgetMinor: Long = 0L
 )
+
+/** Rows in the Home "recent" list (the screen shows up to the user's chosen count). */
+private const val RECENT_ROWS = 6
+
+/**
+ * Cycle income / expenses in the base currency from per-wallet SQL sums (each wallet's sum is
+ * converted once). [walletId] limits the totals to one source wallet.
+ */
+internal fun homeCycleTotals(sums: List<WalletTypeSum>, fx: CurrencySnapshot, walletId: Long?): Pair<Long, Long> =
+    fx.sumBaseMinor(sums, TransactionType.INCOME, walletId) to fx.sumBaseMinor(sums, TransactionType.EXPENSE, walletId)

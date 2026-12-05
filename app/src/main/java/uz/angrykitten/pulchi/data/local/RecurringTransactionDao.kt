@@ -23,6 +23,15 @@ interface RecurringTransactionDao {
 
     // ── Wallet deletion helpers ──
 
+    @Query("SELECT * FROM recurring_transactions WHERE walletId = :walletId")
+    suspend fun getForWallet(walletId: Long): List<RecurringTransaction>
+
+    @Query("SELECT * FROM recurring_transactions ORDER BY id ASC")
+    suspend fun getAllOnce(): List<RecurringTransaction>
+
+    @Update
+    suspend fun updateAll(items: List<RecurringTransaction>)
+
     @Query("SELECT COUNT(*) FROM recurring_transactions WHERE walletId = :walletId")
     suspend fun countForWallet(walletId: Long): Int
 

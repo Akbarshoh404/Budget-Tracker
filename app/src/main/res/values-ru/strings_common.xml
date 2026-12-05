@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App, launcher shortcuts and tab bar -->
+    <string name="app_name">Pulchi</string>
+    <string name="shortcut_add_expense">Добавить расход</string>
+    <string name="shortcut_add_income">Добавить доход</string>
+    <string name="qs_tile_label">Pulchi +</string>
+    <string name="nav_home">Главная</string>
+    <string name="nav_stats">Статистика</string>
+    <string name="nav_goals">Цели</string>
+    <string name="nav_profile">Профиль</string>
+
+    <!-- Shared actions -->
+    <string name="action_save">Сохранить</string>
+    <string name="action_cancel">Отмена</string>
+    <string name="action_delete">Удалить</string>
+    <string name="action_add">Добавить</string>
+    <string name="action_back">Назад</string>
+    <string name="main_undo">Отменить</string>
+    <string name="main_cd_close">Закрыть</string>
+    <string name="main_note">Заметка</string>
+    <string name="main_name">Название</string>
+    <string name="main_category">Категория</string>
+    <string name="main_wallet">Кошелёк</string>
+    <string name="main_edit">Изменить</string>
+    <string name="main_cd_clear">Очистить</string>
+    <string name="list_remove">Снять</string>
+
+    <!-- Shared labels and accessibility -->
+    <string name="main_today">Сегодня</string>
+    <string name="main_yesterday">Вчера</string>
+    <string name="main_cd_selected">Выбрано</string>
+    <string name="main_cd_not_selected">Не выбрано</string>
+    <string name="main_not_found">Не найдено</string>
+    <string name="main_unknown">Неизвестно</string>
+    <string name="main_dot_pair">%1$s · %2$s</string>
+    <string name="main_amount_hidden">Сумма скрыта</string>
+    <plurals name="main_deleted_count">
+        <item quantity="one">Удалена %d операция</item>
+        <item quantity="few">Удалено %d операции</item>
+        <item quantity="many">Удалено %d операций</item>
+        <item quantity="other">Удалено %d операции</item>
+    </plurals>
+    <string name="ui_prev_month">Предыдущий месяц</string>
+    <string name="ui_next_month">Следующий месяц</string>
+    <string name="ui_no_date">Без даты</string>
+    <string name="list_deleted">Удалено</string>
+    <string name="list_item_deleted">%1$s удалено</string>
+
+    <!-- Calculator keypad -->
+    <string name="main_key_backspace">Стереть</string>
+    <string name="main_key_equals">Равно</string>
+    <string name="main_key_divide">Разделить</string>
+    <string name="main_key_multiply">Умножить</string>
+    <string name="main_key_minus">Минус</string>
+    <string name="main_key_plus">Плюс</string>
+</resources>

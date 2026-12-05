@@ -1,40 +1,78 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Profile / Settings -->
-    <string name="set_profile_tagline">Private · works offline · yours</string>
-    <string name="set_tile_wallets">Wallets</string>
-    <string name="set_tile_budgets">Budgets</string>
-    <string name="set_tile_categories">Categories</string>
-    <string name="set_tile_recurring">Recurring</string>
-    <string name="set_tile_security">Security</string>
-    <string name="set_tile_backup">Backup</string>
-    <string name="set_tile_import">Import CSV</string>
-    <string name="set_tile_privacy">Privacy</string>
-    <string name="set_theme_dark">Dark</string>
-    <string name="set_theme_light">Light</string>
-    <string name="set_theme_system">System</string>
-    <string name="set_row_currency">Currency</string>
-    <string name="set_row_cycle_start">Cycle starts</string>
-    <string name="set_day_n">Day %1$d</string>
-    <string name="set_row_hide_amounts">Hide amounts</string>
-    <string name="set_row_daily_reminder">Daily reminder</string>
-    <string name="set_notif_denied">Notifications are off. Turn them on in Settings.</string>
-    <string name="set_sample_data">Sample data</string>
-    <string name="set_sample_data_ready">Sample data added</string>
-    <string name="set_clear_all">Clear all</string>
-    <string name="set_home_hero">Show on Home</string>
-    <string name="set_hero_safe">Safe to spend</string>
-    <string name="set_hero_balance">Balance</string>
-    <string name="set_haptics">Haptics</string>
-    <string name="set_shake_hide">Shake to hide amounts</string>
+    <!-- Profile and settings -->
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_language">Language</string>
+    <string name="language_system">System default</string>
+    <string name="language_en">English</string>
+    <string name="language_ru">Русский</string>
+    <string name="language_uz">O‘zbekcha</string>
+
+    <!-- Appearance and customisation -->
+    <string name="set_section_theme">Theme</string>
+    <string name="set_true_black">True black</string>
+    <string name="set_true_black_sub">Saves battery on OLED screens</string>
+    <string name="set_section_glass">Glass</string>
+    <string name="set_glass_clear">Clear</string>
+    <string name="set_glass_frosted">Frosted</string>
+    <string name="set_glass_tinted">Tinted</string>
+    <string name="set_section_home">Home screen</string>
+    <string name="set_home_wallets">Show wallets</string>
+    <string name="set_home_recent">Recent items</string>
+    <string name="set_section_add">The + button opens</string>
+    <string name="set_section_feel">Feedback and motion</string>
+    <string name="set_reduce_motion">Reduce motion</string>
+    <string name="set_cycle_hint">The day your budget month starts, for example payday.</string>
+    <string name="set_cycle_preview">Current cycle: %1$s – %2$s</string>
     <string name="set_cycle_title">Budget cycle start</string>
-    <string name="set_done">Done</string>
-    <string name="set_reminder_time">Reminder time</string>
-    <string name="set_clear_title">Clear all data?</string>
-    <string name="set_clear_body">All transactions and budget limits will be deleted. This can\'t be undone.</string>
-    <string name="set_clear">Clear</string>
-    <string name="set_ledger_cleared">All data cleared</string>
+
+    <!-- Security and PIN -->
+    <string name="sec_title">Security</string>
+    <string name="sec_biometric">Biometric unlock</string>
+    <string name="sec_biometric_sub">Fingerprint, face or device PIN</string>
+    <string name="sec_not_available">Not available</string>
+    <string name="sec_change_pin">Change passcode</string>
+    <string name="sec_set_pin">Set passcode</string>
+    <string name="sec_pin_on">Passcode is on</string>
+    <string name="sec_pin_optional">Adds an extra layer of protection</string>
+    <string name="sec_remove_pin">Turn passcode off</string>
+    <string name="sec_block_screens">Block screenshots</string>
+    <string name="sec_block_screens_sub">Also hides Pulchi in recent apps</string>
+    <string name="sec_autolock">Auto-lock</string>
+    <string name="sec_autolock_sub">After you leave the app</string>
+    <string name="sec_instant">Instant</string>
+    <string name="sec_minutes">%1$d min</string>
+    <string name="pin_enter_current">Enter your passcode</string>
+    <string name="pin_enter_current_sub">Confirm it’s you</string>
+    <string name="pin_create">Create a passcode</string>
+    <string name="pin_create_sub">You’ll use it to unlock Pulchi</string>
+    <string name="pin_confirm">Confirm passcode</string>
+    <string name="pin_confirm_sub">Enter it once more</string>
+    <string name="pin_mismatch">Passcodes didn’t match. Try again.</string>
+    <string name="pin_wrong">Wrong passcode</string>
+    <string name="pin_done">Passcode set</string>
+    <string name="pin_off_done">Passcode turned off</string>
+    <string name="pin_cancel">Cancel</string>
+    <string name="pin_delete">Delete digit</string>
+    <string name="pin_digits_entered">%1$d of %2$d entered</string>
+
+    <!-- Lock screen -->
+    <string name="set_lock_title">Locked</string>
+    <string name="set_lock_enter_pin">Enter your passcode</string>
+    <string name="set_lock_incorrect_pin">Wrong passcode</string>
+    <string name="set_lock_unlock">Unlock</string>
+    <string name="set_lock_bio_title">Unlock Pulchi</string>
+    <string name="set_lock_bio_subtitle">Confirm it\'s you</string>
+    <string name="set_lock_biometric_cd">Use biometrics</string>
+    <string name="sec2_lockout_wait">Too many attempts. Try again in %1$s</string>
+    <plurals name="sec2_attempts_left">
+        <item quantity="one">Wrong passcode. %d try left before a pause</item>
+        <item quantity="other">Wrong passcode. %d tries left before a pause</item>
+    </plurals>
+    <string name="sec2_block_screens_locked_sub">Recent apps already hides Pulchi while a lock is on. This also blocks screenshots.</string>
+
     <!-- Backup & restore -->
+    <string name="share_backup_receipts_large">Receipt photos add about %1$d MB to the backup.</string>
     <string name="set_backup_title">Backup</string>
     <string name="set_backup_subtitle">Stays on your device</string>
     <string name="set_backup_preview">Backup preview</string>
@@ -56,13 +94,10 @@
     <string name="set_backup_share_report">Share monthly report</string>
     <string name="set_backup_auto">Auto-backup</string>
     <string name="set_backup_auto_off_sub">Daily copy to a folder</string>
-    <string name="set_backup_auto_last">Last backup: %1$s</string>
-    <string name="set_backup_auto_on">On · daily</string>
     <string name="set_backup_change">Change</string>
     <string name="set_backup_turn_off">Turn off auto-backup</string>
     <string name="set_backup_encrypt_title">Add a password?</string>
     <string name="set_backup_encrypt_hint">Optional. Leave blank to save without one.</string>
-    <string name="set_continue">Continue</string>
     <plurals name="set_backup_exported">
         <item quantity="one">Exported %d transaction</item>
         <item quantity="other">Exported %d transactions</item>
@@ -76,6 +111,39 @@
     <string name="set_backup_auto_disabled">Auto-backup is off</string>
     <string name="set_backup_pdf_ready">Monthly report is ready</string>
     <string name="set_backup_pdf_failed">Couldn\'t create PDF: %1$s</string>
+
+    <!-- Encrypted auto-backup -->
+    <string name="sec2_auto_pass_title">Auto-backup passphrase</string>
+    <string name="sec2_auto_pass_msg">Automatic backups are always encrypted. You will need this passphrase to restore them, for example on a new phone. Pulchi can’t recover it, so write it down somewhere safe.</string>
+    <string name="sec2_auto_pass_label">Passphrase</string>
+    <string name="sec2_auto_pass_repeat">Repeat passphrase</string>
+    <string name="sec2_auto_pass_placeholder">e.g. green tea at 7 on Navoi</string>
+    <string name="sec2_auto_pass_too_short">Use at least 6 characters</string>
+    <string name="sec2_auto_pass_mismatch">Passphrases don’t match</string>
+    <string name="sec2_auto_pass_change">Change backup passphrase</string>
+    <string name="sec2_auto_pass_change_sub">Needed to restore auto-backups on another phone</string>
+    <string name="sec2_auto_pass_saved">Backup passphrase saved</string>
+    <string name="sec2_auto_run_now">Back up now</string>
+    <string name="sec2_auto_run_now_sub">Keeps the 3 most recent backups in the folder</string>
+    <string name="sec2_auto_run_started">Backing up in the background…</string>
+    <string name="sec2_auto_last_ok">Last backup %1$s · encrypted</string>
+    <string name="sec2_auto_pending">On · encrypted · first backup pending</string>
+    <string name="sec2_auto_failed_no_pass">Paused: set a backup passphrase</string>
+    <string name="sec2_auto_failed_folder">Failed: folder unavailable. Choose it again.</string>
+    <string name="sec2_auto_failed_write">Last try failed %1$s. Will retry.</string>
+
+    <!-- Monthly PDF report -->
+    <string name="nav_pdf_title">Pulchi monthly report</string>
+    <string name="nav_pdf_subtitle">%1$s • Offline personal ledger</string>
+    <string name="nav_pdf_summary">Summary</string>
+    <string name="nav_pdf_income">Income: %1$s</string>
+    <string name="nav_pdf_expenses">Expenses: %1$s</string>
+    <string name="nav_pdf_net">Net: %1$s</string>
+    <string name="nav_pdf_top_categories">Top expense categories</string>
+    <string name="nav_pdf_recent">Recent transactions</string>
+    <string name="nav_pdf_uncategorized">Uncategorized</string>
+    <string name="nav_pdf_item">Item</string>
+
     <!-- CSV import -->
     <string name="set_csv_title">Import</string>
     <string name="set_csv_subtitle">From a CSV file</string>
@@ -110,7 +178,71 @@
         <item quantity="other">Loaded %d rows</item>
     </plurals>
     <string name="set_csv_parse_error">Couldn\'t read this CSV: %1$s</string>
-    <string name="set_csv_imported">Imported %1$d · Skipped %2$d</string>
+    <string name="rem_csv_preset_detected">Looks like a %1$s export</string>
+    <string name="rem_csv_preset_unknown">We didn\'t recognise the app — check the columns below</string>
+    <string name="rem_csv_preset_hint">Wrong app? Pick the right one to re-map the columns</string>
+    <string name="rem_csv_preset_generic">Other</string>
+    <string name="rem_csv_field_type">Type (income / expense)</string>
+    <string name="rem_csv_field_payee">Payee</string>
+    <string name="rem_csv_field_account">Account</string>
+    <string name="rem_csv_field_currency">Currency</string>
+    <string name="rem_csv_preview">Preview</string>
+    <string name="rem_csv_row_bad_date">Unreadable date — skipped</string>
+    <string name="rem_csv_row_bad_amount">Unreadable amount — skipped</string>
+    <string name="rem_csv_row_transfer">Transfer between accounts — skipped</string>
+    <plurals name="rem_csv_will_import">
+        <item quantity="one">%d transaction will be imported</item>
+        <item quantity="other">%d transactions will be imported</item>
+    </plurals>
+    <string name="rem_csv_skipped_detail">Skipped: %1$d bad date · %2$d bad amount · %3$d transfers</string>
+    <string name="rem_csv_accounts_title">Accounts → wallets</string>
+    <string name="rem_csv_accounts_hint">Choose a wallet for each account in the file, or create a new one</string>
+    <string name="rem_csv_new_wallet">New wallet</string>
+    <string name="rem_csv_default_wallet">Wallet for rows without an account</string>
+    <string name="rem_csv_imported_detail">Imported %1$d. Skipped: %2$d bad date, %3$d bad amount, %4$d transfers</string>
+
+    <!-- Export -->
+    <string name="rem_export_title">Export transactions</string>
+    <string name="rem_export_sub">Spreadsheet (Excel or CSV)</string>
+    <string name="rem_export_format">Format</string>
+    <string name="rem_export_format_xlsx">Excel (.xlsx)</string>
+    <string name="rem_export_format_csv">CSV</string>
+    <string name="rem_export_delimiter">Separator</string>
+    <string name="rem_export_delim_semicolon">Semicolon ;</string>
+    <string name="rem_export_delim_comma">Comma ,</string>
+    <string name="rem_export_period">Period</string>
+    <string name="rem_export_period_cycle">This cycle</string>
+    <string name="rem_export_period_month">This month</string>
+    <string name="rem_export_period_year">This year</string>
+    <string name="rem_export_period_all">All time</string>
+    <string name="rem_export_period_custom">Custom</string>
+    <string name="rem_export_from">From %1$s</string>
+    <string name="rem_export_to">To %1$s</string>
+    <string name="rem_export_pick_from">Start date</string>
+    <string name="rem_export_pick_to">End date</string>
+    <string name="rem_export_wallet">Wallet</string>
+    <string name="rem_export_all_wallets">All wallets</string>
+    <string name="rem_export_columns_hint">Columns: date, type, amount, currency, amount in base currency, category, name, note, wallet, tags</string>
+    <string name="rem_export_save">Save file</string>
+    <plurals name="rem_export_done">
+        <item quantity="one">Exported %d transaction</item>
+        <item quantity="other">Exported %d transactions</item>
+    </plurals>
+    <string name="rem_export_failed">Export failed: %1$s</string>
+    <string name="rem_export_col_date">Date</string>
+    <string name="rem_export_col_type">Type</string>
+    <string name="rem_export_col_amount">Amount</string>
+    <string name="rem_export_col_currency">Currency</string>
+    <string name="rem_export_col_amount_base">Amount in base</string>
+    <string name="rem_export_col_category">Category</string>
+    <string name="rem_export_col_name">Name</string>
+    <string name="rem_export_col_note">Note</string>
+    <string name="rem_export_col_wallet">Wallet</string>
+    <string name="rem_export_col_tags">Tags</string>
+    <string name="rem_export_type_expense">Expense</string>
+    <string name="rem_export_type_income">Income</string>
+    <string name="rem_export_type_transfer">Transfer</string>
+
     <!-- Privacy promise -->
     <string name="set_privacy_title">Privacy</string>
     <string name="set_privacy_hero_title">Yours alone</string>
@@ -125,149 +257,38 @@
     <string name="set_privacy_locked_line">Passcode, biometrics, encrypted backups</string>
     <string name="set_privacy_free">Free forever</string>
     <string name="set_privacy_free_line">No paywalls, ever</string>
-    <!-- Categories & tags -->
-    <string name="set_cat_title">Categories</string>
-    <string name="set_cat_tab_categories">Categories</string>
-    <string name="set_cat_tab_tags">Tags</string>
-    <string name="set_cat_add">Add category</string>
-    <string name="set_tag_add">Add tag</string>
-    <string name="set_cat_groups">Groups</string>
-    <string name="set_cat_new">New</string>
-    <string name="set_cat_groups_hint">Group related categories together</string>
-    <string name="set_filter_all">All</string>
-    <string name="set_type_expense">Expense</string>
-    <string name="set_type_income">Income</string>
-    <string name="set_cat_empty_title">No categories</string>
-    <string name="set_cat_empty_sub">Tap + to add one</string>
-    <string name="set_cat_meta">%1$s · %2$s</string>
-    <string name="set_cat_default_cd">Built-in category</string>
-    <string name="set_cat_delete_cd">Delete category</string>
-    <string name="set_tag_empty_title">No tags</string>
-    <string name="set_tag_empty_sub">Tags group spending across categories</string>
-    <string name="set_tag_create">Create tag</string>
-    <string name="set_tag_delete_cd">Delete tag</string>
-    <string name="set_group_new">New group</string>
-    <string name="set_tag_new">New tag</string>
-    <string name="set_group_delete_cd">Delete group</string>
-    <string name="set_cat_new_title">New category</string>
-    <string name="set_cat_edit_title">Edit category</string>
+
+    <!-- Other settings -->
+    <string name="set_profile_tagline">Private · works offline · yours</string>
+    <string name="set_tile_wallets">Wallets</string>
+    <string name="set_tile_budgets">Budgets</string>
+    <string name="set_tile_categories">Categories</string>
+    <string name="set_tile_security">Security</string>
+    <string name="set_tile_backup">Backup</string>
+    <string name="set_tile_import">Import CSV</string>
+    <string name="set_tile_privacy">Privacy</string>
+    <string name="set_theme_dark">Dark</string>
+    <string name="set_theme_light">Light</string>
+    <string name="set_theme_system">System</string>
+    <string name="set_row_currency">Currency</string>
+    <string name="set_row_cycle_start">Cycle starts</string>
+    <string name="set_day_n">Day %1$d</string>
+    <string name="set_row_hide_amounts">Hide amounts</string>
+    <string name="set_row_daily_reminder">Daily reminder</string>
+    <string name="set_notif_denied">Notifications are off. Turn them on in Settings.</string>
+    <string name="set_sample_data">Sample data</string>
+    <string name="set_sample_data_ready">Sample data added</string>
+    <string name="set_clear_all">Clear all</string>
+    <string name="set_hero_safe">Safe to spend</string>
+    <string name="set_hero_balance">Balance</string>
+    <string name="set_haptics">Haptics</string>
+    <string name="set_shake_hide">Shake to hide amounts</string>
+    <string name="set_done">Done</string>
+    <string name="set_reminder_time">Reminder time</string>
+    <string name="set_clear_title">Clear all data?</string>
+    <string name="set_clear_body">All transactions and budget limits will be deleted. This can\'t be undone.</string>
+    <string name="set_clear">Clear</string>
+    <string name="set_ledger_cleared">All data cleared</string>
+    <string name="set_continue">Continue</string>
     <string name="set_name">Name</string>
-    <!-- Onboarding -->
-    <string name="set_onb_private_title">Private by design</string>
-    <string name="set_onb_private_line">No account. Works offline. Just you.</string>
-    <string name="set_onb_currency_title">Your currency</string>
-    <string name="set_onb_currency_line">And the day your budget resets.</string>
-    <string name="set_onb_budget_title">Monthly budget</string>
-    <string name="set_onb_budget_line">Optional. You can set it later.</string>
-    <string name="set_onb_monthly_limit">Monthly limit (%1$s)</string>
-    <string name="set_onb_skip">Skip</string>
-    <string name="set_onb_get_started">Get started</string>
-    <string name="set_onb_month_starts">Month starts</string>
-    <string name="set_onb_earlier_day">Earlier day</string>
-    <string name="set_onb_later_day">Later day</string>
-    <!-- Lock screen -->
-    <string name="set_lock_title">Locked</string>
-    <string name="set_lock_enter_pin">Enter your passcode</string>
-    <string name="set_lock_incorrect_pin">Wrong passcode</string>
-    <string name="set_lock_unlock">Unlock</string>
-    <string name="set_lock_bio_title">Unlock Pulchi</string>
-    <string name="set_lock_bio_subtitle">Confirm it\'s you</string>
-    <string name="set_lock_biometric_cd">Use biometrics</string>
-    <!-- Wallets -->
-    <string name="set_wallet_type_cash">Cash</string>
-    <string name="set_wallet_type_card">Card</string>
-    <string name="set_wallet_type_savings">Savings</string>
-    <string name="set_wallet_type_custom">Custom</string>
-    <string name="set_wallet_transfer_cd">Transfer</string>
-    <string name="set_wallet_add_cd">Add wallet</string>
-    <string name="set_wallet_active">Active</string>
-    <string name="set_wallet_archived">Archived</string>
-    <string name="set_wallet_empty_title">No wallets</string>
-    <string name="set_wallet_empty_sub">Add a wallet to track its balance</string>
-    <string name="set_wallet_meta">%1$s · %2$s</string>
-    <string name="set_wallet_meta_rate">%1$s · %2$s ×%3$s</string>
-    <string name="set_wallet_move_up_cd">Move up</string>
-    <string name="set_wallet_archive_cd">Archive</string>
-    <string name="set_wallet_unarchive_cd">Unarchive</string>
-    <string name="set_wallet_new">New wallet</string>
-    <string name="set_wallet_edit">Edit wallet</string>
-    <string name="set_wallet_starting_balance">Starting balance (%1$s)</string>
-    <string name="set_wallet_rate">Rate (1 %1$s → %2$s)</string>
-    <!-- Budgets -->
-    <string name="set_budgets_title">Budgets</string>
-    <string name="set_budget_preset_cd">50/30/20 rule</string>
-    <string name="set_budget_health">Health · %1$d</string>
-    <string name="set_budget_left">%1$s left</string>
-    <string name="set_budget_no_limits">No limits yet</string>
-    <string name="set_budget_sum_excellent">Well under budget so far</string>
-    <string name="set_budget_sum_on_track">On track this cycle</string>
-    <string name="set_budget_sum_caution">Spending faster than planned</string>
-    <string name="set_budget_sum_critical">Limits exceeded</string>
-    <string name="set_budget_sum_start">Tap a category to set a limit</string>
-    <string name="set_budget_limits">Limits</string>
-    <string name="set_budget_empty_sub">Add categories to set limits</string>
-    <string name="set_budget_bills">Bills</string>
-    <string name="set_budget_monthly">Monthly</string>
-    <plurals name="set_budget_every_days">
-        <item quantity="one">Every %d day</item>
-        <item quantity="other">Every %d days</item>
-    </plurals>
-    <string name="set_budget_rollover">Rollover</string>
-    <string name="set_budget_rollover_sub">Carry what\'s left into next month</string>
-    <string name="set_budget_remove_limit">Remove limit</string>
-    <string name="set_apply">Apply</string>
-    <string name="set_budget_monthly_income">Monthly income (%1$s)</string>
-    <string name="set_budget_of">%1$s of %2$s</string>
-    <string name="set_budget_of_rollover">%1$s of %2$s · Rollover</string>
-    <string name="set_budget_spent">%1$s spent</string>
-    <string name="set_budget_set_limit">Set limit</string>
-    <string name="set_budget_needs">Needs</string>
-    <string name="set_budget_wants">Wants</string>
-    <string name="set_budget_savings">Savings</string>
-    <string name="set_budget_split_part">%1$s %2$d%%</string>
-    <!-- Recurring -->
-    <string name="set_recurring_title">Recurring</string>
-    <string name="set_recurring_add_cd">Add recurring payment</string>
-    <string name="set_recurring_empty_title">No recurring payments</string>
-    <string name="set_recurring_empty_sub">Automate rent, salary and subscriptions</string>
-    <string name="set_removed">Removed</string>
-    <string name="set_saved">Saved</string>
-    <string name="set_freq_daily">Daily</string>
-    <string name="set_freq_weekly">Weekly</string>
-    <string name="set_freq_monthly">Monthly</string>
-    <string name="set_freq_yearly">Yearly</string>
-    <string name="set_recurring_paused_meta">Paused · %1$s</string>
-    <string name="set_recurring_meta">%1$s · %2$s</string>
-    <string name="set_recurring_resume">Resume</string>
-    <string name="set_recurring_pause">Pause</string>
-    <string name="set_recurring_skip">Skip</string>
-    <string name="set_recurring_delete_title">Delete recurring payment?</string>
-    <string name="set_recurring_delete_body">Past transactions will be kept.</string>
-    <string name="set_recurring_new">New recurring</string>
-    <string name="set_recurring_edit">Edit recurring</string>
-    <string name="set_amount">Amount</string>
-    <string name="set_category">Category</string>
-    <string name="set_note">Note</string>
-    <string name="set_recurring_repeats">Repeats</string>
-    <string name="set_recurring_starts">Starts</string>
-    <string name="set_ok">OK</string>
-    <!-- Savings goals -->
-    <string name="set_savings_title">Savings</string>
-    <string name="set_goal_add_cd">Add goal</string>
-    <string name="set_goal_empty_title">No goals yet</string>
-    <string name="set_goal_empty_sub">Start saving for something you want</string>
-    <string name="set_goal_add_to">Add to %1$s</string>
-    <string name="set_goal_added">%1$s added</string>
-    <string name="set_goal_deleted">%1$s deleted</string>
-    <string name="set_undo">Undo</string>
-    <string name="set_goal_due">By %1$s</string>
-    <string name="set_goal_done">Done</string>
-    <string name="set_goal_deposit">Deposit</string>
-    <string name="set_edit">Edit</string>
-    <string name="set_goal_new">New goal</string>
-    <string name="set_goal_edit">Edit goal</string>
-    <string name="set_goal_target">Target amount</string>
-    <string name="set_icon">Icon</string>
-    <string name="set_color">Color</string>
-    <string name="set_goal_deadline">Target date</string>
 </resources>

@@ -133,7 +133,9 @@ internal fun RecentActivity(
                     PulchiSwipeActions(
                         itemKey = tx.id,
                         trailingActions = actions,
-                        fullSwipeTrailing = onDelete != null
+                        fullSwipeTrailing = onDelete != null,
+                        // First row shows the one-time "swipe for actions" peek.
+                        peekOnce = index == 0
                     ) {
                         PulchiTransactionRow(
                             transaction = tx,

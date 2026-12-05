@@ -50,12 +50,31 @@ data class CategoryBudgetItem(
 data class BudgetsUiState(
     val currencySymbol: String = "$",
     val privacyMasked: Boolean = false,
+    /** Overall budget when set, otherwise the sum of category limits (see [OverallBudget]). */
     val totalBudgetMinor: Long = 0L,
     val totalSpentMinor: Long = 0L,
+    /** The user's overall monthly budget; 0 = not set. */
+    val overallBudgetMinor: Long = 0L,
+    /** Sum of the (rollover-adjusted) category limits. */
+    val categoryLimitsMinor: Long = 0L,
     val health: BudgetHealthResult = BudgetHealthResult(70, BudgetHealthTier.ON_TRACK, "no_budget_configured"),
     val items: List<CategoryBudgetItem> = emptyList(),
     val detectedSubscriptions: List<DetectedSubscription> = emptyList(),
-    val activeRecurring: List<RecurringTransaction> = emptyList()
+    val activeRecurring: List<RecurringTransaction> = emptyList(),
+    /** Detected subscriptions (base currency) with whether a recurring rule already covers them. */
+    val subscriptions: List<SubscriptionItem> = emptyList()
+) {
+    /** Monthly cost of all detected subscriptions, base currency. */
+    val subscriptionsMonthlyMinor: Long get() = subscriptions.sumOf { it.sub.monthlyCostMinor }
+}
+
+@Immutable
+data class SubscriptionItem(
+    val sub: DetectedSubscription,
+    /** Already has a matching recurring rule → no "Make recurring" action. */
+    val hasRule: Boolean,
+    /** Latest charge in its wallet's currency (what a new rule would post). */
+    val walletAmountMinor: Long
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -77,8 +96,9 @@ class BudgetsViewModel @Inject constructor(
     val uiState: StateFlow<BudgetsUiState> = combine(
         prefs.currencySymbol,
         prefs.privacyModeEnabled,
-        prefs.monthStartDay
-    ) { c, p, d -> Triple(c, p, d) }.flatMapLatest { (currency, privacy, startDay) ->
+        prefs.monthStartDay,
+        prefs.overallBudgetMinor
+    ) { c, p, d, o -> BudgetPrefs(c, p, d, o) }.flatMapLatest { (currency, privacy, startDay, overallMinor) ->
         // The cycle containing today (start day 25 on 5 Dec → the cycle from 25 Nov).
         val (year, month) = currentCycleYearMonth(startDay)
         val (start, end) = getMonthRange(year, month, startDay)
@@ -123,7 +143,8 @@ class BudgetsViewModel @Inject constructor(
                 )
             }.sortedByDescending { it.hasLimit }.sortedByDescending { it.spentMinor }
 
-            val totalBudgetMinor = items.filter { it.hasLimit }.sumOf { it.effectiveLimitMinor }
+            val categoryLimitsMinor = items.filter { it.hasLimit }.sumOf { it.effectiveLimitMinor }
+            val totalBudgetMinor = OverallBudget.effectiveTotal(overallMinor, categoryLimitsMinor)
             val totalSpentMinor = currentExpenses.sumOf { it.amountMinor }
             val savingsRate = if (currentIncomeMinor > 0L) {
                 ((currentIncomeMinor - totalSpentMinor).toFloat() / currentIncomeMinor.toFloat()).coerceIn(0f, 1f)
@@ -137,14 +158,27 @@ class BudgetsViewModel @Inject constructor(
                 savingsRate = savingsRate
             )
 
+            val detected = detectSubscriptions(allTx)
+            val rawById = rawAllTx.associateBy { it.id }
+            val subscriptionItems = detected.map { sub ->
+                SubscriptionItem(
+                    sub = sub,
+                    hasRule = DetectSubscriptionsUseCase.isCoveredBy(sub, recurring) { fx.toBaseMinor(it.amountMinor, it.walletId) },
+                    walletAmountMinor = rawById[sub.lastTransactionId]?.amountMinor ?: sub.amountMinor
+                )
+            }
+
             BudgetsUiState(
                 currencySymbol = currency,
                 privacyMasked = privacy,
                 totalBudgetMinor = totalBudgetMinor,
                 totalSpentMinor = totalSpentMinor,
+                overallBudgetMinor = overallMinor,
+                categoryLimitsMinor = categoryLimitsMinor,
                 health = health,
                 items = items,
-                detectedSubscriptions = detectSubscriptions(allTx),
+                detectedSubscriptions = detected,
+                subscriptions = subscriptionItems,
                 activeRecurring = recurring.filter { !it.isPaused && it.type == TransactionType.EXPENSE }
                     // Shown/summed with the base symbol, so convert from the wallet's currency.
                     .map { it.copy(amountMinor = fx.toBaseMinor(it.amountMinor, it.walletId)) }
@@ -161,6 +195,21 @@ class BudgetsViewModel @Inject constructor(
                     rolloverEnabled = rollover
                 )
             )
+        }
+    }
+
+    /** Sets (> 0) or clears (0) the overall monthly budget. */
+    fun setOverallBudgetMinor(minor: Long) {
+        viewModelScope.launch { prefs.setOverallBudgetMinor(minor.coerceAtLeast(0L)) }
+    }
+
+    /** "Make recurring": a monthly/weekly/yearly rule for a detected subscription (user-initiated only). */
+    fun makeRecurring(item: SubscriptionItem, onDone: () -> Unit = {}) {
+        viewModelScope.launch {
+            budgetRepository.insertRecurring(
+                DetectSubscriptionsUseCase.toRecurringRule(item.sub, item.walletAmountMinor, System.currentTimeMillis())
+            )
+            onDone()
         }
     }
 
@@ -200,3 +249,10 @@ class BudgetsViewModel @Inject constructor(
         }
     }
 }
+
+private data class BudgetPrefs(
+    val currency: String,
+    val privacy: Boolean,
+    val startDay: Int,
+    val overallMinor: Long
+)

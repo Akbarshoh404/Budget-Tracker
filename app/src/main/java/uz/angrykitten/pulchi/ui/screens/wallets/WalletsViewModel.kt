@@ -4,20 +4,20 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import uz.angrykitten.pulchi.data.datastore.UserPreferences
 import uz.angrykitten.pulchi.data.fx.BaseCurrencyConverter
-import uz.angrykitten.pulchi.data.fx.CurrencySnapshot
 import uz.angrykitten.pulchi.data.fx.ExchangeRateRepository
 import uz.angrykitten.pulchi.data.fx.FxRefreshResult
 import uz.angrykitten.pulchi.data.fx.FxStatus
 import uz.angrykitten.pulchi.data.fx.RateTable
-import uz.angrykitten.pulchi.data.repository.TransactionRepository
+import uz.angrykitten.pulchi.data.repository.TransactionAggregateRepository
 import uz.angrykitten.pulchi.data.repository.WalletRepository
 import uz.angrykitten.pulchi.data.repository.WalletUsage
 import uz.angrykitten.pulchi.domain.model.Wallet
@@ -52,10 +52,10 @@ data class WalletsUiState(
 @HiltViewModel
 class WalletsViewModel @Inject constructor(
     private val walletRepository: WalletRepository,
-    private val transactionRepository: TransactionRepository,
     private val prefs: UserPreferences,
     private val exchangeRates: ExchangeRateRepository,
-    private val currencyConverter: BaseCurrencyConverter
+    private val currencyConverter: BaseCurrencyConverter,
+    private val aggregates: TransactionAggregateRepository
 ) : ViewModel() {
 
     val fxStatus: StateFlow<FxStatus> = exchangeRates.status
@@ -64,15 +64,16 @@ class WalletsViewModel @Inject constructor(
 
     val uiState: StateFlow<WalletsUiState> = combine(
         walletRepository.getAllWallets(),
-        transactionRepository.getAll(),
+        // SQL sums per wallet/type + transfer credits: O(groups), not O(wallets × transactions).
+        aggregates.balanceInputs,
         currencyConverter.snapshot,
         prefs.privacyModeEnabled,
         prefs.fxManualWalletIds
-    ) { wallets, txs, snapshot, privacy, manualIds ->
+    ) { wallets, balances, snapshot, privacy, manualIds ->
         val baseCurrency = snapshot.baseCurrency
         val items = wallets.map { w ->
             // Shared balance math: cross-currency transfer credits are converted to w's currency.
-            val bal = CurrencySnapshot.walletBalanceMinor(w, txs, snapshot)
+            val bal = snapshot.walletBalanceMinor(w, balances)
             val rate = snapshot.rateToBase(w)
             WalletItemUi(
                 wallet = w,
@@ -91,7 +92,9 @@ class WalletsViewModel @Inject constructor(
             archivedWallets = archived,
             manualRateWalletIds = manualIds
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), WalletsUiState())
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), WalletsUiState())
 
     /** Live rate from [fromCurrency] to the base currency, if both are known. */
     fun liveRate(fromCurrency: String, baseCurrency: String): Double? = exchangeRates.rate(fromCurrency, baseCurrency)
@@ -122,9 +125,7 @@ class WalletsViewModel @Inject constructor(
         viewModelScope.launch {
             val fresh = walletRepository.getWalletById(walletId) ?: return@launch
             // Same math as the displayed balance (incl. converted cross-currency transfer credits).
-            val current = CurrencySnapshot.walletBalanceMinor(
-                fresh, transactionRepository.getAll().first(), currencyConverter.current()
-            )
+            val current = currencyConverter.current().walletBalanceMinor(fresh, aggregates.balanceInputsOnce())
             val delta = targetMinor - current
             if (delta == 0L) return@launch
             walletRepository.updateWallet(fresh.copy(startingBalanceMinor = fresh.startingBalanceMinor + delta))

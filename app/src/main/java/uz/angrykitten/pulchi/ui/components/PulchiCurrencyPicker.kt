@@ -26,19 +26,22 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import android.content.Context
+import uz.angrykitten.pulchi.data.fx.FxCurrencies
 import uz.angrykitten.pulchi.ui.glass.glass
 import uz.angrykitten.pulchi.ui.motion.LocalPulchiHaptics
 import uz.angrykitten.pulchi.ui.theme.InterDisplay
 import uz.angrykitten.pulchi.ui.theme.PulchiTheme
 import uz.angrykitten.pulchi.ui.theme.pulchiPressScale
 
-/** Symbol → ISO code shown under it. */
-private val CurrencyCodes = mapOf(
-    "$" to "USD", "€" to "EUR", "£" to "GBP", "₸" to "KZT",
-    "UZS" to "SO‘M", "₩" to "KRW", "¥" to "JPY", "₽" to "RUB", "₺" to "TRY", "₹" to "INR"
-)
+/** Caption under a tile: the localized short word ("so'm", "сум") or, when that is just the symbol, the ISO code. */
+private fun currencyCaption(context: Context, symbol: String): String {
+    val short = FxCurrencies.shortLabel(context, symbol)
+    return if (short != symbol) short else FxCurrencies.isoFor(symbol) ?: symbol
+}
 
 /**
  * Equal glass tiles in a fixed grid (symbol centred, code underneath), so every
@@ -54,6 +57,7 @@ fun PulchiCurrencyPicker(
 ) {
     val colors = PulchiTheme.colors
     val haptics = LocalPulchiHaptics.current
+    val context = LocalContext.current
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
     val gap = 10.dp
     val tileWidth = (maxWidth - gap * (columns - 1)) / columns
@@ -96,7 +100,7 @@ fun PulchiCurrencyPicker(
                                 maxLines = 1
                             )
                             Text(
-                                CurrencyCodes[symbol] ?: symbol,
+                                remember(symbol, context) { currencyCaption(context, symbol) },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (isSel) Color.White.copy(alpha = 0.8f) else colors.contentTertiary,
                                 maxLines = 1

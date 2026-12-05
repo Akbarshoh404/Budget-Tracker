@@ -1,5 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Goals -->
+    <plurals name="goals_count">
+        <item quantity="one">%d ta maqsad</item>
+        <item quantity="other">%d ta maqsad</item>
+    </plurals>
+    <string name="list_add_money">Qo‘shish</string>
+    <string name="hint_goal_name">masalan: Yangi noutbuk</string>
+    <string name="hint_goal_target">masalan: 5,000,000</string>
+    <string name="hint_deposit">masalan: 200,000</string>
     <string name="goals_tab_loans">Qarzlar</string>
     <string name="goals_manage_recurring">Takroriy to‘lovlarni boshqarish</string>
     <string name="goals_active">Faol</string>
@@ -8,7 +17,176 @@
     <string name="goals_of_total">%1$s dan</string>
     <string name="goals_progress">%1$s / %2$s</string>
     <string name="goals_milestone">%1$d%% bajarildi</string>
-    <string name="goals_left">%1$s qoldi</string>
-    <string name="goals_recorded">%1$s qayd etildi</string>
-    <string name="goals_deleted">«%1$s» o‘chirildi</string>
+    <string name="set_savings_title">Jamg‘arma</string>
+    <string name="set_goal_add_cd">Maqsad qo‘shish</string>
+    <string name="set_goal_empty_title">Hali maqsadlar yo‘q</string>
+    <string name="set_goal_empty_sub">Orzuingiz uchun pul jamg‘aring</string>
+    <string name="set_goal_add_to">«%1$s» maqsadiga qo‘shish</string>
+    <string name="set_goal_due">Muddat: %1$s</string>
+    <string name="set_goal_done">Bajarildi</string>
+    <string name="set_goal_deposit">To‘ldirish</string>
+    <string name="set_edit">Tahrirlash</string>
+    <string name="set_goal_new">Yangi maqsad</string>
+    <string name="set_goal_edit">Maqsadni tahrirlash</string>
+    <string name="set_goal_target">Maqsad summasi</string>
+    <string name="set_icon">Belgi</string>
+    <string name="set_color">Rang</string>
+    <string name="set_goal_deadline">Muddat</string>
+
+    <!-- Multi-currency goals, loans and recurring -->
+    <string name="goals2_approx">≈ %1$s</string>
+    <string name="goals2_currency">Valyuta</string>
+    <string name="goals2_linked_wallet">Bog‘langan hamyon</string>
+    <string name="goals2_linked_wallet_none">Yo‘q</string>
+    <string name="goals2_linked_wallet_sub">Ixtiyoriy. Jamg‘arma hamyonini bog‘lang — uning balansi maqsadda yig‘ilgan summa bo‘ladi.</string>
+    <string name="goals2_linked_wallet_on">Yig‘ilgan = shu hamyon balansi. Pul qo‘shish uchun unga o‘tkazma qiling.</string>
+    <string name="goals2_linked_deposit_msg">Bu maqsad «%1$s» hamyonini kuzatadi. Pul qo‘shish uchun «%1$s» hamyoniga o‘tkazma qiling.</string>
+    <string name="goals2_linked_badge">«%1$s» bilan bog‘langan</string>
+    <string name="goals2_got_it">Tushunarli</string>
+    <string name="goals2_how_to_add">Pul qo‘shish</string>
+    <string name="goals2_wallet_optional">Hamyon (ixtiyoriy)</string>
+    <string name="goals2_wallet_none">Hamyonsiz</string>
+    <string name="goals2_wallet_hint_in">Pul shu hamyonga tushadi. Bu daromad hisoblanmaydi.</string>
+    <string name="goals2_wallet_hint_out">Pul shu hamyondan chiqadi. Bu xarajat hisoblanmaydi.</string>
+    <string name="goals2_overdue">Muddati o‘tgan</string>
+    <string name="goals2_due_soon">Muddati yaqin</string>
+    <string name="goals2_repay_which">Qaysi qarz</string>
+    <string name="goals2_they_owe_amount">Sizga %1$s qarz</string>
+    <string name="goals2_you_owe_amount">Siz %1$s qarzsiz</string>
+    <string name="goals2_edit_entry">Yozuvni tahrirlash</string>
+    <string name="goals2_entry_date">Sana</string>
+    <string name="goals2_note_hint">masalan, Mashina ta’miri uchun</string>
+    <string name="goals2_also_you_owe">Siz ham %1$s qarzsiz</string>
+    <string name="goals2_also_owes_you">Sizga yana %1$s qarz</string>
+    <string name="goals2_net_in_base">Jami ≈ %1$s</string>
+
+    <!-- Loans -->
+    <string name="loan_kind_repaid">Qaytarish</string>
+    <string name="loan_new_person">Yangi shaxs</string>
+    <string name="loan_no_due">Muddatsiz</string>
+    <string name="loan_repay_none">Bu shaxs bilan ochiq qarz yo‘q</string>
+    <string name="loan_repay_they">%1$s sizga qarzini qaytaradi</string>
+    <string name="loan_repay_me">Siz qarzni qaytarasiz: %1$s</string>
+    <string name="loan_pick_person">Shaxsni tanlang</string>
+    <string name="loan_add_person">Odam qo‘shish</string>
+    <string name="loan_edit_person">Odamni tahrirlash</string>
+    <string name="loan_phone">Telefon</string>
+    <string name="loan_delete_person">Odamni o‘chirish</string>
+    <string name="loan_tab_loans">Qarzlar</string>
+    <string name="loan_ev_lent">Qarz berdingiz</string>
+    <string name="loan_ev_borrowed">Qarz oldingiz</string>
+    <string name="loan_ev_received">Sizga qaytardi</string>
+    <string name="loan_ev_paid">Siz qaytardingiz</string>
+    <string name="loan_history_empty">Hali yozuvlar yo‘q</string>
+    <string name="loan_no_loans_yet">Hali qarz yo‘q. Boshlash uchun qarz bering yoki oling.</string>
+    <string name="loan_tab_history">Tarix</string>
+    <string name="loan_action_repay">Qaytarish</string>
+    <string name="list_loan_deleted">Qarz o‘chirildi</string>
+    <string name="list_entry_deleted">Yozuv o‘chirildi</string>
+    <string name="hint_person">masalan: Aziz</string>
+    <string name="hint_phone">masalan: +998 90 123 45 67</string>
+    <string name="hint_person_note">masalan: Ishxonadagi hamkasb</string>
+    <string name="hint_loan_amount">masalan: 300,000</string>
+    <string name="loan_you_owe">Siz qarzdorsiz</string>
+    <string name="loan_owed_to_you">Sizga qarzdor</string>
+    <string name="loan_filter_all">Barchasi</string>
+    <string name="loan_filter_owe_me">Menga qarzdor</string>
+    <string name="loan_filter_i_owe">Men qarzdorman</string>
+    <string name="loan_owes_you_amount">Sizga %1$s qarzdor</string>
+    <string name="loan_you_owe_amount">Siz %1$s qarzdorsiz</string>
+    <string name="loan_settled">Yopilgan</string>
+    <string name="loan_all_square">Hisob-kitob teng</string>
+    <string name="loan_empty_title">Hozircha qarzlar yo‘q</string>
+    <string name="loan_empty_sub">Bergan va olgan qarzlaringizni kuzating</string>
+    <string name="loan_new">Yangi qarz</string>
+    <string name="loan_edit_title">Qarzni tahrirlash</string>
+    <string name="loan_lend">Qarz berish</string>
+    <string name="loan_borrow">Qarz olish</string>
+    <string name="loan_i_borrowed">Qarz oldim</string>
+    <string name="loan_i_lent">Qarz berdim</string>
+    <string name="loan_borrowed_from">Kimdan</string>
+    <string name="loan_lent_to">Kimga</string>
+    <string name="loan_amount">Summa</string>
+    <string name="loan_due_date">Muddat</string>
+    <string name="loan_due">Muddat: %1$s</string>
+    <string name="loan_left_of">%2$s dan %1$s qoldi</string>
+    <string name="loan_record">Yozish</string>
+    <string name="loan_repay_title">%1$s ga qaytarish</string>
+    <string name="loan_paid_back_title">%1$s qaytardi</string>
+    <plurals name="loan_count">
+        <item quantity="one">%d ta qarz</item>
+        <item quantity="other">%d ta qarz</item>
+    </plurals>
+
+    <!-- Loan reminders shared to the other person -->
+    <string name="share_remind">Eslatish</string>
+    <string name="share_remind_title">Eslatish: %1$s</string>
+    <string name="share_remind_preview_hint">Matnni o‘zgartirishingiz mumkin. O‘zingiz yubormaguningizcha hech narsa yuborilmaydi.</string>
+    <string name="share_remind_telegram">Telegram orqali yuborish</string>
+    <string name="share_remind_other_apps">Boshqa ilovalar</string>
+    <string name="share_remind_chooser">Eslatma yuborish</string>
+    <string name="share_remind_with_due">Salom, %1$s! Eslatma: %2$s qarz, muddati %3$s. Rahmat!</string>
+    <string name="share_remind_overdue">Salom, %1$s! Eslatma: %2$s qarz, muddati %3$s edi. Rahmat!</string>
+    <string name="share_remind_no_due">Salom, %1$s! Eslatma: %2$s qarz. Rahmat!</string>
+    <string name="share_split_remind">Salom, %1$s! «%3$s» uchun sizning ulushingiz %2$s. Rahmat!</string>
+    <string name="share_date_format">%1$d-%2$s</string>
+    <string-array name="share_months">
+        <item>yanvar</item>
+        <item>fevral</item>
+        <item>mart</item>
+        <item>aprel</item>
+        <item>may</item>
+        <item>iyun</item>
+        <item>iyul</item>
+        <item>avgust</item>
+        <item>sentabr</item>
+        <item>oktabr</item>
+        <item>noyabr</item>
+        <item>dekabr</item>
+    </string-array>
+
+    <!-- Recurring -->
+    <string name="rec_next_date">Keyingi to‘lov</string>
+    <string name="rec_active">Faol</string>
+    <string name="rec_active_sub">To‘xtatilganlari amal yaratmaydi</string>
+    <string name="rec_default_wallet">Standart</string>
+    <string name="hint_recurring_amount">masalan: 50,000</string>
+    <string name="hint_recurring_note">masalan: Netflix, ijara, sport zal</string>
+    <string name="set_recurring_title">Takroriy</string>
+    <string name="set_recurring_add_cd">Takroriy to‘lov qo‘shish</string>
+    <string name="set_recurring_empty_title">Takroriy to‘lovlar yo‘q</string>
+    <string name="set_recurring_empty_sub">Ijara, maosh va obunalarni avtomatlashtiring</string>
+    <string name="set_saved">Saqlandi</string>
+    <string name="set_freq_daily">Har kuni</string>
+    <string name="set_freq_weekly">Har hafta</string>
+    <string name="set_freq_monthly">Har oy</string>
+    <string name="set_freq_yearly">Har yil</string>
+    <string name="set_recurring_paused_meta">Pauzada · %1$s</string>
+    <string name="set_recurring_meta">%1$s · %2$s</string>
+    <string name="set_recurring_resume">Davom etish</string>
+    <string name="set_recurring_pause">Pauza</string>
+    <string name="set_recurring_skip">O‘tkazish</string>
+    <string name="set_recurring_new">Yangi to‘lov</string>
+    <string name="set_recurring_edit">To‘lovni tahrirlash</string>
+    <string name="set_amount">Summa</string>
+    <string name="set_category">Toifa</string>
+    <string name="set_note">Izoh</string>
+    <string name="set_recurring_repeats">Takrorlanish</string>
+    <string name="set_recurring_starts">Boshlanishi</string>
+
+    <!-- Subscriptions -->
+    <string name="rem_subs_title">Obunalar</string>
+    <plurals name="rem_subs_summary">
+        <item quantity="one">Siz %1$d ta obuna uchun to\'laysiz · oyiga %2$s</item>
+        <item quantity="other">Siz %1$d ta obuna uchun to\'laysiz · oyiga %2$s</item>
+    </plurals>
+    <string name="rem_subs_hint">Tarixingizdan topildi: bir xil summa muntazam yechiladi</string>
+    <string name="rem_subs_row_meta">%1$s %2$s · oxirgisi %3$s</string>
+    <string name="rem_subs_per_month">%1$s/oy</string>
+    <string name="rem_subs_weekly">har hafta</string>
+    <string name="rem_subs_monthly">har oy</string>
+    <string name="rem_subs_yearly">har yili</string>
+    <string name="rem_subs_make_recurring">Takroriy qilish</string>
+    <string name="rem_subs_has_rule">Takroriy</string>
+    <string name="rem_subs_rule_created">Takroriy to\'lov yaratildi</string>
 </resources>

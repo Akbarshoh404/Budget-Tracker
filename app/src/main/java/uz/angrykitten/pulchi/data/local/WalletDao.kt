@@ -27,9 +27,16 @@ interface WalletDao {
     @Delete
     suspend fun delete(wallet: Wallet)
 
+    @Query("SELECT * FROM wallets ORDER BY sortOrder ASC, id ASC")
+    suspend fun getAllOnce(): List<Wallet>
+
     @Query("SELECT COUNT(*) FROM wallets")
     suspend fun count(): Int
 
     @Query("DELETE FROM wallets WHERE id = :id")
     suspend fun deleteById(id: Long)
+
+    /** Touches only the rate column, so a concurrent edit of the wallet's other fields is never lost. */
+    @Query("UPDATE wallets SET exchangeRateToBase = :rate WHERE id = :id")
+    suspend fun updateRate(id: Long, rate: Double)
 }

@@ -183,7 +183,7 @@ fun Modifier.pulchiSharedElement(key: Any): Modifier = composed {
     } else {
         with(shared) {
             this@composed.sharedElement(
-                state = rememberSharedContentState(key = key),
+                sharedContentState = rememberSharedContentState(key = key),
                 animatedVisibilityScope = animated,
                 boundsTransform = { _, _ -> spring(dampingRatio = 0.86f, stiffness = 380f, visibilityThreshold = androidx.compose.ui.geometry.Rect.VisibilityThreshold) }
             )

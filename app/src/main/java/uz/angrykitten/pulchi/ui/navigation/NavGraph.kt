@@ -97,6 +97,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import uz.angrykitten.pulchi.R
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import uz.angrykitten.pulchi.ui.components.LocalPulchiToaster
+import uz.angrykitten.pulchi.ui.components.PulchiToastHost
+import uz.angrykitten.pulchi.ui.components.rememberPulchiToaster
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
@@ -109,9 +120,9 @@ import androidx.navigation.navArgument
 import kotlinx.coroutines.launch
 import uz.angrykitten.pulchi.ui.screens.analytics.AnalyticsScreen
 import uz.angrykitten.pulchi.ui.screens.budgets.BudgetsScreen
+import uz.angrykitten.pulchi.ui.screens.capture.CaptureInboxScreen
+import uz.angrykitten.pulchi.ui.screens.capture.CaptureSettingsScreen
 import uz.angrykitten.pulchi.ui.screens.goals.GoalsScreen
-import uz.angrykitten.pulchi.ui.screens.goals.debt.DebtTrackerScreen
-import uz.angrykitten.pulchi.ui.screens.goals.savings.SavingsGoalsScreen
 import uz.angrykitten.pulchi.ui.screens.home.HomeScreen
 import uz.angrykitten.pulchi.ui.screens.onboarding.OnboardingScreen
 import uz.angrykitten.pulchi.ui.screens.recurring.RecurringTransactionsScreen
@@ -123,6 +134,7 @@ import uz.angrykitten.pulchi.ui.screens.settings.PrivacyPromiseScreen
 import uz.angrykitten.pulchi.ui.screens.settings.SecuritySettingsScreen
 import uz.angrykitten.pulchi.ui.screens.settings.SettingsScreen
 import uz.angrykitten.pulchi.ui.screens.transactions.AddEditTransactionSheet
+import uz.angrykitten.pulchi.ui.screens.transactions.EntrySaved
 import uz.angrykitten.pulchi.ui.screens.transactions.TransactionDetailScreen
 import uz.angrykitten.pulchi.ui.screens.transactions.TransactionsScreen
 import uz.angrykitten.pulchi.ui.screens.wallets.WalletsScreen
@@ -146,8 +158,6 @@ sealed class Screen(val route: String, val label: String) {
     object Home : Screen("home", "Home")
     object Analytics : Screen("analytics", "Stats")
     object Goals : Screen("goals", "Goals")
-    object SavingsGoals : Screen("savings_goals", "")
-    object DebtTracker : Screen("debt_tracker", "")
     object RecurringTransactions : Screen("recurring_transactions", "")
     object Transactions : Screen("transactions", "Transactions")
     object TransactionDetail : Screen("transaction_detail/{txId}", "Transaction") {
@@ -155,13 +165,45 @@ sealed class Screen(val route: String, val label: String) {
     }
     object Budgets : Screen("budgets", "Budgets")
     object Wallets : Screen("wallets", "Wallets")
-    object Search : Screen("search", "Search")
+    /** Optional drill-down filters (SavedStateHandle keys read by SearchViewModel). */
+    object Search : Screen(
+        "search?categoryId={categoryId}&payee={payee}&from={from}&to={to}",
+        "Search"
+    ) {
+        const val ARG_CATEGORY_ID = "categoryId"
+        const val ARG_PAYEE = "payee"
+        const val ARG_FROM = "from"
+        const val ARG_TO = "to"
+
+        /** [from] inclusive / [to] exclusive epoch ms. Omitted args = no filter (-1 / null). */
+        fun createRoute(categoryId: Long? = null, payee: String? = null, from: Long? = null, to: Long? = null): String =
+            searchRoute(categoryId, payee, from, to) { android.net.Uri.encode(it) }
+    }
     object Settings : Screen("settings", "Profile")
     object SecuritySettings : Screen("security_settings", "Security")
     object BackupRestore : Screen("backup_restore", "Backup & Restore")
     object CsvImport : Screen("csv_import", "Import CSV")
     object CategoryTagManager : Screen("categories_tags", "Categories & Tags")
     object PrivacyPromise : Screen("privacy_promise", "Privacy Promise")
+    object CaptureInbox : Screen("capture_inbox", "To review")
+    object CaptureSettings : Screen("capture_settings", "Auto-capture")
+}
+
+/** Pure route builder for Search drill-downs (unit-tested; [encode] URL-encodes the payee). */
+internal fun searchRoute(
+    categoryId: Long?,
+    payee: String?,
+    from: Long?,
+    to: Long?,
+    encode: (String) -> String
+): String {
+    val params = buildList {
+        if (categoryId != null && categoryId >= 0) add("categoryId=$categoryId")
+        if (!payee.isNullOrBlank()) add("payee=" + encode(payee))
+        if (from != null && from >= 0) add("from=$from")
+        if (to != null && to >= 0) add("to=$to")
+    }
+    return if (params.isEmpty()) "search" else "search?" + params.joinToString("&")
 }
 
 private val bottomNavRoutes = setOf(
@@ -175,17 +217,57 @@ private val bottomNavRoutes = setOf(
 @Composable
 fun PulchiApp(
     showOnboarding: Boolean = false,
-    initialQuickAdd: Boolean = false,
-    /** EXPENSE / INCOME from a widget or shortcut; null opens the user's default tab. */
-    initialQuickAddType: String? = null
+    /** Deep link from a notification / shortcut / tile / widget; consumed once, then [onLaunchHandled]. */
+    launchRequest: LaunchRequest? = null,
+    onLaunchHandled: () -> Unit = {}
 ) {
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    var showAddSheet by remember(initialQuickAdd) { mutableStateOf(initialQuickAdd && !showOnboarding) }
-    // Only the launch that came from the widget/shortcut opens on its type; later FAB taps use the default.
-    var pendingQuickType by remember(initialQuickAddType) {
-        mutableStateOf(initialQuickAddType?.let { t -> TransactionType.entries.firstOrNull { it.name == t } })
+    val toaster = rememberPulchiToaster(snackbarHostState, scope)
+    var showAddSheet by rememberSaveable { mutableStateOf(false) }
+    // Only a launch from a widget/shortcut opens on its type; later FAB taps use the default.
+    var pendingQuickType by remember { mutableStateOf<TransactionType?>(null) }
+    // Tab a deep link (loan reminder) wants Goals to open on; consumed by GoalsScreen.
+    var goalsTabRequest by remember { mutableStateOf<uz.angrykitten.pulchi.ui.screens.goals.GoalsTab?>(null) }
+    // Last save reported by the add sheet (for the "Saved · Undo / Edit" toast).
+    var lastSaved by remember { mutableStateOf<EntrySaved?>(null) }
+    var editAfterSave by rememberSaveable { mutableStateOf<Long?>(null) }
+
+    // Route deep links. PulchiApp is only composed while unlocked, so this always runs after the
+    // lock; while onboarding is showing they're dropped (there's nothing to route to yet).
+    LaunchedEffect(launchRequest) {
+        val req = launchRequest ?: return@LaunchedEffect
+        val onboarding = navController.currentBackStackEntry?.destination?.route == Screen.Onboarding.route ||
+            (showOnboarding && navController.currentBackStackEntry == null)
+        if (!onboarding) {
+            when (req) {
+                LaunchRequest.Home -> navController.navigate(Screen.Home.route) {
+                    popUpTo(Screen.Home.route) { inclusive = false }
+                    launchSingleTop = true
+                }
+                LaunchRequest.Budgets -> navController.navigate(Screen.Budgets.route) {
+                    popUpTo(Screen.Home.route) { inclusive = false }
+                    launchSingleTop = true
+                }
+                LaunchRequest.Loans -> {
+                    goalsTabRequest = uz.angrykitten.pulchi.ui.screens.goals.GoalsTab.DEBTS
+                    navController.navigate(Screen.Goals.route) {
+                        popUpTo(Screen.Home.route) { inclusive = false }
+                        launchSingleTop = true
+                    }
+                }
+                LaunchRequest.CaptureInbox -> navController.navigate(Screen.CaptureInbox.route) {
+                    popUpTo(Screen.Home.route) { inclusive = false }
+                    launchSingleTop = true
+                }
+                is LaunchRequest.QuickAdd -> {
+                    pendingQuickType = req.type
+                    showAddSheet = true
+                }
+            }
+        }
+        onLaunchHandled()
     }
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -198,7 +280,8 @@ fun PulchiApp(
                 modifier = Modifier.align(Alignment.BottomCenter),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                SnackbarHost(snackbarHostState) { data -> PulchiSavedToast(data.visuals.message) }
+                // The one app-level toast; sits just above the tab bar when that's showing.
+                PulchiToastHost(snackbarHostState)
                 AnimatedVisibility(
                     visible = showBottomBar,
                     enter = slideInVertically(spring(dampingRatio = 0.8f, stiffness = 380f)) { it } + fadeIn(),
@@ -215,7 +298,10 @@ fun PulchiApp(
         val innerPadding = PaddingValues(0.dp)
         val reducedMotion = LocalPulchiReducedMotion.current
         SharedTransitionLayout {
-          CompositionLocalProvider(LocalPulchiSharedTransitionScope provides this) {
+          CompositionLocalProvider(
+              LocalPulchiSharedTransitionScope provides this,
+              LocalPulchiToaster provides toaster
+          ) {
             NavHost(
                 navController = navController,
                 startDestination = if (showOnboarding) Screen.Onboarding.route else Screen.Home.route,
@@ -238,27 +324,37 @@ fun PulchiApp(
                   CompositionLocalProvider(LocalPulchiNavAnimatedScope provides this) {
                     HomeScreen(
                         onSeeAll = { navController.navigate(Screen.Transactions.route) },
-                        onNavigateSearch = { navController.navigate(Screen.Search.route) },
+                        onNavigateSearch = { navController.navigate(Screen.Search.createRoute()) },
                         onNavigateBudgets = { navController.navigate(Screen.Budgets.route) },
                         onNavigateWallets = { navController.navigate(Screen.Wallets.route) },
                         onOpenTransaction = { id ->
                             PulchiHero.activeTxId = id
                             navController.navigate(Screen.TransactionDetail.createRoute(id))
                         },
-                        onQuickAdd = { showAddSheet = true }
+                        onQuickAdd = { showAddSheet = true },
+                        onOpenCaptureInbox = { navController.navigate(Screen.CaptureInbox.route) }
                     )
                   }
                 }
-                composable(Screen.Analytics.route) { AnalyticsScreen() }
-                composable(Screen.Goals.route) {
-                    GoalsScreen(
-                        onNavigateSavings = { navController.navigate(Screen.SavingsGoals.route) },
-                        onNavigateDebt = { navController.navigate(Screen.DebtTracker.route) },
-                        onNavigateRecurring = { navController.navigate(Screen.RecurringTransactions.route) }
+                composable(Screen.Analytics.route) {
+                    // Drill-down: a category or payee row opens Search filtered to it and the period.
+                    AnalyticsScreen(
+                        onOpenCategory = { categoryId, from, to ->
+                            navController.navigate(Screen.Search.createRoute(categoryId = categoryId, from = from, to = to))
+                        },
+                        onOpenPayee = { payee, from, to ->
+                            navController.navigate(Screen.Search.createRoute(payee = payee, from = from, to = to))
+                        }
                     )
                 }
-                composable(Screen.SavingsGoals.route) { SavingsGoalsScreen(navController = navController) }
-                composable(Screen.DebtTracker.route) { DebtTrackerScreen(navController = navController) }
+                composable(Screen.Goals.route) {
+                    // Savings goals and debts are tabs inside Goals; Recurring is managed from its tab.
+                    GoalsScreen(
+                        onNavigateRecurring = { navController.navigate(Screen.RecurringTransactions.route) },
+                        requestedTab = goalsTabRequest,
+                        onRequestedTabShown = { goalsTabRequest = null }
+                    )
+                }
                 composable(Screen.RecurringTransactions.route) {
                     RecurringTransactionsScreen(onBack = { navController.popBackStack() })
                 }
@@ -266,7 +362,7 @@ fun PulchiApp(
                   CompositionLocalProvider(LocalPulchiNavAnimatedScope provides this) {
                     TransactionsScreen(
                         onBack = { navController.popBackStack() },
-                        onNavigateSearch = { navController.navigate(Screen.Search.route) },
+                        onNavigateSearch = { navController.navigate(Screen.Search.createRoute()) },
                         onOpenTransaction = { id ->
                             PulchiHero.activeTxId = id
                             navController.navigate(Screen.TransactionDetail.createRoute(id))
@@ -295,7 +391,15 @@ fun PulchiApp(
                         onQuickTransfer = { showAddSheet = true }
                     )
                 }
-                composable(Screen.Search.route) {
+                composable(
+                    route = Screen.Search.route,
+                    arguments = listOf(
+                        navArgument(Screen.Search.ARG_CATEGORY_ID) { type = NavType.LongType; defaultValue = -1L },
+                        navArgument(Screen.Search.ARG_PAYEE) { type = NavType.StringType; nullable = true; defaultValue = null },
+                        navArgument(Screen.Search.ARG_FROM) { type = NavType.LongType; defaultValue = -1L },
+                        navArgument(Screen.Search.ARG_TO) { type = NavType.LongType; defaultValue = -1L }
+                    )
+                ) {
                   CompositionLocalProvider(LocalPulchiNavAnimatedScope provides this) {
                     SearchScreen(
                         onBack = { navController.popBackStack() },
@@ -315,7 +419,8 @@ fun PulchiApp(
                         onNavigateSecurity = { navController.navigate(Screen.SecuritySettings.route) },
                         onNavigateBackup = { navController.navigate(Screen.BackupRestore.route) },
                         onNavigateCsvImport = { navController.navigate(Screen.CsvImport.route) },
-                        onNavigatePrivacyPromise = { navController.navigate(Screen.PrivacyPromise.route) }
+                        onNavigatePrivacyPromise = { navController.navigate(Screen.PrivacyPromise.route) },
+                        onNavigateAutoCapture = { navController.navigate(Screen.CaptureSettings.route) }
                     )
                 }
                 composable(Screen.SecuritySettings.route) {
@@ -333,23 +438,65 @@ fun PulchiApp(
                 composable(Screen.PrivacyPromise.route) {
                     PrivacyPromiseScreen(onBack = { navController.popBackStack() })
                 }
+                // Private auto-capture (agent "capture"): review inbox + settings.
+                composable(Screen.CaptureInbox.route) {
+                    CaptureInboxScreen(
+                        onBack = { navController.popBackStack() },
+                        onOpenSettings = { navController.navigate(Screen.CaptureSettings.route) { launchSingleTop = true } }
+                    )
+                }
+                composable(Screen.CaptureSettings.route) {
+                    CaptureSettingsScreen(
+                        onBack = { navController.popBackStack() },
+                        onOpenInbox = { navController.navigate(Screen.CaptureInbox.route) { launchSingleTop = true } }
+                    )
+                }
             }
           }
         }
     }
 
+    val savedMsg = stringResource(R.string.main_tx_saved)
+    val undoLabel = stringResource(R.string.main_undo)
+    val editLabel = stringResource(R.string.main_edit)
     if (showAddSheet) {
-        val savedMsg = stringResource(R.string.main_tx_saved)
-        AddEditTransactionSheet(
-            transactionId = null,
-            initialType = pendingQuickType,
-            onDismiss = { showAddSheet = false; pendingQuickType = null },
-            onSaved = {
-                showAddSheet = false
-                pendingQuickType = null
-                scope.launch { snackbarHostState.showSnackbar(savedMsg) }
-            }
-        )
+        CompositionLocalProvider(LocalPulchiToaster provides toaster) {
+            AddEditTransactionSheet(
+                transactionId = null,
+                initialType = pendingQuickType,
+                onDismiss = { showAddSheet = false; pendingQuickType = null },
+                // Fires before onSaved with what was saved and how to undo it.
+                onEntrySaved = { result -> if (!result.addAnother) lastSaved = result },
+                onSaved = {
+                    showAddSheet = false
+                    pendingQuickType = null
+                    val result = lastSaved
+                    lastSaved = null
+                    val undo = result?.undo
+                    val editId = result?.editTransactionId
+                    when {
+                        // "Saved · Undo" — reverts exactly that save.
+                        undo != null -> toaster.showToast(savedMsg, undoLabel, onAction = undo, success = true)
+                        // Nothing to undo: offer "Edit" on the saved transaction instead.
+                        editId != null -> toaster.showToast(savedMsg, editLabel, onAction = { editAfterSave = editId }, success = true)
+                        else -> toaster.showToast(savedMsg, success = true)
+                    }
+                }
+            )
+        }
+    }
+
+    editAfterSave?.let { id ->
+        CompositionLocalProvider(LocalPulchiToaster provides toaster) {
+            AddEditTransactionSheet(
+                transactionId = id,
+                onDismiss = { editAfterSave = null },
+                onSaved = {
+                    editAfterSave = null
+                    toaster.showToast(savedMsg, success = true)
+                }
+            )
+        }
     }
 }
 
@@ -434,8 +581,6 @@ private fun PulchiIslandNav(
             inactiveIcon = Icons.Outlined.Flag,
             matchRoutes = setOf(
                 Screen.Goals.route,
-                Screen.SavingsGoals.route,
-                Screen.DebtTracker.route,
                 Screen.RecurringTransactions.route
             )
         ),
@@ -461,28 +606,39 @@ private fun PulchiIslandNav(
 
     // Compact centered capsule: the selected tab blooms open to show its label,
     // the quick-add orb sits in the middle of the bar.
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(bottom = 12.dp, top = 6.dp),
+            .padding(start = 12.dp, end = 12.dp, bottom = 12.dp, top = 6.dp),
         contentAlignment = Alignment.Center
     ) {
+        // Narrow phones (360dp) get slimmer tabs and orb so the open label still has room.
+        val compact = maxWidth < 400.dp
+        val metrics = if (compact) TabBarMetrics.Compact else TabBarMetrics.Regular
+        // Whatever the closed tabs, orb and paddings don't use is the room for the open label.
+        val labelRoom = TabBarMetrics.labelRoom(
+            barWidth = maxWidth,
+            tabCount = tabs.size,
+            metrics = metrics
+        )
         Row(
             modifier = Modifier
                 .glass(shape = GlassShapes.capsule, blur = true, elevation = 22.dp)
-                .padding(6.dp),
+                .padding(TabBarMetrics.BarPadding),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp)
+            horizontalArrangement = Arrangement.spacedBy(TabBarMetrics.Spacing)
         ) {
             tabs.forEachIndexed { idx, tab ->
                 if (idx == 2) {
-                    QuickAddOrb(reducedMotion = reducedMotion, onClick = onFabClick)
+                    QuickAddOrb(reducedMotion = reducedMotion, metrics = metrics, onClick = onFabClick)
                 }
                 BloomNavTab(
                     tab = tab,
                     isSelected = idx == activeIndex,
                     reducedMotion = reducedMotion,
+                    metrics = metrics,
+                    labelRoom = labelRoom,
                     onClick = { go(idx) }
                 )
             }
@@ -490,8 +646,55 @@ private fun PulchiIslandNav(
     }
 }
 
+/** Tab bar geometry. Closed tabs are icon-only circles; the open one adds gap + label. */
+internal data class TabBarMetrics(val tabWidth: Dp, val orbSize: Dp, val orbPadding: Dp) {
+    companion object {
+        val Regular = TabBarMetrics(tabWidth = 52.dp, orbSize = 56.dp, orbPadding = 4.dp)
+        val Compact = TabBarMetrics(tabWidth = 48.dp, orbSize = 52.dp, orbPadding = 2.dp)
+        val BarPadding = 6.dp
+        val Spacing = 2.dp
+        val IconLabelGap = 6.dp
+        /** Below this the label is dropped (icon-only tab; TalkBack still reads the name). */
+        val MinLabel = 28.dp
+
+        /** Width available for the selected tab's label (pure; unit-tested). */
+        fun labelRoom(barWidth: Dp, tabCount: Int, metrics: TabBarMetrics): Dp {
+            val fixed = BarPadding * 2 +
+                Spacing * tabCount + // tabCount + 1 children → tabCount gaps
+                metrics.orbSize + metrics.orbPadding * 2 +
+                metrics.tabWidth * tabCount +
+                IconLabelGap
+            return (barWidth - fixed).coerceAtLeast(0.dp)
+        }
+    }
+}
+
+/** Fits [label] into [room]: full size, then a smaller size, then ellipsis; null = icon only. */
 @Composable
-private fun QuickAddOrb(reducedMotion: Boolean, onClick: () -> Unit) {
+private fun rememberFittedLabel(label: String, room: Dp): Pair<TextUnit, Dp>? {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val fontScale = density.fontScale
+    return remember(label, room, fontScale) {
+        if (room < TabBarMetrics.MinLabel) return@remember null
+        fun widthAt(size: TextUnit): Dp = with(density) {
+            measurer.measure(
+                text = label,
+                style = TextStyle(fontSize = size, fontWeight = FontWeight.SemiBold),
+                maxLines = 1,
+                softWrap = false
+            ).size.width.toDp()
+        }
+        val full = widthAt(13.sp)
+        if (full <= room) return@remember 13.sp to full
+        val small = widthAt(11.5.sp)
+        if (small <= room) return@remember 11.5.sp to small
+        11.5.sp to room // ellipsized
+    }
+}
+
+@Composable
+private fun QuickAddOrb(reducedMotion: Boolean, metrics: TabBarMetrics, onClick: () -> Unit) {
     val colors = PulchiTheme.colors
     val haptics = LocalPulchiHaptics.current
     val interaction = remember { MutableInteractionSource() }
@@ -509,8 +712,8 @@ private fun QuickAddOrb(reducedMotion: Boolean, onClick: () -> Unit) {
     )
     Box(
         modifier = Modifier
-            .padding(horizontal = 4.dp)
-            .size(56.dp)
+            .padding(horizontal = metrics.orbPadding)
+            .size(metrics.orbSize)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(CircleShape)
             .background(Brush.linearGradient(listOf(colors.accentPrimary, colors.accentButtonFill)))
@@ -544,13 +747,18 @@ private fun BloomNavTab(
     tab: NavTabSpec,
     isSelected: Boolean,
     reducedMotion: Boolean,
+    metrics: TabBarMetrics,
+    labelRoom: Dp,
     onClick: () -> Unit
 ) {
     val colors = PulchiTheme.colors
     val interaction = remember { MutableInteractionSource() }
-    val labelPx = tab.label.length * 7.5f + 8f
+    // Real text measurement (font scale aware) instead of guessing from the character count.
+    val fitted = rememberFittedLabel(tab.label, labelRoom)
+    val openWidth = if (fitted == null) metrics.tabWidth
+    else metrics.tabWidth + TabBarMetrics.IconLabelGap + fitted.second
     val width by animateDpAsState(
-        targetValue = if (isSelected) (52f + labelPx).dp else 52.dp,
+        targetValue = if (isSelected) openWidth else metrics.tabWidth,
         animationSpec = if (reducedMotion) tween(0) else spring(dampingRatio = 0.72f, stiffness = 420f),
         label = "tabWidth_${tab.route}"
     )
@@ -579,8 +787,13 @@ private fun BloomNavTab(
             .width(width)
             .height(56.dp)
             .pulchiPressScale(interaction, 0.9f)
-            .semantics { role = Role.Tab; selected = isSelected }
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            // One merged node: TalkBack reads the tab name once (icon + label are cleared below).
+            .semantics(mergeDescendants = true) {
+                role = Role.Tab
+                selected = isSelected
+                contentDescription = tab.label
+            },
         contentAlignment = Alignment.Center
     ) {
         Box(
@@ -592,7 +805,7 @@ private fun BloomNavTab(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 imageVector = if (isSelected) tab.activeIcon else tab.inactiveIcon,
-                contentDescription = tab.label,
+                contentDescription = null,
                 tint = tint,
                 modifier = Modifier
                     .size(24.dp)
@@ -601,65 +814,23 @@ private fun BloomNavTab(
                         scaleY = iconScale.value
                     }
             )
-            if (isSelected) {
-                Spacer(Modifier.width(6.dp))
+            if (isSelected && fitted != null) {
+                Spacer(Modifier.width(TabBarMetrics.IconLabelGap))
                 Text(
                     text = tab.label,
-                    fontSize = 13.sp,
+                    fontSize = fitted.first,
                     fontWeight = FontWeight.SemiBold,
                     color = tint,
                     maxLines = 1,
                     softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                     // Fades with the lens while the capsule springs open, instead of popping in.
-                    modifier = Modifier.graphicsLayer { alpha = lensAlpha }
+                    modifier = Modifier
+                        .widthIn(max = fitted.second)
+                        .clearAndSetSemantics { }
+                        .graphicsLayer { alpha = lensAlpha }
                 )
             }
         }
-    }
-}
-
-// ───────────────────────── Save confirmation toast ─────────────────────────
-
-/** Glass capsule that springs up from 0.92 with a check that pops in a beat later. */
-@Composable
-private fun PulchiSavedToast(message: String) {
-    val colors = PulchiTheme.colors
-    val reduced = LocalPulchiReducedMotion.current
-    val appear = remember { Animatable(if (reduced) 1f else 0f) }
-    LaunchedEffect(Unit) {
-        if (!reduced) appear.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 460f))
-    }
-    Row(
-        modifier = Modifier
-            .padding(horizontal = 24.dp, vertical = 10.dp)
-            .graphicsLayer {
-                val p = appear.value
-                alpha = p.coerceIn(0f, 1f)
-                val s = 0.92f + 0.08f * p
-                scaleX = s
-                scaleY = s
-                translationY = (1f - p) * 12.dp.toPx()
-            }
-            .glass(shape = GlassShapes.capsule, blur = true, elevation = 16.dp)
-            .padding(start = 12.dp, end = 18.dp, top = 10.dp, bottom = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Icon(
-            imageVector = Icons.Rounded.CheckCircle,
-            contentDescription = null,
-            tint = colors.positive,
-            modifier = Modifier
-                .size(22.dp)
-                .pulchiPopIn(delayMs = 90L)
-        )
-        Text(
-            text = message,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = colors.contentPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
     }
 }
