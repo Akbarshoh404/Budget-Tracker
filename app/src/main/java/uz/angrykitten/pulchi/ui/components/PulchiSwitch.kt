@@ -44,9 +44,10 @@ import uz.angrykitten.pulchi.ui.motion.LocalPulchiReducedMotion
 import uz.angrykitten.pulchi.ui.theme.LocalPulchiPrivacyMode
 import uz.angrykitten.pulchi.ui.theme.PulchiTheme
 
-private val TrackWidth = 63.dp
+// Compact capsule (was 63dp wide: read as stretched and crowded row titles on narrow phones).
+private val TrackWidth = 50.dp
 private val TrackHeight = 28.dp
-private val ThumbWidth = 38.dp
+private val ThumbWidth = 30.dp
 private val ThumbHeight = 24.dp
 private val ThumbInset = 2.dp
 

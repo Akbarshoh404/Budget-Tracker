@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Round frosted glass icon button. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <gradient
+        android:angle="270"
+        android:startColor="#BFFFFFFF"
+        android:endColor="#8CFFFFFF"
+        android:type="linear" />
+    <stroke android:width="1dp" android:color="#E6FFFFFF" />
+</shape>

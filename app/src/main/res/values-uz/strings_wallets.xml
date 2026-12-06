@@ -104,4 +104,16 @@
     <string name="workers_ccy_name_krw">Janubiy Koreya voni</string>
     <string name="workers_ccy_name_jpy">Yaponiya iyenasi</string>
     <string name="workers_ccy_short_uzs">so\'m</string>
+
+    <!-- Exchange rates page -->
+    <string name="rates_source">Manba: %1$s</string>
+    <string name="rates_converter_title">Konvertor</string>
+    <string name="rates_amount">Summa</string>
+    <string name="rates_swap_cd">Valyutalarni almashtirish</string>
+    <string name="rates_pick_from">Qaysi valyutadan</string>
+    <string name="rates_pick_to">Qaysi valyutaga</string>
+    <string name="rates_all_title">Barcha valyutalar</string>
+    <string name="rates_base_badge">Asosiy</string>
+    <string name="rates_unknown">Kurs mavjud emas</string>
+    <string name="rates_change_currency_cd">Valyutani o\'zgartirish: %1$s</string>
 </resources>

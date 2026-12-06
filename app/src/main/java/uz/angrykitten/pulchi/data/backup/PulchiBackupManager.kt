@@ -248,6 +248,7 @@ class PulchiBackupManager @Inject constructor(
                         put("nextDue", r.nextDue)
                         put("note", r.note)
                         put("isPaused", r.isPaused)
+                        put("currency", r.currency.orJsonNull())
                     })
                 }
             })
@@ -588,7 +589,9 @@ class PulchiBackupManager @Inject constructor(
                         endDate = o.optLongOrNull("endDate"),
                         nextDue = o.getLong("nextDue"),
                         note = o.optString("note", ""),
-                        isPaused = o.optBoolean("isPaused", false)
+                        isPaused = o.optBoolean("isPaused", false),
+                        // Optional: backups made before DB v9 have no rule currency (= wallet's).
+                        currency = o.optStringOrNull("currency")?.takeIf { it.isNotBlank() }
                     )
                 )
             }

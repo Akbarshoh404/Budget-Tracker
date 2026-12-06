@@ -12,7 +12,6 @@ import android.os.LocaleList
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Sync
 import uz.angrykitten.pulchi.data.fx.FxFormat
-import uz.angrykitten.pulchi.data.fx.FxRefreshResult
 import androidx.compose.ui.res.stringResource
 import uz.angrykitten.pulchi.R
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -128,6 +127,7 @@ fun SettingsScreen(
     onNavigateCsvImport: () -> Unit = {},
     onNavigatePrivacyPromise: () -> Unit = {},
     onNavigateAutoCapture: () -> Unit = {},
+    onNavigateRates: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -151,9 +151,6 @@ fun SettingsScreen(
 
     val notifDeniedMsg = stringResource(R.string.set_notif_denied)
     val notifOpenSettings = stringResource(R.string.set_notif_open_settings)
-    val fxDoneMsg = stringResource(R.string.fx_refresh_done)
-    val fxOfflineMsg = stringResource(R.string.fx_refresh_offline)
-    val fxFailedMsg = stringResource(R.string.fx_refresh_failed)
     val sampleReadyMsg = stringResource(R.string.set_sample_data_ready)
     val ledgerClearedMsg = stringResource(R.string.set_ledger_cleared)
     val themeDark = stringResource(R.string.set_theme_dark)
@@ -328,21 +325,9 @@ fun SettingsScreen(
                                     stringResource(R.string.fx_notice_stale, FxFormat.fetchedAt(fxStatus.fetchedAtMs))
                                 uz.angrykitten.pulchi.ui.components.FxFreshness.BUILT_IN -> stringResource(R.string.fx_builtin_rates)
                             },
-                            valueText = stringResource(R.string.fx_refresh),
                             icon = Icons.Rounded.Sync,
-                            showChevron = false,
-                            onClick = {
-                                if (!fxStatus.refreshing) {
-                                    viewModel.refreshRates { result ->
-                                        val msg = when (result) {
-                                            FxRefreshResult.UPDATED, FxRefreshResult.FRESH -> fxDoneMsg
-                                            FxRefreshResult.OFFLINE -> fxOfflineMsg
-                                            FxRefreshResult.FAILED -> fxFailedMsg
-                                        }
-                                        scope.launch { snackbarHostState.showSnackbar(msg) }
-                                    }
-                                }
-                            }
+                            // Opens the Exchange rates page (it has its own refresh button).
+                            onClick = onNavigateRates
                         )
                         PulchiSettingsRow(
                             title = stringResource(R.string.set_row_cycle_start),

@@ -1,10 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Violet glass "+" button. -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
-    <gradient
-        android:angle="315"
-        android:startColor="#FFA796FF"
-        android:endColor="#FF6753E0"
-        android:type="linear" />
-    <stroke android:width="1dp" android:color="#66FFFFFF" />
-</shape>
+<!-- Violet liquid-glass accent: gradient body, top sheen, light rim. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="oval">
+            <gradient
+                android:angle="315"
+                android:startColor="#FFA796FF"
+                android:endColor="#FF6753E0"
+                android:type="linear" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="oval">
+            <gradient
+                android:angle="270"
+                android:startColor="#59FFFFFF"
+                android:centerColor="#00FFFFFF"
+                android:centerY="0.5"
+                android:endColor="#00FFFFFF"
+                android:type="linear" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="oval">
+            <solid android:color="@android:color/transparent" />
+            <stroke android:width="1dp" android:color="#73FFFFFF" />
+        </shape>
+    </item>
+</layer-list>

@@ -21,6 +21,7 @@ import uz.angrykitten.pulchi.domain.model.BudgetLimit
 import uz.angrykitten.pulchi.domain.model.Category
 import uz.angrykitten.pulchi.domain.model.Money
 import uz.angrykitten.pulchi.domain.model.RecurringTransaction
+import uz.angrykitten.pulchi.ui.screens.goals.recurringBaseMinor
 import uz.angrykitten.pulchi.domain.model.TransactionType
 import uz.angrykitten.pulchi.domain.usecase.BudgetHealthResult
 import uz.angrykitten.pulchi.domain.usecase.BudgetHealthTier
@@ -166,7 +167,7 @@ class BudgetsViewModel @Inject constructor(
             val subscriptionItems = detected.map { sub ->
                 SubscriptionItem(
                     sub = sub,
-                    hasRule = DetectSubscriptionsUseCase.isCoveredBy(sub, recurring) { fx.toBaseMinor(it.amountMinor, it.walletId) },
+                    hasRule = DetectSubscriptionsUseCase.isCoveredBy(sub, recurring) { recurringBaseMinor(it, fx) },
                     walletAmountMinor = rawById[sub.lastTransactionId]?.amountMinor ?: sub.amountMinor
                 )
             }
@@ -183,8 +184,8 @@ class BudgetsViewModel @Inject constructor(
                 detectedSubscriptions = detected,
                 subscriptions = subscriptionItems,
                 activeRecurring = recurring.filter { !it.isPaused && it.type == TransactionType.EXPENSE }
-                    // Shown/summed with the base symbol, so convert from the wallet's currency.
-                    .map { it.copy(amountMinor = fx.toBaseMinor(it.amountMinor, it.walletId)) }
+                    // Shown/summed with the base symbol, so convert from the rule's own currency.
+                    .map { it.copy(amountMinor = recurringBaseMinor(it, fx), currency = fx.baseCurrency) }
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), BudgetsUiState())

@@ -63,7 +63,7 @@ class WalletRepository @Inject constructor(
      *  - outgoing rows: amountMinor + transferFeeMinor; the original typed amount/currency is kept
      *    in originalAmountMinor/originalCurrency when those were empty;
      *  - transfers into the wallet: transferTargetAmountMinor (the credited amount) is converted;
-     *  - recurring rules and templates: amountMinor.
+     *  - recurring rules (in the wallet's currency) and templates: amountMinor.
      * Without it, its transactions (incl. transfers into it) and recurring rules are deleted,
      * templates forget the wallet, and loan events keep their history but leave the wallet.
      *
@@ -148,7 +148,15 @@ class WalletRepository @Inject constructor(
         }
         if (incoming.isNotEmpty()) transactionDao.updateAll(incoming)
 
-        val recurring = recurringDao.getForWallet(from.id).map { it.copy(amountMinor = conv(it.amountMinor)) }
+        // Rules with their own currency keep it (they're converted when posted); legacy rules in the
+        // wallet's currency are converted. A rule already in the target's currency becomes "wallet currency".
+        val recurring = recurringDao.getForWallet(from.id).mapNotNull {
+            when (it.currency) {
+                null -> it.copy(amountMinor = conv(it.amountMinor))
+                to.currency -> it.copy(currency = null)
+                else -> null
+            }
+        }
         if (recurring.isNotEmpty()) recurringDao.updateAll(recurring)
 
         val templates = templateDao.getForWallet(from.id).map { it.copy(amountMinor = conv(it.amountMinor)) }

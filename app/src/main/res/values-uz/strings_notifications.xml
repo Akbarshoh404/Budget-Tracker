@@ -30,7 +30,7 @@
     <string name="rem_ask_before_posting_all_on">Sozlamalarda barcha to\'lovlar uchun yoqilgan</string>
 
     <!-- Reminder settings rows -->
-    <string name="rem_setting_ask_all">Takroriy to\'lovlarni yozishdan oldin so\'rash</string>
+    <string name="rem_setting_ask_all">Takroriy to\'lovlarni tasdiqlash</string>
     <string name="rem_setting_ask_all_sub">To\'lov kuni «To\'landi / O\'tkazib yuborish / Keyinroq» bildirishnomasi</string>
     <string name="rem_setting_loans">Qarz eslatmalari</string>
     <string name="rem_setting_loans_sub">Qarz muddati ertaga bo\'lsa yoki o\'tib ketgan bo\'lsa</string>

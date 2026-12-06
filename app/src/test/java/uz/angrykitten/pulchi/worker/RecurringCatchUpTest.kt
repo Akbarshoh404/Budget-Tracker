@@ -14,7 +14,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import uz.angrykitten.pulchi.data.fx.RateTable
 import uz.angrykitten.pulchi.data.local.AppDatabase
+import uz.angrykitten.pulchi.domain.model.Wallet
 import uz.angrykitten.pulchi.domain.model.RecurringFrequency
 import uz.angrykitten.pulchi.domain.model.RecurringTransaction
 import uz.angrykitten.pulchi.domain.model.TransactionType
@@ -142,5 +144,67 @@ class RecurringCatchUpTest {
         assertEquals(0, RecurringCatchUp(db).run(at(2026, 12, 5, h = 8)))
         assertEquals(1, RecurringCatchUp(db).run(at(2026, 12, 5, h = 13)))
         assertNull(db.transactionDao().getAll().first().firstOrNull { ymd(it.date) != Triple(2026, 12, 5) })
+    }
+
+    // ---------- currency conversion when posting ----------
+
+    private val liveRates = RateTable(mapOf("USD" to 1.0, "UZS" to 12_500.0, "EUR" to 0.9), fetchedAtMs = 1L)
+
+    private suspend fun uzsWallet() {
+        db.walletDao().insert(Wallet(id = 1, name = "Card", icon = "card", currency = "UZS"))
+    }
+
+    @Test
+    fun `rule in another currency posts the converted amount and keeps the original`() = runBlocking {
+        uzsWallet()
+        val start = at(2026, 12, 5)
+        db.recurringTransactionDao().insert(rule(start, RecurringFrequency.MONTHLY).copy(amountMinor = 10_00, currency = "$"))
+
+        assertEquals(1, RecurringCatchUp(db, RecurringPoster(db, liveRates, "UZS")).run(at(2026, 12, 5, h = 13)))
+
+        val tx = db.transactionDao().getAllOnce().single()
+        assertEquals(125_000_00L, tx.amountMinor) // $10 × 12,500 in the UZS wallet
+        assertEquals(10_00L, tx.originalAmountMinor)
+        assertEquals("$", tx.originalCurrency)
+        assertEquals(1L, tx.walletId)
+    }
+
+    @Test
+    fun `rule in the wallet currency or legacy rule is posted unchanged`() = runBlocking {
+        uzsWallet()
+        val start = at(2026, 12, 5)
+        db.recurringTransactionDao().insert(rule(start, RecurringFrequency.MONTHLY).copy(amountMinor = 7_00, currency = "UZS"))
+        db.recurringTransactionDao().insert(rule(start, RecurringFrequency.MONTHLY).copy(amountMinor = 8_00, currency = null))
+
+        assertEquals(2, RecurringCatchUp(db, RecurringPoster(db, liveRates, "UZS")).run(at(2026, 12, 5, h = 13)))
+
+        val txs = db.transactionDao().getAllOnce().sortedBy { it.amountMinor }
+        assertEquals(listOf(7_00L, 8_00L), txs.map { it.amountMinor })
+        assertTrue(txs.all { it.originalAmountMinor == null && it.originalCurrency == null })
+    }
+
+    @Test
+    fun `missing live rate falls back to the bundled table and unknown currency still posts`() {
+        val r = rule(at(2026, 12, 5), RecurringFrequency.MONTHLY).copy(amountMinor = 10_00, currency = "$")
+        // Live table without UZS → bundled 12,700.
+        val noUzs = RateTable(mapOf("USD" to 1.0), fetchedAtMs = 1L)
+        val bundled = RecurringPoster.postAmount(r, "UZS", noUzs)
+        assertEquals(RateTable.Bundled.convert(10_00, "$", "UZS"), bundled.walletMinor)
+        assertEquals("$", bundled.originalCurrency)
+        // No rate anywhere: posted 1:1 (never skipped), original recorded.
+        val unknown = RecurringPoster.postAmount(r.copy(currency = "XYZ"), "UZS", noUzs)
+        assertEquals(10_00L, unknown.walletMinor)
+        assertEquals("XYZ", unknown.originalCurrency)
+    }
+
+    @Test
+    fun `marking an ask-first bill paid converts too`() = runBlocking {
+        uzsWallet()
+        val start = at(2026, 12, 5)
+        val id = db.recurringTransactionDao().insert(rule(start, RecurringFrequency.MONTHLY).copy(amountMinor = 2_00, currency = "$"))
+        assertTrue(BillActions(db, RecurringPoster(db, liveRates, "UZS")).markPaid(id, start))
+        val tx = db.transactionDao().getAllOnce().single()
+        assertEquals(25_000_00L, tx.amountMinor)
+        assertEquals(2_00L, tx.originalAmountMinor)
     }
 }

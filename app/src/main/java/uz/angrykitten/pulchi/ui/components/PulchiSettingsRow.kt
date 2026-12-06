@@ -70,7 +70,7 @@ fun PulchiSettingsRow(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
                 color = titleColor,
-                maxLines = 1,
+                maxLines = 2, // long ru/uz/en titles wrap instead of "Ask me before recording rec…"
                 overflow = TextOverflow.Ellipsis
             )
             if (!subtitle.isNullOrBlank()) {

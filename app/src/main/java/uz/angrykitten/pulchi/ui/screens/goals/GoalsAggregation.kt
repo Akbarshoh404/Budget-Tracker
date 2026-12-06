@@ -183,13 +183,23 @@ fun debtsInBase(debts: List<Debt>, fx: CurrencySnapshot): List<Debt> = debts.map
 
 // ---------------------------------------------------------------- Recurring
 
-/** Currency a recurring item's amount is stored in: its wallet's (no wallet = base). */
-fun recurringCurrency(r: RecurringTransaction, fx: CurrencySnapshot): String = fx.currencyOf(r.walletId)
+/** Currency a recurring item's amount is in: its own, else its wallet's (no wallet = base). */
+fun recurringCurrency(r: RecurringTransaction, fx: CurrencySnapshot): String = r.currency ?: fx.currencyOf(r.walletId)
 
-/** Active recurring expenses, each converted from its wallet's currency to the base currency. */
+/**
+ * One recurring amount in the base currency. Rules in their wallet's currency use the wallet's
+ * rate (manual rates included, as before); rules in another currency use that currency's rate.
+ */
+fun recurringBaseMinor(r: RecurringTransaction, fx: CurrencySnapshot): Long {
+    val cur = r.currency
+    return if (cur == null || cur == fx.currencyOf(r.walletId)) fx.toBaseMinor(r.amountMinor, r.walletId)
+    else fx.currencyToBaseMinor(r.amountMinor, cur)
+}
+
+/** Active recurring expenses, each converted from its own currency to the base currency. */
 fun recurringOutflowBaseMinor(recurring: List<RecurringTransaction>, fx: CurrencySnapshot): Long =
     recurring.filter { !it.isPaused && it.type == TransactionType.EXPENSE }
-        .sumOf { fx.toBaseMinor(it.amountMinor, it.walletId) }
+        .sumOf { recurringBaseMinor(it, fx) }
 
 // ---------------------------------------------------------------- Whole tab
 

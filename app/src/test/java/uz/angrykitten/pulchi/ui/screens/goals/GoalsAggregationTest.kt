@@ -129,6 +129,21 @@ class GoalsAggregationTest {
     }
 
     @Test
+    fun `recurring rule with its own currency is shown in it and converted from it`() {
+        // $10 rule paid from the so'm wallet, and a € rule with no wallet.
+        val usdFromCash = RecurringTransaction(
+            id = 1, categoryId = 1, amountMinor = 10_00, type = TransactionType.EXPENSE, frequency = RecurringFrequency.MONTHLY,
+            startDate = 0L, nextDue = 0L, walletId = 1, currency = "$"
+        )
+        val eur = usdFromCash.copy(id = 2, walletId = null, amountMinor = 9_00, currency = "€")
+        assertEquals("$", recurringCurrency(usdFromCash, fx))
+        assertEquals(127_000_00L, recurringBaseMinor(usdFromCash, fx))
+        assertEquals("€", recurringCurrency(eur, fx))
+        assertEquals(127_000_00L, recurringBaseMinor(eur, fx)) // €9 = $10
+        assertEquals(254_000_00L, recurringOutflowBaseMinor(listOf(usdFromCash, eur), fx))
+    }
+
+    @Test
     fun `overdue and due-soon loans are listed and flag the person`() {
         val debts = listOf(
             loan(1, "Late", DebtDirection.OWED_TO_ME, 10_00, "$", due = now - 2 * day),

@@ -44,7 +44,7 @@ import uz.angrykitten.pulchi.domain.model.Wallet
         LoanEvent::class,
         CapturedPayment::class
     ],
-    version = 8,
+    version = 9,
     exportSchema = true,
     // 7 → 8 is an AutoMigration (adds transactions.searchKey) so every builder — app and tests —
     // picks it up without listing it; the spec backfills existing rows in Kotlin.
@@ -386,9 +386,19 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v9: `recurring_transactions.currency` — the currency a rule's amount is in, so a rule can
+         * differ from its wallet's currency (converted when posted). NULL = legacy = the wallet's.
+         */
+        val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE recurring_transactions ADD COLUMN currency TEXT DEFAULT NULL")
+            }
+        }
+
         /** Every manual migration, oldest first (7 → 8 is automatic, see [SearchKeyMigrationSpec]). */
         val ALL_MIGRATIONS: Array<Migration>
-            get() = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+            get() = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_8_9)
 
         /** Recomputes `searchKey` for every transaction row (cursor + per-row update). */
         internal fun backfillSearchKeys(db: SupportSQLiteDatabase) {

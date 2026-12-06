@@ -23,8 +23,8 @@ android {
         applicationId = "uz.angrykitten.pulchi"
         minSdk = 33
         targetSdk = 36
-        versionCode = 7
-        versionName = "2.3.2"
+        versionCode = 8
+        versionName = "2.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

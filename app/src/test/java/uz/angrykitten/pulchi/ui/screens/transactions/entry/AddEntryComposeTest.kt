@@ -117,9 +117,11 @@ class AddEntryComposeTest {
     }
 
     @Test
-    fun `decimal key is disabled for UZS`() {
+    fun `whole-unit currency swaps the decimal key for 000`() {
+        // UZS has no decimals: the keypad's smart key shows "000" instead of a dead ".".
         compose.setContent { AddSheetUnderTest(EntryFormState(categoryId = foodId, dateMillis = 5L)) }
-        compose.onNodeWithContentDescription(".").assertIsNotEnabled()
+        compose.onNodeWithContentDescription(".").assertDoesNotExist()
+        compose.onNodeWithContentDescription("000").assertIsEnabled()
     }
 
     @Test

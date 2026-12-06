@@ -188,6 +188,7 @@ sealed class Screen(val route: String, val label: String) {
     object PrivacyPromise : Screen("privacy_promise", "Privacy Promise")
     object CaptureInbox : Screen("capture_inbox", "To review")
     object CaptureSettings : Screen("capture_settings", "Auto-capture")
+    object Rates : Screen("exchange_rates", "Exchange rates")
 }
 
 /** Pure route builder for Search drill-downs (unit-tested; [encode] URL-encodes the payee). */
@@ -259,6 +260,10 @@ fun PulchiApp(
                     }
                 }
                 LaunchRequest.CaptureInbox -> navController.navigate(Screen.CaptureInbox.route) {
+                    popUpTo(Screen.Home.route) { inclusive = false }
+                    launchSingleTop = true
+                }
+                LaunchRequest.Rates -> navController.navigate(Screen.Rates.route) {
                     popUpTo(Screen.Home.route) { inclusive = false }
                     launchSingleTop = true
                 }
@@ -421,7 +426,8 @@ fun PulchiApp(
                         onNavigateBackup = { navController.navigate(Screen.BackupRestore.route) },
                         onNavigateCsvImport = { navController.navigate(Screen.CsvImport.route) },
                         onNavigatePrivacyPromise = { navController.navigate(Screen.PrivacyPromise.route) },
-                        onNavigateAutoCapture = { navController.navigate(Screen.CaptureSettings.route) }
+                        onNavigateAutoCapture = { navController.navigate(Screen.CaptureSettings.route) },
+                        onNavigateRates = { navController.navigate(Screen.Rates.route) { launchSingleTop = true } }
                     )
                 }
                 composable(Screen.SecuritySettings.route) {
@@ -438,6 +444,9 @@ fun PulchiApp(
                 }
                 composable(Screen.PrivacyPromise.route) {
                     PrivacyPromiseScreen(onBack = { navController.popBackStack() })
+                }
+                composable(Screen.Rates.route) {
+                    uz.angrykitten.pulchi.ui.screens.rates.RatesScreen(onBack = { navController.popBackStack() })
                 }
                 // Private auto-capture (agent "capture"): review inbox + settings.
                 composable(Screen.CaptureInbox.route) {

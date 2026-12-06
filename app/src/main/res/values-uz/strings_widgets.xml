@@ -25,4 +25,13 @@
         <item quantity="one">%d kun qoldi</item>
         <item quantity="other">%d kun qoldi</item>
     </plurals>
+    <!-- Exchange-rates widget -->
+    <string name="w_rates_title">Valyuta kurslari</string>
+    <string name="w_rates_base">Asosiy · %1$s</string>
+    <string name="w_rates_updated">Yangilandi %1$s</string>
+    <string name="w_rates_offline">Oflayn · saqlangan %1$s</string>
+    <string name="w_rates_builtin">Ichki kurslar</string>
+    <string name="w_rates_updating">Yangilanmoqda…</string>
+    <string name="w_rates_refresh_cd">Valyuta kurslarini yangilash</string>
+    <string name="w_desc_rates">Asosiy valyutangizga nisbatan asosiy kurslar va yangilash tugmasi</string>
 </resources>

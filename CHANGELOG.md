@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.4
+
+### New
+- **Exchange rates page**: Every currency against your base (readable direction first), live/offline status with refresh, and a converter that starts on a meaningful amount. Opens from Profile → Exchange rates and from the new widget.
+- **Exchange rates widget**: Base currency, key rates (UZS first), update status and a refresh button; 2×1 to 4×3 layouts. Tapping opens the rates page.
+- **Liquid-glass widgets**: All widgets restyled as frosted glass with sheen, rim and glow (light and dark); large amounts shrink instead of being cut off.
+- **Recurring in any currency**: Recurring payments can use a currency different from their wallet; they're converted at the current rate when posted (original amount kept), and totals convert to your base currency. Database v9.
+- **New numpad**: Wide soft-glass digit keys plus one operator rail (÷ × − + =); a smart "." / "000" key by currency; hold ⌫ to keep deleting.
+
+### Fixes
+- Toggles are compact (50×28) instead of stretched.
+- "Ask me before recording rec…" is now "Confirm recurring payments", and settings titles can wrap to two lines.
+- Auto-capture: the add-app button sits inside the field, aligned, and the keyboard's Done adds too; the cards hint no longer truncates.
+- Today and This month widget previews no longer show "Can't load widget".
+
 ## 2.3.2
 
 ### Fixes

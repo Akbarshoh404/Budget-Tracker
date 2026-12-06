@@ -62,6 +62,7 @@ class TodayGlanceWidget : GlanceAppWidget() {
 
         provideContent {
             val roomy = LocalSize.current.height >= 150.dp
+            val heroRoom = LocalSize.current.width - 28.dp
             GlassWidgetSurface(onClick = actionStartActivity(openAppIntent(context))) {
                 Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -73,7 +74,7 @@ class TodayGlanceWidget : GlanceAppWidget() {
                     GlassAddButton(context, size = if (roomy) 36.dp else 30.dp)
                 }
                 Spacer(GlanceModifier.defaultWeight())
-                WidgetHero(snap.money(snap.todaySpentMinor), size = if (roomy) 28.sp else 22.sp)
+                WidgetHero(snap.money(snap.todaySpentMinor), size = if (roomy) 28.sp else 22.sp, fitWidth = heroRoom)
                 WidgetLabel(spentLabel)
                 Spacer(GlanceModifier.height(if (roomy) 10.dp else 6.dp))
                 Column(
@@ -129,6 +130,7 @@ class MonthGlanceWidget : GlanceAppWidget() {
 
         provideContent {
             val tall = LocalSize.current.height >= 160.dp
+            val room = LocalSize.current.width - 28.dp
             GlassWidgetSurface(onClick = actionStartActivity(openAppIntent(context))) {
                 Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -141,7 +143,7 @@ class MonthGlanceWidget : GlanceAppWidget() {
                 }
                 Spacer(GlanceModifier.height(if (tall) 8.dp else 2.dp))
                 if (tall) WidgetLabel(balanceLabel, size = 10.sp)
-                WidgetHero(snap.money(snap.balanceMinor), size = if (tall) 28.sp else 22.sp)
+                WidgetHero(snap.money(snap.balanceMinor), size = if (tall) 28.sp else 22.sp, fitWidth = room)
                 Spacer(GlanceModifier.height(if (tall) 10.dp else 4.dp))
                 if (tall) {
                     Row(modifier = GlanceModifier.fillMaxWidth()) {
@@ -150,16 +152,23 @@ class MonthGlanceWidget : GlanceAppWidget() {
                         FlowPanel(expenseLabel, "↓ " + snap.money(snap.expenseMinor), isIncome = false, modifier = GlanceModifier.defaultWeight())
                     }
                 } else {
+                    // Each half gets equal room and shrinks its own text, so a big income
+                    // can't push the expense off the edge.
+                    val income = "↑ " + snap.money(snap.incomeMinor)
+                    val expense = "↓ " + snap.money(snap.expenseMinor)
+                    val half = ((room - 14.dp) / 2).value
                     Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = "↑ " + snap.money(snap.incomeMinor),
-                            style = TextStyle(color = WidgetColors.income, fontSize = 13.sp, fontWeight = FontWeight.Bold),
+                            text = income,
+                            style = TextStyle(color = WidgetColors.income, fontSize = WidgetFormat.fitTextSp(income, 13f, half, 10f).sp, fontWeight = FontWeight.Bold),
+                            modifier = GlanceModifier.defaultWeight(),
                             maxLines = 1
                         )
                         Spacer(GlanceModifier.width(14.dp))
                         Text(
-                            text = "↓ " + snap.money(snap.expenseMinor),
-                            style = TextStyle(color = WidgetColors.expense, fontSize = 13.sp, fontWeight = FontWeight.Bold),
+                            text = expense,
+                            style = TextStyle(color = WidgetColors.expense, fontSize = WidgetFormat.fitTextSp(expense, 13f, half, 10f).sp, fontWeight = FontWeight.Bold),
+                            modifier = GlanceModifier.defaultWeight(),
                             maxLines = 1
                         )
                     }

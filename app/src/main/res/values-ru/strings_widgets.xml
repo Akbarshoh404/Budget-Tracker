@@ -27,4 +27,13 @@
         <item quantity="many">осталось %d дней</item>
         <item quantity="other">осталось %d дня</item>
     </plurals>
+    <!-- Exchange-rates widget -->
+    <string name="w_rates_title">Курсы валют</string>
+    <string name="w_rates_base">Базовая · %1$s</string>
+    <string name="w_rates_updated">Обновлено %1$s</string>
+    <string name="w_rates_offline">Офлайн · сохранено %1$s</string>
+    <string name="w_rates_builtin">Встроенные курсы</string>
+    <string name="w_rates_updating">Обновление…</string>
+    <string name="w_rates_refresh_cd">Обновить курсы валют</string>
+    <string name="w_desc_rates">Основные курсы к вашей базовой валюте и кнопка обновления</string>
 </resources>

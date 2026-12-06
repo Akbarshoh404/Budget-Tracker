@@ -177,7 +177,7 @@ class AppDatabaseMigrationTest {
 
         // Open via Room (latest) with MIGRATION_2_3 … MIGRATION_5_6
         val roomDb = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
-            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7)
+            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7, AppDatabase.MIGRATION_8_9)
             .allowMainThreadQueries()
             .build()
 
@@ -237,7 +237,7 @@ class AppDatabaseMigrationTest {
         // Opening runs MIGRATION_3_4 (+ 4_5, 5_6); Room then validates every table + index against the
         // latest entities and the identity hash in room_master_table (throws on any mismatch).
         val roomDb = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
-            .addMigrations(AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7)
+            .addMigrations(AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7, AppDatabase.MIGRATION_8_9)
             .allowMainThreadQueries()
             .build()
 
@@ -281,7 +281,7 @@ class AppDatabaseMigrationTest {
 
         // Room validates the migrated tables against the latest entities (throws on mismatch).
         val roomDb = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
-            .addMigrations(AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7)
+            .addMigrations(AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7, AppDatabase.MIGRATION_8_9)
             .allowMainThreadQueries()
             .build()
 
@@ -327,7 +327,7 @@ class AppDatabaseMigrationTest {
 
         // Room validates every table and index against the v6 entities (throws on mismatch).
         val roomDb = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
-            .addMigrations(AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7)
+            .addMigrations(AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7, AppDatabase.MIGRATION_8_9)
             .allowMainThreadQueries()
             .build()
 
@@ -385,7 +385,7 @@ class AppDatabaseMigrationTest {
 
         // Room validates the new table and its indices against the v7 entity (throws on mismatch).
         val roomDb = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
-            .addMigrations(AppDatabase.MIGRATION_6_7)
+            .addMigrations(AppDatabase.MIGRATION_6_7, AppDatabase.MIGRATION_8_9)
             .allowMainThreadQueries()
             .build()
 
@@ -405,18 +405,18 @@ class AppDatabaseMigrationTest {
     }
 
     @Test
-    fun `manual migrations chain 1 to 7 without gaps and the database is at version 8`() {
+    fun `manual migrations chain 1 to 9 without gaps besides the 7 to 8 AutoMigration and the database is at version 9`() {
         val chain = AppDatabase.ALL_MIGRATIONS.map { it.startVersion to it.endVersion }
-        assertEquals((1..6).map { it to it + 1 }, chain)
+        assertEquals((1..6).map { it to it + 1 } + (8 to 9), chain)
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
         // 7 → 8 has no manual Migration: it is the AutoMigration (tested below from the v6 / v7 schemas).
-        assertEquals(8, db.openHelper.writableDatabase.version)
+        assertEquals(9, db.openHelper.writableDatabase.version)
         db.close()
     }
 
     @Test
-    fun `migrate v6 through ALL_MIGRATIONS and the AutoMigration to v8 keeps data and fills searchKey`(): Unit = runBlocking {
+    fun `migrate v6 through ALL_MIGRATIONS and the AutoMigration to v9 keeps data and fills searchKey`(): Unit = runBlocking {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val dbName = "migration_test_v6_v8"
         context.deleteDatabase(dbName)
@@ -471,6 +471,36 @@ class AppDatabaseMigrationTest {
         // ё folds to е.
         val elka = search.build(crit.copy(query = "елка"), emptyList(), emptyList())!!
         assertEquals(listOf(4L), agg.rows(elka.page(10)).map { it.id })
+        roomDb.close()
+        context.deleteDatabase(dbName)
+    }
+
+    @Test
+    fun `migrate v8 to v9 adds a nullable recurring currency and keeps rules`(): Unit = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val dbName = "migration_test_v8_v9"
+        context.deleteDatabase(dbName)
+        createFromExportedSchema(context, dbName, 8) { db ->
+            db.execSQL("INSERT INTO wallets (id, name, icon, startingBalanceMinor, currency, exchangeRateToBase, sortOrder, isArchived, type, colorHex) VALUES (1, 'Card', 'card', 0, '$', 12000.0, 0, 0, 'CARD', '#8B78FF')")
+            db.execSQL(
+                "INSERT INTO recurring_transactions (id, categoryId, amountMinor, type, walletId, frequency, startDate, endDate, nextDue, note, isPaused) " +
+                    "VALUES (1, 1, 999, 'EXPENSE', 1, 'MONTHLY', 1700000000000, NULL, 1700000000000, 'Netflix', 0)"
+            )
+        }
+
+        // Room validates the final schema against the v9 entities (throws on mismatch).
+        val roomDb = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
+            .addMigrations(*AppDatabase.ALL_MIGRATIONS)
+            .allowMainThreadQueries()
+            .build()
+
+        val dao = roomDb.recurringTransactionDao()
+        val rule = dao.getAllOnce().single()
+        assertEquals(999L, rule.amountMinor)
+        assertEquals("Netflix", rule.note)
+        assertNull(rule.currency) // legacy = the wallet's currency
+        dao.update(rule.copy(currency = "UZS"))
+        assertEquals("UZS", dao.getAllOnce().single().currency)
         roomDb.close()
         context.deleteDatabase(dbName)
     }

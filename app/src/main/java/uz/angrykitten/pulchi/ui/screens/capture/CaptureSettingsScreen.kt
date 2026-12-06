@@ -30,6 +30,13 @@ import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.TaskAlt
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.Icon
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -190,38 +197,67 @@ fun CaptureSettingsScreen(
                 )
             }
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PulchiTextField(
-                value = newPackage,
-                onValueChange = { newPackage = it.trim(); packageError = false },
-                label = stringResource(R.string.capture_add_app_label),
-                placeholder = stringResource(R.string.capture_add_app_placeholder),
-                isError = packageError,
-                supportingText = if (packageError) stringResource(R.string.capture_add_app_invalid) else null,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                modifier = Modifier.weight(1f)
-            )
-            PulchiSecondaryButton(
-                text = stringResource(R.string.capture_add_app),
-                enabled = newPackage.isNotBlank(),
-                onClick = {
-                    if (CaptureSources.isValidPackageName(newPackage)) {
-                        viewModel.addCustomPackage(newPackage)
-                        newPackage = ""
-                    } else packageError = true
-                }
-            )
+        // The add action lives inside the field: a separate button beside it was centred
+        // against label + box (+ error line), so it never lined up with the input itself.
+        val addPackage = {
+            if (CaptureSources.isValidPackageName(newPackage)) {
+                viewModel.addCustomPackage(newPackage)
+                newPackage = ""
+            } else packageError = true
         }
+        val canAdd = newPackage.isNotBlank()
+        PulchiTextField(
+            value = newPackage,
+            onValueChange = { newPackage = it.trim(); packageError = false },
+            label = stringResource(R.string.capture_add_app_label),
+            placeholder = stringResource(R.string.capture_add_app_placeholder),
+            isError = packageError,
+            supportingText = if (packageError) stringResource(R.string.capture_add_app_invalid) else null,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { if (canAdd) addPackage() }),
+            trailing = {
+                val addLabel = stringResource(R.string.capture_add_app)
+                androidx.compose.foundation.layout.Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(if (canAdd) colors.accentPrimary else colors.contentTertiary.copy(alpha = 0.18f))
+                        .clickable(
+                            enabled = canAdd,
+                            role = androidx.compose.ui.semantics.Role.Button,
+                            onClickLabel = addLabel
+                        ) { addPackage() }
+                        .semantics { contentDescription = addLabel },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Rounded.Add,
+                        contentDescription = null,
+                        tint = if (canAdd) Color.White else colors.contentTertiary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        )
 
         // Card → wallet
         Text(stringResource(R.string.capture_cards_header), style = MaterialTheme.typography.titleMedium, color = colors.contentPrimary)
         PulchiSurfaceCard(contentPadding = PaddingValues(vertical = 4.dp)) {
             if (state.knownCards.isEmpty()) {
-                PulchiSettingsRow(
-                    title = stringResource(R.string.capture_cards_empty),
-                    icon = Icons.Rounded.CreditCard,
-                    showChevron = false
-                )
+                // A hint, not a title: plain wrapping text (as a row title it was cut at 2 lines).
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Icon(Icons.Rounded.CreditCard, contentDescription = null, tint = colors.accentPrimary, modifier = Modifier.size(22.dp))
+                    Text(
+                        stringResource(R.string.capture_cards_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.contentSecondary
+                    )
+                }
             }
             state.knownCards.forEach { card ->
                 val wallet = settings.cardWallets[card]?.let { id -> state.wallets.firstOrNull { it.id == id } }

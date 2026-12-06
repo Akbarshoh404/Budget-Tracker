@@ -15,11 +15,13 @@ sealed interface LaunchRequest {
     data object Loans : LaunchRequest
     /** Auto-capture "to review" inbox (the "payment captured" notification). */
     data object CaptureInbox : LaunchRequest
+    /** Exchange-rates page (the rates widget). */
+    data object Rates : LaunchRequest
     /** Opens the add sheet; [type] null = the user's default tab. */
     data class QuickAdd(val type: TransactionType?) : LaunchRequest
 
     companion object {
-        /** Notification target extra (values: HOME, BUDGETS, QUICK_ADD, LOANS, CAPTURE_INBOX). Mirrors PulchiNotifications.EXTRA_TARGET. */
+        /** Notification target extra (values: HOME, BUDGETS, QUICK_ADD, LOANS, CAPTURE_INBOX, RATES). Mirrors PulchiNotifications.EXTRA_TARGET. */
         const val EXTRA_TARGET = "extra_notification_target"
         /** Widget / shortcut / tile extra: EXPENSE, INCOME, TRANSFER, LOAN. */
         const val EXTRA_QUICK_ADD_TYPE = "extra_quick_add_type"
@@ -39,6 +41,7 @@ sealed interface LaunchRequest {
                 "BUDGETS" -> Budgets
                 "LOANS" -> Loans
                 "CAPTURE_INBOX" -> CaptureInbox
+                "RATES" -> Rates
                 "QUICK_ADD" -> QuickAdd(TransactionType.EXPENSE)
                 else -> null
             }

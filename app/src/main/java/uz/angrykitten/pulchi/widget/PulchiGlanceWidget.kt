@@ -83,7 +83,9 @@ class PulchiGlanceWidget : GlanceAppWidget() {
                         Spacer(GlanceModifier.height(4.dp))
                         WidgetHero(
                             snap.money(if (isWide) snap.dailySafeMinor else snap.todaySpentMinor),
-                            size = if (isWide) 26.sp else 22.sp
+                            size = if (isWide) 26.sp else 22.sp,
+                            // Room left of the "+" button (padding 2x14dp + button + gap).
+                            fitWidth = size.width - 28.dp - (if (isWide) 40.dp else 32.dp) - 4.dp
                         )
                     }
                     GlassAddButton(context, size = if (isWide) 40.dp else 32.dp)

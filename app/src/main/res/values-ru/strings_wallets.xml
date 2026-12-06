@@ -110,4 +110,16 @@
     <string name="workers_ccy_name_krw">Южнокорейская вона</string>
     <string name="workers_ccy_name_jpy">Японская иена</string>
     <string name="workers_ccy_short_uzs">сум</string>
+
+    <!-- Exchange rates page -->
+    <string name="rates_source">Источник: %1$s</string>
+    <string name="rates_converter_title">Конвертер</string>
+    <string name="rates_amount">Сумма</string>
+    <string name="rates_swap_cd">Поменять валюты местами</string>
+    <string name="rates_pick_from">Конвертировать из</string>
+    <string name="rates_pick_to">Конвертировать в</string>
+    <string name="rates_all_title">Все валюты</string>
+    <string name="rates_base_badge">Основная</string>
+    <string name="rates_unknown">Курс недоступен</string>
+    <string name="rates_change_currency_cd">Сменить валюту: %1$s</string>
 </resources>

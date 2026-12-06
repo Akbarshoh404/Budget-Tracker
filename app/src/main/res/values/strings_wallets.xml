@@ -115,4 +115,16 @@
     <string name="workers_ccy_short_inr" translatable="false">₹</string>
     <string name="workers_ccy_short_krw" translatable="false">₩</string>
     <string name="workers_ccy_short_jpy" translatable="false">¥</string>
+
+    <!-- Exchange rates page -->
+    <string name="rates_source">Source: %1$s</string>
+    <string name="rates_converter_title">Converter</string>
+    <string name="rates_amount">Amount</string>
+    <string name="rates_swap_cd">Swap currencies</string>
+    <string name="rates_pick_from">Convert from</string>
+    <string name="rates_pick_to">Convert to</string>
+    <string name="rates_all_title">All currencies</string>
+    <string name="rates_base_badge">Base</string>
+    <string name="rates_unknown">No rate available</string>
+    <string name="rates_change_currency_cd">Change currency: %1$s</string>
 </resources>

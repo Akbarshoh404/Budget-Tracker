@@ -1,42 +1,57 @@
 package uz.angrykitten.pulchi.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Backspace
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.res.stringResource
-import uz.angrykitten.pulchi.R
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import uz.angrykitten.pulchi.ui.glass.GlassShapes
-import uz.angrykitten.pulchi.ui.glass.glass
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import uz.angrykitten.pulchi.R
+import uz.angrykitten.pulchi.ui.glass.glass
 import uz.angrykitten.pulchi.ui.motion.LocalPulchiHaptics
-import uz.angrykitten.pulchi.ui.theme.InterNumeric
 import uz.angrykitten.pulchi.ui.theme.InterDisplay
 import uz.angrykitten.pulchi.ui.theme.PulchiTheme
 import uz.angrykitten.pulchi.ui.theme.pulchiPressScale
@@ -117,15 +132,22 @@ object CalculatorEvaluator {
 }
 
 /**
- * Calculator keypad on a FIXED 5-column × 4-row grid, so its height never changes:
+ * Calculator keypad: three wide digit columns plus one slim operator rail, on a FIXED
+ * 4-row grid (its height never changes):
  *
- *     7    8    9    ÷    ⌫
- *     4    5    6    ×    =
- *     1    2    3    −    =
- *     000  0    .    +    =
+ *     7    8    9   ┃ ÷ ┃
+ *     4    5    6   ┃ × ┃
+ *     1    2    3   ┃ − ┃
+ *     ·    0    ⌫   ┃ + ┃
+ *                   ┃ = ┃
  *
- * "=" is one tall key; it lights up (accent fill) only while an expression is pending.
- * [allowDecimal] = false (UZS, KRW, JPY …) dims and disables ".".
+ * - Digits are soft, borderless glass keys; the operators share one glass rail so the pad
+ *   reads as "numbers + a tool", not 20 equal boxes.
+ * - The bottom-left key is "." for currencies with decimals and "000" for whole-unit ones
+ *   (UZS, KRW, JPY …) — [allowDecimal] picks which.
+ * - "=" is optional (the amount is evaluated live anyway); it lights up only while an
+ *   expression is pending.
+ * - Holding ⌫ keeps deleting.
  */
 @Composable
 fun PulchiCalculatorKeypad(
@@ -137,151 +159,250 @@ fun PulchiCalculatorKeypad(
     allowDecimal: Boolean = true
 ) {
     val gap = 8.dp
-    val keyHeight = 52.dp
+    val keyHeight = 50.dp
+    val railWeight = 0.78f
+    val smartKey = if (allowDecimal) "." else "000"
     val digitRows = listOf(
         listOf("7", "8", "9"),
         listOf("4", "5", "6"),
         listOf("1", "2", "3"),
-        listOf("000", "0", ".")
+        listOf(smartKey, "0", BACKSPACE)
     )
-    val operators = listOf("÷", "×", "−", "+")
+    val totalHeight = keyHeight * 4 + gap * 3
 
-    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-        val keyWidth = (maxWidth - gap * 4) / 5
-        Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-            // Digits: 3 columns
-            Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-                digitRows.forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                        row.forEach { key ->
-                            val enabled = key != "." || allowDecimal
-                            KeypadButton(
-                                label = key,
-                                isOperator = false,
-                                isEquals = false,
-                                enabled = enabled,
-                                onClick = { onInput(key) },
-                                modifier = Modifier.width(keyWidth).height(keyHeight)
-                            )
+    Row(
+        modifier = modifier.fillMaxWidth().height(totalHeight),
+        horizontalArrangement = Arrangement.spacedBy(gap)
+    ) {
+        Column(
+            modifier = Modifier.weight(3f),
+            verticalArrangement = Arrangement.spacedBy(gap)
+        ) {
+            digitRows.forEach { row ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(keyHeight),
+                    horizontalArrangement = Arrangement.spacedBy(gap)
+                ) {
+                    row.forEach { key ->
+                        val keyModifier = Modifier.weight(1f).fillMaxHeight()
+                        if (key == BACKSPACE) {
+                            BackspaceKey(onBackspace = onBackspace, modifier = keyModifier)
+                        } else {
+                            DigitKey(label = key, onClick = { onInput(key) }, modifier = keyModifier)
                         }
                     }
                 }
             }
-            // Operators
-            Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-                operators.forEach { op ->
-                    KeypadButton(
-                        label = op,
-                        isOperator = true,
-                        isEquals = false,
-                        onClick = { onInput(op) },
-                        modifier = Modifier.width(keyWidth).height(keyHeight)
-                    )
-                }
-            }
-            // Backspace + tall "="
-            Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-                KeypadButton(
-                    label = "⌫",
-                    isOperator = false,
-                    isEquals = false,
-                    onClick = onBackspace,
-                    modifier = Modifier.width(keyWidth).height(keyHeight)
-                )
-                KeypadButton(
-                    label = "=",
-                    isOperator = true,
-                    isEquals = hasPendingExpression,
-                    onClick = onEquals,
-                    modifier = Modifier.width(keyWidth).height(keyHeight * 3 + gap * 2)
-                )
-            }
         }
+        OperatorRail(
+            onInput = onInput,
+            onEquals = onEquals,
+            hasPendingExpression = hasPendingExpression,
+            modifier = Modifier.weight(railWeight).fillMaxHeight()
+        )
     }
 }
 
+private const val BACKSPACE = "⌫"
+
 @Composable
-private fun KeypadButton(
-    label: String,
-    isOperator: Boolean,
-    isEquals: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true
-) {
+private fun keyDescription(label: String): String = when (label) {
+    BACKSPACE -> stringResource(R.string.main_key_backspace)
+    "=" -> stringResource(R.string.main_key_equals)
+    "÷" -> stringResource(R.string.main_key_divide)
+    "×" -> stringResource(R.string.main_key_multiply)
+    "−" -> stringResource(R.string.main_key_minus)
+    "+" -> stringResource(R.string.main_key_plus)
+    else -> label
+}
+
+/** Soft glass digit key: no outline, large numeral, press = sink + brighten. */
+@Composable
+private fun DigitKey(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = PulchiTheme.colors
     val haptics = LocalPulchiHaptics.current
-    val interactionSource = remember { MutableInteractionSource() }
-    val keyDescription = when (label) {
-        "⌫" -> stringResource(R.string.main_key_backspace)
-        "=" -> stringResource(R.string.main_key_equals)
-        "÷" -> stringResource(R.string.main_key_divide)
-        "×" -> stringResource(R.string.main_key_multiply)
-        "−" -> stringResource(R.string.main_key_minus)
-        "+" -> stringResource(R.string.main_key_plus)
-        else -> label
-    }
-
-    val shape = GlassShapes.capsule
-    val fg = when {
-        !enabled -> colors.contentDisabled
-        isEquals -> Color.White
-        isOperator -> colors.accentPrimary
-        else -> colors.contentPrimary
-    }
-
-    val surface = if (isEquals) {
-        Modifier
-            .clip(shape)
-            .background(Brush.verticalGradient(listOf(colors.accentPrimary, colors.accentButtonFill)))
-            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.Transparent)))
-            .border(0.75.dp, Color.White.copy(alpha = 0.4f), shape)
-    } else {
-        Modifier.glass(
-            shape = shape,
-            strong = !isOperator,
-            tint = if (isOperator) colors.accentSubtle else Color.Unspecified,
-            elevation = 0.dp
-        )
-    }
-
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val description = keyDescription(label)
+    val shape = RoundedCornerShape(18.dp)
+    val rest = if (colors.isDark) Color.White.copy(alpha = 0.075f) else Color.White.copy(alpha = 0.62f)
+    val down = if (colors.isDark) Color.White.copy(alpha = 0.16f) else colors.accentSubtle
+    val fill by animateColorAsState(if (pressed) down else rest, tween(if (pressed) 40 else 220), label = "keyFill")
     Box(
         modifier = modifier
-            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-            .pulchiPressScale(interactionSource, 0.93f)
-            .then(surface)
+            .pulchiPressScale(interaction, 0.94f)
             .clip(shape)
-            .semantics {
-                contentDescription = keyDescription
-            }
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                enabled = enabled,
-                role = Role.Button
-            ) {
+            .background(fill)
+            // Hairline top highlight only — reads as glass without boxing every key.
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color.White.copy(alpha = if (colors.isDark) 0.06f else 0.5f), Color.Transparent),
+                    endY = 40f
+                )
+            )
+            .semantics { contentDescription = description }
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button) {
                 haptics.tick()
                 onClick()
             },
         contentAlignment = Alignment.Center
     ) {
-        if (label == "⌫") {
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.Backspace,
-                contentDescription = null,
-                tint = colors.contentPrimary,
-                modifier = Modifier.size(20.dp)
-            )
-        } else {
-            Text(
-                text = label,
-                fontFamily = InterDisplay,
-                fontSize = if (label.length > 1) 17.sp else 20.sp,
-                fontWeight = FontWeight.Medium,
-                color = fg,
-                maxLines = 1,
-                softWrap = false
+        Text(
+            text = label,
+            fontFamily = InterDisplay,
+            fontSize = if (label.length > 1) 19.sp else 25.sp,
+            fontWeight = if (label.length > 1) FontWeight.SemiBold else FontWeight.Medium,
+            color = colors.contentPrimary,
+            maxLines = 1,
+            softWrap = false
+        )
+    }
+}
+
+/** Backspace: no fill, just the glyph; holding it repeats (like a phone keyboard). */
+@Composable
+private fun BackspaceKey(onBackspace: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = PulchiTheme.colors
+    val haptics = LocalPulchiHaptics.current
+    val description = keyDescription(BACKSPACE)
+    val latest by rememberUpdatedState(onBackspace)
+    var pressed by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(if (pressed) 0.88f else 1f, tween(120), label = "bkScale")
+    val shape = RoundedCornerShape(18.dp)
+    val fill by animateColorAsState(
+        if (pressed) colors.contentPrimary.copy(alpha = 0.08f) else Color.Transparent,
+        tween(140),
+        label = "bkFill"
+    )
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(fill)
+            .semantics {
+                contentDescription = description
+                role = Role.Button
+                onClick { latest(); true }
+            }
+            .pointerInput(Unit) {
+                coroutineScope {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false)
+                        pressed = true
+                        haptics.tick()
+                        latest()
+                        // Hold: after a beat, keep deleting until the finger lifts.
+                        val repeatJob = launch {
+                            delay(380)
+                            while (true) {
+                                latest()
+                                delay(70)
+                            }
+                        }
+                        waitForUpOrCancellation()
+                        repeatJob.cancel()
+                        pressed = false
+                    }
+                }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.Backspace,
+            contentDescription = null,
+            tint = colors.contentPrimary,
+            modifier = Modifier.size(24.dp).graphicsLayer { scaleX = scale; scaleY = scale }
+        )
+    }
+}
+
+/** One glass capsule holding ÷ × − + =; "=" fills with the accent only while it would do something. */
+@Composable
+private fun OperatorRail(
+    onInput: (String) -> Unit,
+    onEquals: () -> Unit,
+    hasPendingExpression: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val colors = PulchiTheme.colors
+    val shape = RoundedCornerShape(22.dp)
+    Column(
+        modifier = modifier
+            .glass(shape = shape, strong = false, tint = colors.accentSubtle, elevation = 0.dp)
+            .clip(shape)
+            .padding(4.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        listOf("÷", "×", "−", "+").forEach { op ->
+            RailKey(
+                label = op,
+                highlighted = false,
+                enabled = true,
+                onClick = { onInput(op) },
+                modifier = Modifier.weight(1f).fillMaxWidth()
             )
         }
+        RailKey(
+            label = "=",
+            highlighted = hasPendingExpression,
+            enabled = hasPendingExpression,
+            onClick = onEquals,
+            modifier = Modifier.weight(1f).fillMaxWidth()
+        )
+    }
+}
+
+@Composable
+private fun RailKey(
+    label: String,
+    highlighted: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = PulchiTheme.colors
+    val haptics = LocalPulchiHaptics.current
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val description = keyDescription(label)
+    val shape = RoundedCornerShape(16.dp)
+    val bg by animateColorAsState(
+        when {
+            highlighted -> colors.accentPrimary
+            pressed -> colors.accentPrimary.copy(alpha = 0.16f)
+            else -> Color.Transparent
+        },
+        tween(if (pressed) 40 else 200),
+        label = "railBg"
+    )
+    val fg by animateColorAsState(
+        when {
+            highlighted -> Color.White
+            !enabled -> colors.accentPrimary.copy(alpha = 0.35f)
+            else -> colors.accentPrimary
+        },
+        tween(200),
+        label = "railFg"
+    )
+    Box(
+        modifier = modifier
+            .pulchiPressScale(interaction, 0.9f)
+            .clip(shape)
+            .background(bg)
+            .semantics { contentDescription = description }
+            .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button) {
+                haptics.tick()
+                onClick()
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            fontFamily = InterDisplay,
+            fontSize = 26.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = fg,
+            maxLines = 1,
+            softWrap = false
+        )
     }
 }

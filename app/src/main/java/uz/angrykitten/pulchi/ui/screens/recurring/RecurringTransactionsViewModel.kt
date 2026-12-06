@@ -26,14 +26,14 @@ data class RecurringUiState(
     val currencySymbol: String = "$",
     val wallets: List<Wallet> = emptyList(),
     val privacyMasked: Boolean = false,
-    /** Live rates/wallets; each item's amount is in its wallet's currency (see [currencyOf]). */
+    /** Live rates/wallets; each item's amount is in its own currency (see [currencyOf]). */
     val fx: CurrencySnapshot? = null,
     /** Active recurring expenses converted to the base currency. */
     val outflowBaseMinor: Long = 0L,
     val activeCount: Int = 0
 ) {
-    /** Currency an item's amount is stored in: its wallet's (no wallet = base). */
-    fun currencyOf(r: RecurringTransaction): String = fx?.let { recurringCurrency(r, it) } ?: currencySymbol
+    /** Currency an item's amount is in: its own, else its wallet's (no wallet = base). */
+    fun currencyOf(r: RecurringTransaction): String = fx?.let { recurringCurrency(r, it) } ?: r.currency ?: currencySymbol
 }
 
 @HiltViewModel

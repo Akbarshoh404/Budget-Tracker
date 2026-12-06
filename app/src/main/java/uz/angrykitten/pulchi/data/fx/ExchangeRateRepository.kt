@@ -111,6 +111,12 @@ class ExchangeRateRepository @Inject constructor(
 
     fun rate(fromSymbol: String, toSymbol: String): Double? = _table.value.rate(fromSymbol, toSymbol)
 
+    /** The current table once the saved rates have been read (workers started cold use this). */
+    suspend fun loadedTable(): RateTable {
+        loaded.await()
+        return _table.value
+    }
+
     fun convert(minor: Long, fromSymbol: String, toSymbol: String): Long =
         _table.value.convert(minor, fromSymbol, toSymbol)
 

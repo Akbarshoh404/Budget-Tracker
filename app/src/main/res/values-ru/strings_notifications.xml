@@ -30,7 +30,7 @@
     <string name="rem_ask_before_posting_all_on">Включено для всех платежей в настройках</string>
 
     <!-- Reminder settings rows -->
-    <string name="rem_setting_ask_all">Спрашивать перед записью регулярных платежей</string>
+    <string name="rem_setting_ask_all">Подтверждать регулярные платежи</string>
     <string name="rem_setting_ask_all_sub">Уведомление «Оплачено / Пропустить / Позже» в день платежа</string>
     <string name="rem_setting_loans">Напоминания о долгах</string>
     <string name="rem_setting_loans_sub">Когда срок долга завтра или уже прошёл</string>

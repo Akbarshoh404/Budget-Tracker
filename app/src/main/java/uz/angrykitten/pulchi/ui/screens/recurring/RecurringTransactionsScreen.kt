@@ -100,6 +100,11 @@ import uz.angrykitten.pulchi.ui.components.PulchiSurfaceCard
 import uz.angrykitten.pulchi.ui.theme.PulchiTheme
 import uz.angrykitten.pulchi.ui.util.formatShortDate
 import uz.angrykitten.pulchi.ui.screens.goals.approxInBase
+import uz.angrykitten.pulchi.ui.screens.goals.recurringBaseMinor
+import uz.angrykitten.pulchi.data.fx.CurrencySnapshot
+import uz.angrykitten.pulchi.ui.screens.transactions.entry.CurrencyPickerDialog
+import uz.angrykitten.pulchi.ui.screens.transactions.entry.EntryCurrencyPill
+import uz.angrykitten.pulchi.ui.screens.transactions.entry.currencyLabel
 import java.util.Calendar
 
 @StringRes
@@ -188,7 +193,7 @@ fun RecurringTransactionsScreen(
                             category = category,
                             currencySymbol = itemCurrency,
                             approxBase = uiState.fx?.let {
-                                approxInBase(item.amountMinor, itemCurrency, uiState.currencySymbol, it.toBaseMinor(item.amountMinor, item.walletId))
+                                approxInBase(item.amountMinor, itemCurrency, uiState.currencySymbol, recurringBaseMinor(item, it))
                             },
                             privacyMasked = uiState.privacyMasked,
                             onPauseToggle = { viewModel.togglePause(item) },
@@ -208,6 +213,7 @@ fun RecurringTransactionsScreen(
             categories = uiState.categories,
             wallets = uiState.wallets,
             currencySymbol = uiState.currencySymbol,
+            fx = uiState.fx,
             onDismiss = { showSheet = false; editingItem = null },
             onSave = { recurring ->
                 if (editingItem != null) viewModel.updateRecurring(recurring)
@@ -247,7 +253,7 @@ internal fun RecurringItemCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     privacyMasked: Boolean = false,
-    /** "≈ 127,000 so'm" when the item's wallet currency differs from the base currency. */
+    /** "≈ 127,000 so'm" when the item's currency differs from the base currency. */
     approxBase: String? = null
 ) {
     val colors = PulchiTheme.colors
@@ -366,7 +372,9 @@ internal fun AddEditRecurringSheet(
     askFirst: Boolean = false,
     /** The global "ask for every recurring payment" setting is on (the per-rule switch is moot). */
     askFirstForAll: Boolean = false,
-    onSaveWithAskFirst: ((RecurringTransaction, Boolean) -> Unit)? = null
+    onSaveWithAskFirst: ((RecurringTransaction, Boolean) -> Unit)? = null,
+    /** Live rates for the "≈ in wallet currency" hint; null hides it. */
+    fx: CurrencySnapshot? = null
 ) {
     val colors = PulchiTheme.colors
     val incomeLabel = stringResource(R.string.set_type_income)
@@ -376,6 +384,9 @@ internal fun AddEditRecurringSheet(
     var amountText by remember { mutableStateOf(item?.money?.toInputString() ?: "") }
     var selectedCategoryId by remember { mutableStateOf(item?.categoryId) }
     var walletId by remember { mutableStateOf(item?.walletId) }
+    // Currency the amount is typed in; null = the selected wallet's (stored as null too).
+    var ruleCurrency by remember { mutableStateOf(item?.currency) }
+    var showCurrencyPicker by remember { mutableStateOf(false) }
     var frequency by remember { mutableStateOf(item?.frequency ?: RecurringFrequency.MONTHLY) }
     val noon = remember {
         Calendar.getInstance().apply {
@@ -392,8 +403,18 @@ internal fun AddEditRecurringSheet(
 
     val filteredCategories = categories.filter { it.type == txType }
     val amountMinor = parseAmountMinor(amountText)
-    // The amount is stored in the chosen wallet's currency (no wallet = base); the prefix says so.
-    val amountCurrency = wallets.firstOrNull { it.id == walletId }?.currency ?: currencySymbol
+    // The amount is in [ruleCurrency], else the chosen wallet's currency (no wallet = base).
+    fun walletCurrencyOf(id: Long?) = wallets.firstOrNull { it.id == id }?.currency ?: currencySymbol
+    val walletCurrency = walletCurrencyOf(walletId)
+    val amountCurrency = ruleCurrency ?: walletCurrency
+    val converting = amountCurrency != walletCurrency
+    fun selectWallet(id: Long?) {
+        if (id == walletId) return
+        // Editing: keep what the amount meant (100 $ stays 100 $ in a UZS wallet, posted converted).
+        if (item != null && ruleCurrency == null && amountText.isNotEmpty()) ruleCurrency = walletCurrency
+        walletId = id
+        if (ruleCurrency == walletCurrencyOf(id)) ruleCurrency = null
+    }
     val isValid = amountMinor > 0L && selectedCategoryId != null
 
     PulchiBottomSheet(onDismissRequest = onDismiss) {
@@ -432,8 +453,25 @@ internal fun AddEditRecurringSheet(
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 visualTransformation = ThousandsSeparatorTransformation,
+                trailing = {
+                    EntryCurrencyPill(
+                        symbol = amountCurrency,
+                        highlighted = converting,
+                        onClick = { showCurrencyPicker = true }
+                    )
+                },
                 modifier = Modifier.fillMaxWidth()
             )
+            if (converting && amountMinor > 0L && fx != null) {
+                Text(
+                    text = stringResource(
+                        R.string.fx_converted_preview,
+                        MoneyFormatter.format(Money(fx.convertMinor(amountMinor, amountCurrency, walletCurrency)), walletCurrency)
+                    ) + " · " + stringResource(R.string.fx_entry_wallet_hint, currencyLabel(walletCurrency)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.contentTertiary
+                )
+            }
 
             PulchiTextField(
                 value = note,
@@ -463,7 +501,7 @@ internal fun AddEditRecurringSheet(
                         PulchiChip(
                             label = stringResource(R.string.rec_default_wallet),
                             selected = walletId == null,
-                            onClick = { walletId = null }
+                            onClick = { selectWallet(null) }
                         )
                     }
                     items(wallets, key = { "w_${it.id}" }) { w ->
@@ -471,7 +509,7 @@ internal fun AddEditRecurringSheet(
                             label = displayName(w),
                             selected = walletId == w.id,
                             leadingIcon = PulchiIconMapper.walletIcon(w),
-                            onClick = { walletId = w.id }
+                            onClick = { selectWallet(w.id) }
                         )
                     }
                 }
@@ -567,7 +605,8 @@ internal fun AddEditRecurringSheet(
                             startDate = startDateMillis,
                             nextDue = if (item != null) nextDueMillis else startDateMillis.coerceAtLeast(now),
                             note = note.trim(),
-                            isPaused = !active
+                            isPaused = !active,
+                            currency = ruleCurrency?.takeIf { it != walletCurrency }
                         )
                     )
                 },
@@ -585,6 +624,20 @@ internal fun AddEditRecurringSheet(
                 )
             }
         }
+    }
+
+    if (showCurrencyPicker) {
+        CurrencyPickerDialog(
+            selected = amountCurrency,
+            anchor = walletCurrency,
+            base = fx?.baseCurrency ?: currencySymbol,
+            message = stringResource(R.string.fx_entry_wallet_hint, currencyLabel(walletCurrency)),
+            onPick = { sym ->
+                ruleCurrency = sym.takeIf { it != walletCurrency }
+                showCurrencyPicker = false
+            },
+            onDismiss = { showCurrencyPicker = false }
+        )
     }
 
     pickingDate?.let { field ->

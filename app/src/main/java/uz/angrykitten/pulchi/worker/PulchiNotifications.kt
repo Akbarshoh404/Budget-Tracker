@@ -30,7 +30,7 @@ object PulchiNotifications {
     const val ID_BUDGET_OVERALL = 19_999
 
     /** Where a notification tap should land. Extend with more targets as screens gain deep links. */
-    enum class Target { HOME, BUDGETS, QUICK_ADD, LOANS, CAPTURE_INBOX }
+    enum class Target { HOME, BUDGETS, QUICK_ADD, LOANS, CAPTURE_INBOX, RATES }
 
     /** Extra carrying [Target.name] on the launch intent, for MainActivity to route on later. */
     const val EXTRA_TARGET = "extra_notification_target"

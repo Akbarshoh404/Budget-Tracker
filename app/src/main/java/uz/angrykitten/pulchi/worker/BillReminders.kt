@@ -18,11 +18,11 @@ import dagger.assisted.AssistedInject
 import kotlinx.coroutines.flow.first
 import uz.angrykitten.pulchi.R
 import uz.angrykitten.pulchi.data.datastore.UserPreferences
+import uz.angrykitten.pulchi.data.fx.ExchangeRateRepository
 import uz.angrykitten.pulchi.data.local.AppDatabase
 import uz.angrykitten.pulchi.domain.model.Money
 import uz.angrykitten.pulchi.domain.model.MoneyFormatter
 import uz.angrykitten.pulchi.domain.model.RecurringTransaction
-import uz.angrykitten.pulchi.domain.model.Transaction
 import uz.angrykitten.pulchi.ui.util.defaultNameRes
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -56,7 +56,11 @@ enum class BillAction { PAID, SKIP, LATER, REMIND }
  * Room transaction and only acts when the rule's current occurrence is still [occurrenceMs]
  * — so pressing Paid twice (or Paid after Skip) inserts at most once.
  */
-class BillActions(private val db: AppDatabase) {
+class BillActions(
+    private val db: AppDatabase,
+    /** Converts a rule in another currency into its wallet's (see [RecurringPoster]). */
+    private val poster: RecurringPoster = RecurringPoster(db)
+) {
 
     private suspend fun rule(ruleId: Long): RecurringTransaction? =
         db.recurringTransactionDao().getAllOnce().firstOrNull { it.id == ruleId }
@@ -99,16 +103,7 @@ class BillActions(private val db: AppDatabase) {
             if (RecurringSchedule.dayKey(occ) != RecurringSchedule.dayKey(occurrenceMs)) return@withTransaction false
             if (RecurringSchedule.isPastEnd(occ, r.endDate)) return@withTransaction false
             if (insert) {
-                db.transactionDao().insert(
-                    Transaction(
-                        amountMinor = r.amountMinor,
-                        type = r.type,
-                        categoryId = r.categoryId,
-                        note = r.note,
-                        date = occ,
-                        walletId = r.walletId
-                    )
-                )
+                db.transactionDao().insert(poster.transaction(r, occ))
             }
             val next = RecurringSchedule.occurrence(r.startDate, r.frequency, n + 1)
             if (RecurringSchedule.isPastEnd(next, r.endDate)) dao.delete(r) else dao.update(r.copy(nextDue = next))
@@ -128,8 +123,9 @@ class BillNotifier(private val context: Context, private val db: AppDatabase, pr
         return (if (cat.isDefault) defaultNameRes(cat.name) else null)?.let { context.getString(it) } ?: cat.name
     }
 
+    /** The rule's amount in its own currency (null = its wallet's, no wallet = base). */
     private suspend fun amount(rule: RecurringTransaction): String {
-        val currency = rule.walletId?.let { db.walletDao().getById(it)?.currency } ?: baseCurrency
+        val currency = rule.currency ?: rule.walletId?.let { db.walletDao().getById(it)?.currency } ?: baseCurrency
         return MoneyFormatter.format(Money(rule.amountMinor), currency)
     }
 
@@ -208,7 +204,8 @@ class BillActionWorker @AssistedInject constructor(
     @Assisted context: Context,
     @Assisted params: WorkerParameters,
     private val db: AppDatabase,
-    private val prefs: UserPreferences
+    private val prefs: UserPreferences,
+    private val exchangeRates: ExchangeRateRepository
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
@@ -216,7 +213,7 @@ class BillActionWorker @AssistedInject constructor(
         val occurrence = inputData.getLong(KEY_OCC, 0L)
         val action = inputData.getString(KEY_ACTION)?.let { n -> BillAction.entries.firstOrNull { it.name == n } }
             ?: return Result.success()
-        val actions = BillActions(db)
+        val actions = BillActions(db, RecurringPoster(db, exchangeRates.loadedTable(), prefs.currencySymbol.first()))
         val now = System.currentTimeMillis()
         when (action) {
             BillAction.PAID -> actions.markPaid(ruleId, occurrence)

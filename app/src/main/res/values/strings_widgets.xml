@@ -25,4 +25,13 @@
         <item quantity="one">%d day left</item>
         <item quantity="other">%d days left</item>
     </plurals>
+    <!-- Exchange-rates widget -->
+    <string name="w_rates_title">Exchange rates</string>
+    <string name="w_rates_base">Base · %1$s</string>
+    <string name="w_rates_updated">Updated %1$s</string>
+    <string name="w_rates_offline">Offline · saved %1$s</string>
+    <string name="w_rates_builtin">Built-in rates</string>
+    <string name="w_rates_updating">Updating…</string>
+    <string name="w_rates_refresh_cd">Refresh exchange rates</string>
+    <string name="w_desc_rates">Key exchange rates against your base currency, with a refresh button</string>
 </resources>

@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceModifier
+import androidx.glance.ColorFilter
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.action.Action
@@ -72,8 +73,9 @@ internal const val WIDGET_MASK = "•••"
 /** Liquid-glass palette for widgets: dark text on light glass, white text on dark glass. */
 internal object WidgetColors {
     val textPrimary: ColorProvider = dayNight(day = Color(0xFF14141D), night = Color(0xFFF7F7FB))
-    val textSecondary: ColorProvider = dayNight(day = Color(0xFF55556A), night = Color(0xB3FFFFFF))
-    val textTertiary: ColorProvider = dayNight(day = Color(0xFF8A8AA0), night = Color(0x80FFFFFF))
+    // Glass is translucent now, so secondary/tertiary stay strong enough over any wallpaper.
+    val textSecondary: ColorProvider = dayNight(day = Color(0xFF474759), night = Color(0xD1FFFFFF))
+    val textTertiary: ColorProvider = dayNight(day = Color(0xFF63637A), night = Color(0xA6FFFFFF))
     val accent: ColorProvider = dayNight(day = Color(0xFF6753E0), night = Color(0xFF8B78FF))
     val income: ColorProvider = dayNight(day = Color(0xFF12945F), night = Color(0xFF3DDC97))
     val expense: ColorProvider = dayNight(day = Color(0xFFD64545), night = Color(0xFFFF8080))
@@ -227,6 +229,35 @@ internal fun GlassWidgetSurface(
 internal fun GlanceModifier.glassPanel(): GlanceModifier =
     this.background(ImageProvider(R.drawable.widget_glass_panel)).cornerRadius(16.dp)
 
+/** Frosted glass capsule for chips and stat pills; [height] sets the fully rounded radius. */
+internal fun GlanceModifier.glassPill(height: Dp = 28.dp): GlanceModifier =
+    this.background(ImageProvider(R.drawable.widget_glass_pill)).cornerRadius(height / 2)
+
+/** Round frosted glass icon button (e.g. refresh), icon tinted with the accent. */
+@Composable
+internal fun GlassIconButton(
+    icon: Int,
+    contentDescription: String,
+    onClick: Action,
+    size: Dp = 32.dp
+) {
+    Box(
+        modifier = GlanceModifier
+            .size(size)
+            .background(ImageProvider(R.drawable.widget_glass_circle))
+            .cornerRadius(size / 2)
+            .clickable(onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Image(
+            provider = ImageProvider(icon),
+            contentDescription = contentDescription,
+            colorFilter = ColorFilter.tint(WidgetColors.accent),
+            modifier = GlanceModifier.size(size * 0.55f)
+        )
+    }
+}
+
 /** Round violet "+" button that opens the add sheet. */
 @Composable
 internal fun GlassAddButton(context: Context, size: Dp = 36.dp, type: TransactionType = TransactionType.EXPENSE) {
@@ -255,11 +286,21 @@ internal fun WidgetLabel(text: String, color: ColorProvider = WidgetColors.textS
     )
 }
 
+/**
+ * Big bold amount. Pass [fitWidth] (the room it has) to shrink long amounts instead of
+ * letting Glance ellipsize them.
+ */
 @Composable
-internal fun WidgetHero(text: String, size: TextUnit = 24.sp, color: ColorProvider = WidgetColors.textPrimary) {
+internal fun WidgetHero(
+    text: String,
+    size: TextUnit = 24.sp,
+    color: ColorProvider = WidgetColors.textPrimary,
+    fitWidth: Dp? = null
+) {
+    val fontSize = if (fitWidth != null) WidgetFormat.fitTextSp(text, size.value, fitWidth.value).sp else size
     Text(
         text = text,
-        style = TextStyle(color = color, fontSize = size, fontWeight = FontWeight.Bold),
+        style = TextStyle(color = color, fontSize = fontSize, fontWeight = FontWeight.Bold),
         maxLines = 1
     )
 }
@@ -279,6 +320,7 @@ object PulchiWidgets {
         runCatching { MonthGlanceWidget().updateAll(app) }
         runCatching { RecentGlanceWidget().updateAll(app) }
         runCatching { QuickAddGlanceWidget().updateAll(app) }
+        runCatching { RatesGlanceWidget().updateAll(app) }
     }
 
     /**
@@ -307,6 +349,19 @@ object PulchiWidgets {
             )
                 .debounce(600L)
                 .collectLatest { refreshAll(app) }
+        }
+        // The rates widget also shows refresh progress / connectivity, which the money
+        // widgets don't care about, so it gets its own lighter observer.
+        val fx = EntryPointAccessors.fromApplication(app, RatesWidgetEntryPoint::class.java).exchangeRates()
+        scope.launch {
+            merge(
+                fx.table.map { },
+                fx.status.map { },
+                fx.online.map { },
+                ep.userPreferences().currencySymbol.map { }
+            )
+                .debounce(400L)
+                .collectLatest { runCatching { RatesGlanceWidget().updateAll(app) } }
         }
     }
 }

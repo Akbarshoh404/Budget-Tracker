@@ -85,7 +85,8 @@ class BackupRoundTripTest {
         db.savingsGoalDao().insert(SavingsGoal(id = 1, name = "Car", icon = "car", targetAmountMinor = 10_000_00, savedAmountMinor = 5_00, deadline = 99, colorHex = "#777777", celebratedMask = 3, currency = "$", linkedWalletId = 2))
         db.savingsGoalDao().insert(SavingsGoal(id = 2, name = "Phone", targetAmountMinor = 5_000_000_00, savedAmountMinor = 1_00, currency = "UZS"))
         db.debtDao().insert(Debt(id = 1, name = "Ali", totalAmountMinor = 300_00, remainingAmountMinor = 200_00, interestRate = 1.5, dueDate = 77, colorHex = "#888888", direction = DebtDirection.OWED_TO_ME, currency = "UZS"))
-        db.recurringTransactionDao().insert(RecurringTransaction(id = 1, categoryId = 2, amountMinor = 1_000_00, type = TransactionType.INCOME, walletId = 2, frequency = RecurringFrequency.MONTHLY, startDate = 1, endDate = 5, nextDue = 3, note = "pay", isPaused = true))
+        db.recurringTransactionDao().insert(RecurringTransaction(id = 1, categoryId = 2, amountMinor = 1_000_00, type = TransactionType.INCOME, walletId = 2, frequency = RecurringFrequency.MONTHLY, startDate = 1, endDate = 5, nextDue = 3, note = "pay", isPaused = true, currency = "UZS"))
+        db.recurringTransactionDao().insert(RecurringTransaction(id = 2, categoryId = 1, amountMinor = 9_99, type = TransactionType.EXPENSE, walletId = 1, frequency = RecurringFrequency.WEEKLY, startDate = 1, nextDue = 2))
         db.transactionTemplateDao().insert(TransactionTemplate(id = 1, name = "Coffee", amountMinor = 25_000_00, categoryId = 1, type = TransactionType.EXPENSE, note = "c", walletId = 1))
         db.loanContactDao().insert(LoanContact(id = 1, name = "Ali", nameKey = "ali", phone = "+998", note = "n", createdAt = 5))
         db.loanEventDao().insert(LoanEvent(id = 1, personKey = "ali", debtId = 1, kind = LoanEventKind.LENT, amountMinor = 300_00, date = 1, note = "x", currency = "UZS", walletId = 1))
@@ -184,6 +185,10 @@ class BackupRoundTripTest {
                 JSONObject().put("id", 1).put("name", "Ali").put("totalAmountMinor", 100).put("remainingAmountMinor", 40)
                     .put("dueDate", JSONObject.NULL).put("direction", "OWED_TO_ME")
             ))
+            put("recurring", JSONArray().put(
+                JSONObject().put("id", 1).put("categoryId", 1).put("amountMinor", 700).put("type", "EXPENSE")
+                    .put("walletId", 1).put("frequency", "MONTHLY").put("startDate", 1).put("nextDue", 2)
+            ))
         }
         PulchiBackupManager(BackupRepository.from(target), prefs).restoreFromBytes(zip(root.toString()), replaceExisting = true)
 
@@ -193,6 +198,20 @@ class BackupRoundTripTest {
         assertEquals("UZS", target.debtDao().getAllOnce().single().currency) // legacy rows get the base
         assertEquals(2, target.loanEventDao().getAll().size) // backfilled LENT + RECEIVED
         assertEquals("UZS", prefs.currencySymbol.first()) // no settings block → untouched
+        val rule = target.recurringTransactionDao().getAllOnce().single()
+        assertEquals(700L, rule.amountMinor)
+        assertEquals(null, rule.currency) // no rule currency in old backups = the wallet's
+    }
+
+    @Test
+    fun `recurring rule currency survives a backup round trip`(): Unit = runBlocking {
+        seed(source)
+        prefs.setCurrencySymbol("UZS")
+        val (bytes, _) = PulchiBackupManager(BackupRepository.from(source), prefs).exportToBytes()
+        PulchiBackupManager(BackupRepository.from(target), prefs).restoreFromBytes(bytes, replaceExisting = true)
+        val rules = target.recurringTransactionDao().getAllOnce().associateBy { it.id }
+        assertEquals("UZS", rules.getValue(1).currency)
+        assertEquals(null, rules.getValue(2).currency)
     }
 
     @Test

@@ -363,13 +363,13 @@ fun GoalsScreen(
                                 Box(pulchiAnimateItem().pulchiStaggerIn(4 + uiState.recurring.indexOf(r), playIntro)) {
                                     val cat = uiState.categories.find { it.id == r.categoryId }
                                     val fx = uiState.fx
-                                    // Each item in its wallet's currency; "≈ base" when that differs.
+                                    // Each item in its own currency; "≈ base" when that differs.
                                     val itemCurrency = fx?.let { recurringCurrency(r, it) } ?: base
                                     RecurringItemCard(
                                         item = r,
                                         category = cat,
                                         currencySymbol = itemCurrency,
-                                        approxBase = fx?.let { approxInBase(r.amountMinor, itemCurrency, base, it.toBaseMinor(r.amountMinor, r.walletId)) },
+                                        approxBase = fx?.let { approxInBase(r.amountMinor, itemCurrency, base, recurringBaseMinor(r, it)) },
                                         privacyMasked = uiState.privacyMasked,
                                         onPauseToggle = { viewModel.togglePauseRecurring(r) },
                                         onSkipNext = { viewModel.skipNextOccurrence(r) },
@@ -501,6 +501,7 @@ fun GoalsScreen(
             categories = uiState.categories,
             wallets = uiState.wallets,
             currencySymbol = uiState.currencySymbol,
+            fx = uiState.fx,
             onDismiss = { editingRecurring = null },
             onSave = { updated ->
                 viewModel.updateRecurring(updated)

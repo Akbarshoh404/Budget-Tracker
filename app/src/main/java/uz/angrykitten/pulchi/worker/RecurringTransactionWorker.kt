@@ -9,11 +9,14 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.flow.first
 import uz.angrykitten.pulchi.data.datastore.UserPreferences
+import uz.angrykitten.pulchi.data.fx.ExchangeRateRepository
+import uz.angrykitten.pulchi.data.fx.RateTable
 import uz.angrykitten.pulchi.data.local.AppDatabase
 import uz.angrykitten.pulchi.domain.model.RecurringFrequency
 import uz.angrykitten.pulchi.domain.model.RecurringTransaction
 import uz.angrykitten.pulchi.domain.model.Transaction
 import java.util.Calendar
+import kotlin.math.roundToLong
 
 /**
  * Pure date math for recurring rules. Occurrence n is ALWAYS computed from the rule's start
@@ -84,12 +87,72 @@ object RecurringSchedule {
     private const val DAY_MS = 24L * 60 * 60 * 1000
 }
 
+/** What one posting of a rule writes: the wallet amount plus the rule amount when it was converted. */
+data class RecurringPostAmount(val walletMinor: Long, val originalMinor: Long?, val originalCurrency: String?)
+
+/**
+ * Turns a rule occurrence into a [Transaction] in the wallet's currency, the same way the add
+ * sheet does for an amount typed in another currency: [Transaction.amountMinor] is the converted
+ * wallet amount and the rule amount / currency go to originalAmountMinor / originalCurrency.
+ *
+ * Rate: [table] (the live, last downloaded rates), else the bundled table. A rule in the wallet's
+ * own currency (or a legacy rule, currency = null) is never converted. Never throws and never
+ * skips: with no rate at all (unknown currency) the amount is posted 1:1 and the original amount /
+ * currency are still recorded, so the row shows what happened.
+ *
+ * [baseCurrency] is the currency of rules without a wallet (null = treat as the rule's own).
+ */
+class RecurringPoster(
+    private val db: AppDatabase,
+    private val table: RateTable = RateTable.Bundled,
+    private val baseCurrency: String? = null
+) {
+    private val walletCurrencies = HashMap<Long, String?>()
+
+    suspend fun walletCurrency(rule: RecurringTransaction): String? {
+        val id = rule.walletId ?: return baseCurrency
+        return walletCurrencies.getOrPut(id) { db.walletDao().getById(id)?.currency } ?: baseCurrency
+    }
+
+    suspend fun transaction(rule: RecurringTransaction, occurrenceMs: Long): Transaction =
+        transaction(rule, occurrenceMs, postAmount(rule, walletCurrency(rule), table))
+
+    companion object {
+        fun postAmount(rule: RecurringTransaction, walletCurrency: String?, table: RateTable): RecurringPostAmount {
+            val cur = rule.currency
+            if (cur == null || walletCurrency == null || cur == walletCurrency) {
+                return RecurringPostAmount(rule.amountMinor, null, null)
+            }
+            val rate = table.rate(cur, walletCurrency)?.takeIf(::usable)
+                ?: RateTable.Bundled.rate(cur, walletCurrency)?.takeIf(::usable)
+            val walletMinor = if (rate != null) (rule.amountMinor * rate).roundToLong() else rule.amountMinor
+            return RecurringPostAmount(walletMinor, rule.amountMinor, cur)
+        }
+
+        fun transaction(rule: RecurringTransaction, occurrenceMs: Long, amount: RecurringPostAmount) = Transaction(
+            amountMinor = amount.walletMinor,
+            type = rule.type,
+            categoryId = rule.categoryId,
+            note = rule.note,
+            date = occurrenceMs,
+            walletId = rule.walletId,
+            originalAmountMinor = amount.originalMinor,
+            originalCurrency = amount.originalCurrency
+        )
+
+        private fun usable(r: Double) = r > 0.0 && !r.isNaN() && !r.isInfinite()
+    }
+}
+
 /**
  * Posts every missed occurrence of every due rule. Each occurrence's insert and the rule's
  * nextDue update are committed in one Room transaction, so a run killed half-way resumes
  * exactly where it stopped without duplicating transactions.
  */
-class RecurringCatchUp(private val db: AppDatabase) {
+class RecurringCatchUp(
+    private val db: AppDatabase,
+    private val poster: RecurringPoster = RecurringPoster(db)
+) {
 
     /** Returns the number of transactions inserted. */
     suspend fun run(nowMs: Long = System.currentTimeMillis(), asksFirst: (Long) -> Boolean = { false }): Int =
@@ -109,7 +172,7 @@ class RecurringCatchUp(private val db: AppDatabase) {
         }
         val pending = recurringDao.getDue(BillSchedule.endOfDay(nowMs))
             .filter { asksFirst(it.id) }
-            .mapNotNull { BillActions(db).pendingOf(it, nowMs) }
+            .mapNotNull { BillActions(db, poster).pendingOf(it, nowMs) }
         return CatchUpResult(inserted, pending)
     }
 
@@ -129,16 +192,7 @@ class RecurringCatchUp(private val db: AppDatabase) {
             val next = RecurringSchedule.occurrence(rule.startDate, rule.frequency, n + 1)
             val updated = current.copy(nextDue = next)
             db.withTransaction {
-                txDao.insert(
-                    Transaction(
-                        amountMinor = rule.amountMinor,
-                        type = rule.type,
-                        categoryId = rule.categoryId,
-                        note = rule.note,
-                        date = occ,
-                        walletId = rule.walletId
-                    )
-                )
+                txDao.insert(poster.transaction(rule, occ))
                 if (RecurringSchedule.isPastEnd(next, rule.endDate)) {
                     recurringDao.delete(current)
                 } else {
@@ -163,17 +217,19 @@ class RecurringTransactionWorker @AssistedInject constructor(
     @Assisted params: WorkerParameters,
     private val db: AppDatabase,
     private val reminderSettings: ReminderSettings,
-    private val prefs: UserPreferences
+    private val prefs: UserPreferences,
+    private val exchangeRates: ExchangeRateRepository
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
         val settings = reminderSettings.current()
-        val result = RecurringCatchUp(db).runAll(asksFirst = settings::asksFirst)
+        val poster = RecurringPoster(db, exchangeRates.loadedTable(), prefs.currencySymbol.first())
+        val result = RecurringCatchUp(db, poster).runAll(asksFirst = settings::asksFirst)
         if (WorkScheduler.hasNotificationPermission(applicationContext)) {
             val notifier = BillNotifier(applicationContext, db, prefs.currencySymbol.first())
             result.pending.forEach { notifier.notifyDue(it) }
             // "Due tomorrow" heads-up, once per occurrence, for rules that ask first.
-            BillActions(db).dueTomorrow(System.currentTimeMillis(), settings::asksFirst)
+            BillActions(db, poster).dueTomorrow(System.currentTimeMillis(), settings::asksFirst)
                 .filter { reminderSettings.claimOnce("bill_soon_${it.rule.id}", RecurringSchedule.dayKey(it.occurrenceMs)) }
                 .forEach { notifier.notifyDueTomorrow(it) }
         }
