@@ -31,6 +31,17 @@ class ReminderSettingsViewModel @Inject constructor(
 @Composable
 fun ReminderSettingsRows(viewModel: ReminderSettingsViewModel = hiltViewModel()) {
     val config by viewModel.config.collectAsStateWithLifecycle()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // Loan reminders are notifications: turning them on asks for the permission if it's missing.
+    val permissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { /* denied: the "Notifications are off" row above links to system settings */ }
+    val onLoanToggle: (Boolean) -> Unit = { enable ->
+        viewModel.setLoanRemindersEnabled(enable)
+        if (enable && !uz.angrykitten.pulchi.ui.components.PulchiNotificationAccess.hasPermission(context)) {
+            permissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
     PulchiSettingsRow(
         title = stringResource(R.string.rem_setting_ask_all),
         subtitle = stringResource(R.string.rem_setting_ask_all_sub),
@@ -43,6 +54,6 @@ fun ReminderSettingsRows(viewModel: ReminderSettingsViewModel = hiltViewModel())
         subtitle = stringResource(R.string.rem_setting_loans_sub),
         icon = Icons.Rounded.Handshake,
         showChevron = false,
-        trailing = { PulchiSwitch(checked = config.loanRemindersEnabled, onCheckedChange = viewModel::setLoanRemindersEnabled) }
+        trailing = { PulchiSwitch(checked = config.loanRemindersEnabled, onCheckedChange = onLoanToggle) }
     )
 }

@@ -276,6 +276,11 @@
     <string name="set_row_hide_amounts">Hide amounts</string>
     <string name="set_row_daily_reminder">Daily reminder</string>
     <string name="set_notif_denied">Notifications are off. Turn them on in Settings.</string>
+    <string name="set_notif_blocked_title">Notifications are off for Pulchi</string>
+    <string name="set_notif_blocked_sub">Reminders and budget alerts can\'t reach you. Tap to turn them on.</string>
+    <string name="set_notif_open_settings">Open settings</string>
+    <string name="set_reminder_exact_title">On-time reminders</string>
+    <string name="set_reminder_exact_sub">Your reminder may arrive up to an hour late. Tap to let Pulchi send it on time.</string>
     <string name="set_sample_data">Sample data</string>
     <string name="set_sample_data_ready">Sample data added</string>
     <string name="set_clear_all">Clear all</string>

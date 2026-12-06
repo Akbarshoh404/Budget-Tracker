@@ -76,6 +76,8 @@ class UserPreferences @Inject constructor(
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
         val NOTIFICATION_HOUR = intPreferencesKey("notification_hour")
         val NOTIFICATION_MINUTE = intPreferencesKey("notification_minute")
+        /** The one-time POST_NOTIFICATIONS prompt has been shown (or wasn't needed). */
+        val NOTIF_PERMISSION_ASKED = booleanPreferencesKey("notif_permission_asked")
         val AUTO_BACKUP_URI = stringPreferencesKey("auto_backup_uri")
         val LAST_AUTO_BACKUP_MS = longPreferencesKey("last_auto_backup_ms")
         val GLASS_STYLE = stringPreferencesKey("glass_style")
@@ -132,6 +134,7 @@ class UserPreferences @Inject constructor(
     val notificationsEnabled: Flow<Boolean> = dataStore.data.map { it[Keys.NOTIFICATIONS_ENABLED] ?: false }
     val notificationHour: Flow<Int> = dataStore.data.map { it[Keys.NOTIFICATION_HOUR] ?: 20 }
     val notificationMinute: Flow<Int> = dataStore.data.map { it[Keys.NOTIFICATION_MINUTE] ?: 0 }
+    val notificationPermissionAsked: Flow<Boolean> = dataStore.data.map { it[Keys.NOTIF_PERMISSION_ASKED] ?: false }
     val autoBackupUri: Flow<String?> = dataStore.data.map { it[Keys.AUTO_BACKUP_URI] }
     val lastAutoBackupMs: Flow<Long> = dataStore.data.map { it[Keys.LAST_AUTO_BACKUP_MS] ?: 0L }
 
@@ -211,6 +214,7 @@ class UserPreferences @Inject constructor(
     suspend fun setShakePrivacyEnabled(v: Boolean) { dataStore.edit { it[Keys.SHAKE_PRIVACY_ENABLED] = v } }
     suspend fun setHomeHeroMode(mode: String) { dataStore.edit { it[Keys.HOME_HERO_MODE] = mode } }
     suspend fun setNotificationsEnabled(v: Boolean) { dataStore.edit { it[Keys.NOTIFICATIONS_ENABLED] = v } }
+    suspend fun setNotificationPermissionAsked() { dataStore.edit { it[Keys.NOTIF_PERMISSION_ASKED] = true } }
     suspend fun setNotificationTime(hour: Int, minute: Int) {
         dataStore.edit {
             it[Keys.NOTIFICATION_HOUR] = hour

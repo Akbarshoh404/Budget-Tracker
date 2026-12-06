@@ -27,6 +27,7 @@ class OfflineManifestTest {
         "android.permission.USE_FINGERPRINT",
         "android.permission.WAKE_LOCK",
         "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.SCHEDULE_EXACT_ALARM", // daily reminder on time; no data access
         "android.permission.FOREGROUND_SERVICE",
         "uz.angrykitten.pulchi.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
     )

@@ -46,6 +46,8 @@ import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.NotificationsOff
+import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PieChart
 import androidx.compose.material.icons.rounded.Repeat
@@ -148,6 +150,7 @@ fun SettingsScreen(
     var showClearDialog by remember { mutableStateOf(false) }
 
     val notifDeniedMsg = stringResource(R.string.set_notif_denied)
+    val notifOpenSettings = stringResource(R.string.set_notif_open_settings)
     val fxDoneMsg = stringResource(R.string.fx_refresh_done)
     val fxOfflineMsg = stringResource(R.string.fx_refresh_offline)
     val fxFailedMsg = stringResource(R.string.fx_refresh_failed)
@@ -171,9 +174,17 @@ fun SettingsScreen(
         if (granted) {
             viewModel.setNotificationsEnabled(true, uiState.notificationHour, uiState.notificationMinute)
         } else {
-            scope.launch { snackbarHostState.showSnackbar(notifDeniedMsg) }
+            // After a "Don't allow" Android won't show the prompt again: offer the system page.
+            scope.launch {
+                val r = snackbarHostState.showSnackbar(notifDeniedMsg, actionLabel = notifOpenSettings)
+                if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) {
+                    uz.angrykitten.pulchi.ui.components.PulchiNotificationAccess.openSystemSettings(context)
+                }
+            }
         }
     }
+    val canPostNotifications = uz.angrykitten.pulchi.ui.components.rememberCanPostNotifications()
+    val canExactAlarms = uz.angrykitten.pulchi.ui.components.rememberCanScheduleExactAlarms()
 
     Scaffold(
         // Same glass toast as the rest of the app, lifted above the tab bar.
@@ -350,6 +361,19 @@ fun SettingsScreen(
                                 )
                             }
                         )
+                        // Permission missing or Pulchi blocked in system settings: nothing below can
+                        // reach the user, so say so and link straight to the fix.
+                        if (!canPostNotifications) {
+                            PulchiSettingsRow(
+                                title = stringResource(R.string.set_notif_blocked_title),
+                                subtitle = stringResource(R.string.set_notif_blocked_sub),
+                                icon = Icons.Rounded.NotificationsOff,
+                                iconTint = colors.danger,
+                                onClick = {
+                                    uz.angrykitten.pulchi.ui.components.PulchiNotificationAccess.openSystemSettings(context)
+                                }
+                            )
+                        }
                         PulchiSettingsRow(
                             title = stringResource(R.string.set_row_daily_reminder),
                             valueText = if (uiState.notificationsEnabled) String.format(Locale.ROOT, "%02d:%02d", uiState.notificationHour, uiState.notificationMinute) else null,
@@ -373,6 +397,16 @@ fun SettingsScreen(
                                 )
                             }
                         )
+                        // Without the exact-alarm grant (denied by default on Android 14+) the
+                        // reminder may land up to an hour late: say so and offer the switch.
+                        if (uiState.notificationsEnabled && canPostNotifications && !canExactAlarms) {
+                            PulchiSettingsRow(
+                                title = stringResource(R.string.set_reminder_exact_title),
+                                subtitle = stringResource(R.string.set_reminder_exact_sub),
+                                icon = Icons.Rounded.Alarm,
+                                onClick = { uz.angrykitten.pulchi.ui.components.openExactAlarmSettings(context) }
+                            )
+                        }
                         // Bill confirmations + loan reminders (agent "reminders").
                         ReminderSettingsRows()
                     }

@@ -276,6 +276,11 @@
     <string name="set_row_hide_amounts">Summalarni yashirish</string>
     <string name="set_row_daily_reminder">Eslatma</string>
     <string name="set_notif_denied">Bildirishnomalar o‘chiq. Ularni sozlamalarda yoqing.</string>
+    <string name="set_notif_blocked_title">Pulchi bildirishnomalari o‘chiq</string>
+    <string name="set_notif_blocked_sub">Eslatmalar va byudjet ogohlantirishlari kelmaydi. Yoqish uchun bosing.</string>
+    <string name="set_notif_open_settings">Sozlamalar</string>
+    <string name="set_reminder_exact_title">O‘z vaqtida eslatish</string>
+    <string name="set_reminder_exact_sub">Eslatma bir soatgacha kechikishi mumkin. Aniq vaqtda kelishi uchun bosing.</string>
     <string name="set_sample_data">Namuna</string>
     <string name="set_sample_data_ready">Namuna ma’lumotlar qo‘shildi</string>
     <string name="set_clear_all">Tozalash</string>

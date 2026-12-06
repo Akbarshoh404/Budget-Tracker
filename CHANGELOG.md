@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.3.2
+
+### Fixes
+- **Notifications**: Pulchi now asks for notification permission once after onboarding (and when turning on loan reminders) — before, budget alerts, bill and loan reminders were silently blocked on Android 13+. Settings shows a "Notifications are off" row linking to system settings when blocked.
+- **Daily reminder on time**: Fired by an alarm at the chosen time instead of a drifting 24h background job; re-armed after reboot, app update and clock changes. When exact timing isn't allowed, Settings offers "On-time reminders".
+- **Add sheet swipe glitch**: Swiping up no longer drags the whole sheet past its resting place and snaps it back; the sheet is opaque (no ghosted Home text behind the fields) and covers the gesture-bar strip, so the swipe-home animation is clean. The details area fades at its edges instead of slicing rows.
+
 ## 2.3.1
 
 ### Fixes

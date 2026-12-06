@@ -292,6 +292,11 @@
     <string name="set_row_hide_amounts">Скрыть суммы</string>
     <string name="set_row_daily_reminder">Напоминание</string>
     <string name="set_notif_denied">Уведомления отключены. Включите их в настройках.</string>
+    <string name="set_notif_blocked_title">Уведомления Pulchi отключены</string>
+    <string name="set_notif_blocked_sub">Напоминания и оповещения о бюджете не приходят. Нажмите, чтобы включить.</string>
+    <string name="set_notif_open_settings">Настройки</string>
+    <string name="set_reminder_exact_title">Напоминания вовремя</string>
+    <string name="set_reminder_exact_sub">Напоминание может прийти с опозданием до часа. Нажмите, чтобы разрешить точное время.</string>
     <string name="set_sample_data">Демо-данные</string>
     <string name="set_sample_data_ready">Демо-данные добавлены</string>
     <string name="set_clear_all">Очистить</string>

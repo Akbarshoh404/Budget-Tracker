@@ -293,15 +293,21 @@ class MainActivity : FragmentActivity() {
                             onBiometricSuccess = lockViewModel::onBiometricSuccess
                         )
                         // Saveable state (navigation, in-flight activity results) survives a re-lock.
-                        is AppLockState.Unlocked -> appState.SaveableStateProvider("pulchi_app") {
-                            PulchiApp(
-                                showOnboarding = !hasCompletedOnboarding,
-                                launchRequest = launchRequest,
-                                onLaunchHandled = {
-                                    pendingLaunch.value = null
-                                    pendingLaunchIntent = null
-                                }
-                            )
+                        is AppLockState.Unlocked -> {
+                            appState.SaveableStateProvider("pulchi_app") {
+                                PulchiApp(
+                                    showOnboarding = !hasCompletedOnboarding,
+                                    launchRequest = launchRequest,
+                                    onLaunchHandled = {
+                                        pendingLaunch.value = null
+                                        pendingLaunchIntent = null
+                                    }
+                                )
+                            }
+                            // One-time POST_NOTIFICATIONS ask, once the user is past onboarding.
+                            if (hasCompletedOnboarding) {
+                                uz.angrykitten.pulchi.ui.components.NotificationPermissionPrompt(userPreferences)
+                            }
                         }
                     }
                 }

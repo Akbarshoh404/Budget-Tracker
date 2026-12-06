@@ -61,20 +61,16 @@ class WorkScheduler @Inject constructor(
         )
     }
 
+    /** Arms the daily reminder alarm (see [DailyReminderAlarm]); replaces the old periodic job. */
     fun scheduleDailyReminder(hour: Int, minute: Int) {
-        val delayMs = computeInitialDelayMillis(hour, minute)
-        val reminderRequest = PeriodicWorkRequestBuilder<DailyReminderWorker>(1, TimeUnit.DAYS)
-            .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
-            .build()
-        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
-            DAILY_REMINDER_WORK_NAME,
-            ExistingPeriodicWorkPolicy.UPDATE,
-            reminderRequest
-        )
+        // Drop the legacy 24h periodic job (it drifted off the chosen time) so it can't double-post.
+        WorkManager.getInstance(context).cancelUniqueWork(DAILY_REMINDER_WORK_NAME)
+        DailyReminderAlarm.schedule(context, hour, minute)
     }
 
     fun cancelDailyReminder() {
         WorkManager.getInstance(context).cancelUniqueWork(DAILY_REMINDER_WORK_NAME)
+        DailyReminderAlarm.cancel(context)
     }
 
     fun scheduleDailyAutoBackup() {

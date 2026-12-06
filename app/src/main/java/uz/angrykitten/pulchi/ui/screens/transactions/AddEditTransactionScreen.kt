@@ -66,6 +66,7 @@ import uz.angrykitten.pulchi.ui.components.FxFreshness
 import uz.angrykitten.pulchi.ui.components.FxRateNotice
 import uz.angrykitten.pulchi.ui.components.GlassIconButton
 import uz.angrykitten.pulchi.ui.components.PulchiBottomSheet
+import uz.angrykitten.pulchi.ui.components.verticalFadingEdges
 import uz.angrykitten.pulchi.ui.components.PulchiCalculatorKeypad
 import uz.angrykitten.pulchi.ui.components.PulchiDatePickerDialog
 import uz.angrykitten.pulchi.ui.components.PulchiDialog
@@ -476,10 +477,12 @@ fun AddEditTransactionSheet(
                         .fillMaxWidth(),
                     label = "entryDetails"
                 ) { current ->
+                    val detailsScroll = rememberScrollState()
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .verticalScroll(rememberScrollState()),
+                            .verticalFadingEdges(detailsScroll)
+                            .verticalScroll(detailsScroll),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         when (current) {
